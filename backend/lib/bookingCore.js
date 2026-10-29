@@ -158,11 +158,16 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
     return { status: 400, body: { error: seatsNeeded > 1 ? `Not enough seats: this trip has ${schedule.seats} left and you need ${seatsNeeded}.` : 'No seats left on this trip.' } };
   }
 
-  const reservation = await Reservation.create({
+  const giveSeatsBack = () => Schedule.updateOne({ _id: schedule._id }, { $inc: { seats: seatsNeeded } });
+
+  let reservation;
+  try {
+    reservation = await Reservation.create({
     username: c.username || undefined, // if linked, the client also sees it in their portal
     clientName: clientNameOf(c),
     contractNo: c.contractNo,
     scheduleId: schedule._id,
+    activeKey: Reservation.activeKeyOf(c.contractNo, schedule._id),
     destination: schedule.destination.en || schedule.destination.ar || 'Trip',
     start: schedule.start,
     end: schedule.end,
@@ -180,7 +185,15 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
     roomPlan: plan,
     hotelNames,
     ...extra
-  });
+    });
+  } catch (err) {
+    // Anything went wrong: the seats and nights taken above go back.
+    await giveSeatsBack();
+    await giveNightsBack();
+    // The same contract was booked on this trip a moment ago (e.g. a double click).
+    if (err && err.code === 11000) return { status: 409, body: { error: `Contract ${c.contractNo} already has a booking on this trip.` } };
+    throw err;
+  }
   // Into a shared room on the trip (a room with a free bed, or a new one).
   if (toSharedRoom) {
     try {
@@ -207,6 +220,9 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
  * add the trip to that client's itinerary. Every new booking goes through this.
  */
 async function confirmReservation(reservation) {
+  // Only one approval wins (two clicks at once would add the trip to the client's list twice).
+  const claimed = await Reservation.updateOne({ _id: reservation._id, status: 'pending' }, { $set: { status: 'confirmed' } });
+  if (!claimed.modifiedCount) return false;
   // e.g. "Travellers: Ahmed (Breakfast, Train); Mona [child] (Breakfast)"
   const label = (k) => {
     const p = reservation.extraPrices && reservation.extraPrices[k];
@@ -231,25 +247,35 @@ async function confirmReservation(reservation) {
   });
 
   reservation.status = 'confirmed';
-  await reservation.save();
+  await reservation.save(); // also saves what the caller set (e.g. approvedBy)
+  return true;
 }
 
 /**
  * Cancel a booking (pending or confirmed): give its seats and nights back, close open discount
  * requests and take the trip off the client's itinerary. Status becomes "rejected".
  */
-async function cancelBooking(reservation, byUsername, reason) {
-  const wasActive = reservation.status !== 'rejected';
-  if (reservation.scheduleId && wasActive) {
+async function cancelBooking(reservation, byUsername, reason, { onlyPending = false } = {}) {
+  // Claim the cancel in one step: if two cancels arrive at once, only the first gives seats and
+  // nights back. The status it had just before decides what to undo. onlyPending: only while it
+  // still waits for approval (so a decline can't cross an approval made at the same moment).
+  const before = await Reservation.findOneAndUpdate(
+    { _id: reservation._id, status: onlyPending ? 'pending' : { $ne: 'rejected' } },
+    { $set: { status: 'rejected' }, $unset: { activeKey: 1 } },
+    { new: false, projection: { status: 1 } }
+  ).lean();
+  if (!before) return false; // someone else cancelled (or approved) it just now: nothing to undo
+  if (reservation.scheduleId) {
     await Schedule.updateOne({ _id: reservation.scheduleId }, { $inc: { seats: reservation.seats || 1 } });
   }
-  if (wasActive && reservation.nightsCharged && reservation.contractNo) {
+  if (reservation.nightsCharged && reservation.contractNo) {
     await Contract.updateOne({ contractNo: reservation.contractNo }, { $inc: { websiteNights: -reservation.nightsCharged } });
   }
-  if (reservation.status === 'confirmed' && reservation.username) {
+  if (before.status === 'confirmed' && reservation.username) {
     await Trip.deleteOne({ username: reservation.username, destination: reservation.destination, start: reservation.start, end: reservation.end });
   }
   reservation.status = 'rejected';
+  reservation.activeKey = undefined;
   (reservation.discountRequests || []).forEach((d) => {
     if (d.status === 'pending') { d.status = 'rejected'; d.decidedBy = byUsername; d.decidedAt = new Date(); d.note = reason; }
   });
@@ -258,6 +284,7 @@ async function cancelBooking(reservation, byUsername, reason) {
   if (reservation.room && reservation.room.roomId) {
     await require('../models/Room').updateOne({ _id: reservation.room.roomId }, { $pull: { members: { reservationId: reservation._id } } });
   }
+  return true;
 }
 
 /**
@@ -268,6 +295,13 @@ async function syncBookingData() {
   const col = Reservation.collection;
   for (const r of await col.find({ 'travelers.0': { $exists: true }, 'travelers.extras': { $exists: false } }).toArray()) {
     await col.updateOne({ _id: r._id }, { $set: { travelers: r.travelers.map((t) => ({ name: t.name, age: 'adult', extras: extrasOf(t), extraPerson: false })) } });
+  }
+  // Standing bookings carry the key that stops double bookings; cancelled ones don't.
+  await col.updateMany({ status: 'rejected', activeKey: { $exists: true } }, { $unset: { activeKey: 1 } });
+  await Reservation.createIndexes();
+  for (const r of await col.find({ status: { $in: ['pending', 'confirmed'] }, activeKey: { $exists: false }, contractNo: { $nin: [null, ''] }, scheduleId: { $ne: null } }).project({ contractNo: 1, scheduleId: 1 }).toArray()) {
+    try { await col.updateOne({ _id: r._id }, { $set: { activeKey: Reservation.activeKeyOf(r.contractNo, r.scheduleId) } }); }
+    catch (e) { if (e.code === 11000) console.warn(`Contract ${r.contractNo} has two standing bookings on the same trip (booking ${r._id}); please cancel one.`); else throw e; }
   }
   const sums = await Reservation.aggregate([
     { $match: { status: { $ne: 'rejected' }, contractNo: { $nin: [null, ''] }, nightsCharged: { $gt: 0 } } },

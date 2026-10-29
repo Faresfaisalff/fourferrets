@@ -18,6 +18,9 @@ const ReservationSchema = new mongoose.Schema(
     // Seats held on the trip (one per traveller). Client self-bookings hold 1.
     seats: { type: Number, default: 1, min: 1 },
     contractNo: { type: String, trim: true, index: true }, // contract the trip was booked on
+    // "<contractNo>|<scheduleId>" while the booking stands (pending or confirmed); removed when cancelled.
+    // Unique, so one contract can't be booked twice on the same trip, even by two clicks at once.
+    activeKey: { type: String },
     // Set when the client was booked through a shared room (single-person contracts, 4 to a room).
     room: { roomId: { type: mongoose.Schema.Types.ObjectId, ref: 'Room' }, number: Number, gender: String },
     travelers: {
@@ -111,6 +114,10 @@ const ReservationSchema = new mongoose.Schema(
 );
 ReservationSchema.index({ scheduleId: 1, status: 1 });
 ReservationSchema.index({ 'extraPayments.receiptNo': 1 });
+ReservationSchema.index({ activeKey: 1 }, { unique: true, partialFilterExpression: { activeKey: { $type: 'string' } } });
+
+/** The key that stops a contract being booked twice on one trip (none without both). */
+ReservationSchema.statics.activeKeyOf = (contractNo, scheduleId) => (contractNo && scheduleId ? `${contractNo}|${scheduleId}` : undefined);
 
 // Personal data is saved encrypted (lib/encryptPlugin.js).
 ReservationSchema.plugin(encryptPlugin, { fields: ['clientName', 'travelers.name', 'notes', 'declineReason', 'extraPayments.note', 'discountRequests.reason', 'discountRequests.note'] });

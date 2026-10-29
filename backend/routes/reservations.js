@@ -329,7 +329,7 @@ router.patch('/:id/approve', requireAuth, requirePower('approve'), wrap(async (r
   if (!r) return res.status(404).json({ error: 'Reservation not found.' });
   if (r.status !== 'pending') return res.status(400).json({ error: 'This booking was already ' + (r.status === 'rejected' ? 'cancelled' : r.status) + '.' });
   r.approvedBy = req.user.username; r.approvedAt = new Date();
-  await confirmReservation(r);
+  if (!await confirmReservation(r)) return res.status(409).json({ error: 'Someone else answered this booking just now. Please reload.' });
   tellClient(r, 'approved');
   res.json(r.toObject());
 }));
@@ -342,7 +342,9 @@ router.patch('/:id/decline', requireAuth, requirePower('approve'), wrap(async (r
   if (r.status !== 'pending') return res.status(400).json({ error: 'Only bookings waiting for approval can be declined here.' });
   r.declineReason = String((req.body && req.body.reason) || '').trim().slice(0, 300) || undefined;
   r.approvedBy = req.user.username; r.approvedAt = new Date();
-  await cancelBooking(r, req.user.username, r.declineReason || 'Declined by Customer Service.');
+  if (!await cancelBooking(r, req.user.username, r.declineReason || 'Declined by Customer Service.', { onlyPending: true })) {
+    return res.status(409).json({ error: 'Someone else answered this booking just now. Please reload.' });
+  }
   tellClient(r, 'declined');
   res.json(r.toObject());
 }));
@@ -499,7 +501,7 @@ router.patch('/:id/confirm', requirePower('approve'), wrap(async (req, res) => {
   if (reservation.status !== 'pending') {
     return res.status(400).json({ error: 'This reservation has already been ' + reservation.status + '.' });
   }
-  await confirmReservation(reservation);
+  if (!await confirmReservation(reservation)) return res.status(409).json({ error: 'Someone else answered this booking just now. Please reload.' });
   res.json(reservation);
 }));
 
@@ -516,7 +518,9 @@ async function cancelHandler(req, res) {
   // The reason is shown to the client on their booking.
   reservation.declineReason = String((req.body && req.body.reason) || '').trim().slice(0, 300) || undefined;
   const wasPending = reservation.status === 'pending';
-  await cancelBooking(reservation, req.user.username, reservation.declineReason || 'Booking cancelled.');
+  if (!await cancelBooking(reservation, req.user.username, reservation.declineReason || 'Booking cancelled.')) {
+    return res.status(409).json({ error: 'This booking was cancelled just now.' });
+  }
   tellClient(reservation, wasPending ? 'declined' : 'cancelled');
   res.json(reservation);
 }
