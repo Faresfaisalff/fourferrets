@@ -847,7 +847,7 @@ function fmtDateH(iso){
 function fmtDate(iso){
   if(!iso) return '—';
   const d = new Date(iso + (iso.length===10 ? 'T00:00:00' : ''));
-  if(isNaN(d)) return iso;
+  if(isNaN(d)) return escapeHtml(iso); // shown as HTML by the callers, so never raw
   const locale = LANG === 'ar' ? 'ar-EG' : 'en-US';
   const formatted = d.toLocaleDateString(locale, {year:'numeric', month:'short', day:'numeric'});
   return LANG === 'ar' ? toArabicDigits(formatted) : formatted;
@@ -1149,7 +1149,7 @@ async function renderSupportConversations(){
     box.innerHTML = `<p class="empty-state">${escapeHtml(t('support.noConversations'))}</p>`;
   } else {
     box.innerHTML = conversations.map(c => `
-      <div class="mini-row ${selectedSupportChatUser === c.username ? 'selected' : ''}" onclick="selectSupportConversation('${c.username}')">
+      <div class="mini-row ${selectedSupportChatUser === c.username ? 'selected' : ''}" onclick="selectSupportConversation(${jsArg(c.username)})">
         <span>${escapeHtml(c.clientName)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${escapeHtml((c.lastSender === 'client' ? '' : '↩ ') + (c.lastText.length > 28 ? c.lastText.slice(0,28) + '…' : c.lastText))}</span></span>
         <span style="font-family:var(--mono); font-size:0.72rem; color:var(--red);">→</span>
       </div>`).join('');
@@ -1340,7 +1340,7 @@ async function renderAdminClients(){
     return;
   }
   listBox.innerHTML = clients.map(c => `
-    <div class="mini-row ${adminActiveClient===c.username ? 'selected':''}" onclick="selectAdminClient('${c.username}')">
+    <div class="mini-row ${adminActiveClient===c.username ? 'selected':''}" onclick="selectAdminClient(${jsArg(c.username)})">
       <span>${escapeHtml(c.name)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">@${escapeHtml(c.username)}</span></span>
       <span style="font-family:var(--mono); font-size:0.72rem; color:var(--red);">→</span>
     </div>`).join('');
@@ -1404,7 +1404,7 @@ async function renderAdminClientDetail(username){
     <hr class="section-divider">`}
 
     <h4 style="font-family:var(--serif); margin:0 0 10px;">${escapeHtml(t('admin.addTrip'))}</h4>
-    <form onsubmit="return addTrip(event, '${username}')">
+    <form onsubmit="return addTrip(event, ${jsArg(username)})">
       <div class="form-grid">
         <div class="field"><label>${escapeHtml(t('admin.destination'))}</label><input type="text" id="tr-dest" required></div>
         <div class="field"><label>${escapeHtml(t('admin.notesOptional'))}</label><input type="text" id="tr-notes"></div>
@@ -1419,7 +1419,7 @@ async function renderAdminClientDetail(username){
       ${trips.length ? trips.map(tr => `
         <div class="mini-row">
           <span>${escapeHtml(tr.destination)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${fmtDate(tr.start)} ${rarr()} ${fmtDate(tr.end)}</span></span>
-          <button onclick="deleteTrip('${username}','${tr._id}')">${escapeHtml(t('admin.remove'))}</button>
+          <button onclick="deleteTrip(${jsArg(username)},${jsArg(tr._id)})">${escapeHtml(t('admin.remove'))}</button>
         </div>`).join('') : `<p class="empty-state">${escapeHtml(t('admin.noTrips'))}</p>`}
     </div>
   `;
@@ -4753,6 +4753,9 @@ async function addScheduleEntry(e){
   };
   try{
     if(editingScheduleId){
+      // The seats shown when the form was opened: the server applies only the change, so seats
+      // booked meanwhile aren't given back.
+      body.seatsWas = editingSeatsWas;
       await apiFetch('/schedule/' + encodeURIComponent(editingScheduleId), { method: 'PUT', body: JSON.stringify(body) });
       cancelScheduleEdit();
     } else {
@@ -4765,8 +4768,10 @@ async function addScheduleEntry(e){
   return false;
 }
 
+let editingSeatsWas = 0;
 function editScheduleEntry(s){
   editingScheduleId = s._id;
+  editingSeatsWas = s.seats || 0;
   const d = s.destination || {}, ds = s.description || {};
   scSet('sc-dest', d.en || d.ar); scSet('sc-dest-ar', d.ar && d.ar !== d.en ? d.ar : '');
   scSet('sc-desc', ds.en || ds.ar); scSet('sc-desc-ar', ds.ar && ds.ar !== ds.en ? ds.ar : '');

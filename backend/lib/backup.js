@@ -34,19 +34,38 @@ async function writeBackup() {
   const { EJSON } = mongoose.mongo.BSON;
   const gz = zlib.createGzip();
   const out = fs.createWriteStream(tmp);
+  // A write error (disk full, no permission) must fail this backup, never crash the server.
+  let failed = null;
+  const finished = new Promise((resolve, reject) => {
+    const fail = (e) => { failed = failed || e; reject(e); };
+    gz.on('error', fail); out.on('error', fail); out.on('finish', resolve);
+  });
+  finished.catch(() => {}); // handled below
   gz.pipe(out);
-  const write = (line) => new Promise((resolve) => { if (gz.write(line + '\n')) resolve(); else gz.once('drain', resolve); });
-  const db = mongoose.connection.db;
-  const collections = (await db.listCollections().toArray()).map((c) => c.name).filter((n) => !n.startsWith('system.'));
+  const write = (line) => new Promise((resolve, reject) => {
+    if (failed) return reject(failed);
+    if (gz.write(line + '\n')) return resolve();
+    gz.once('drain', resolve);
+    finished.catch(reject);
+  });
   let count = 0;
-  await write(JSON.stringify({ backup: 'four-ferrets', createdAt: d.toISOString(), collections }));
-  for (const name of collections) {
-    for await (const doc of db.collection(name).find()) {
-      await write(JSON.stringify({ c: name, d: EJSON.serialize(doc) }));
-      count++;
+  try {
+    const db = mongoose.connection.db;
+    const collections = (await db.listCollections().toArray()).map((c) => c.name).filter((n) => !n.startsWith('system.'));
+    await write(JSON.stringify({ backup: 'four-ferrets', createdAt: d.toISOString(), collections }));
+    for (const name of collections) {
+      for await (const doc of db.collection(name).find()) {
+        await write(JSON.stringify({ c: name, d: EJSON.serialize(doc) }));
+        count++;
+      }
     }
+    gz.end();
+    await finished;
+  } catch (e) {
+    gz.destroy(); out.destroy();
+    await fs.promises.unlink(tmp).catch(() => {});
+    throw e;
   }
-  await new Promise((resolve, reject) => { out.on('finish', resolve); out.on('error', reject); gz.end(); });
   // The whole file is encrypted with the data key (lib/dataCrypto.js); restore with scripts/restore-backup.js.
   const { encBuffer } = require('./dataCrypto');
   await fs.promises.writeFile(path.join(DIR, file), encBuffer(await fs.promises.readFile(tmp)));

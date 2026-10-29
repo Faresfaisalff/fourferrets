@@ -78,7 +78,14 @@ router.post('/signup', async (req, res) => {
       return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
     }
 
-    username = String(username).trim().toLowerCase();
+    if ([name, username, password, email, phone, address].some((v) => typeof v !== 'string')) {
+      return res.status(400).json({ error: 'Name, username, password, email, phone and address are all required.' });
+    }
+    username = username.trim().toLowerCase();
+    if (!require('../lib/clientLogin').USERNAME_RE.test(username)) {
+      return res.status(400).json({ error: 'Username: 3 to 30 letters or numbers (English), with no spaces.' });
+    }
+    name = name.trim().slice(0, 120); email = email.trim().slice(0, 200); phone = phone.trim().slice(0, 40); address = address.trim().slice(0, 300);
     const role = 'client';
 
     const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();

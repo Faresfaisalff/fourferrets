@@ -75,8 +75,20 @@ router.put('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res) 
   Object.entries(fields).forEach(([k, v]) => { if (v === undefined) $unset[k] = 1; else $set[k] = v; });
   // Trips no longer carry a price; keep any old value unless one is sent.
   if (req.body.price !== undefined) $set.price = Number(req.body.price) || 0;
-  const entry = await Schedule.findByIdAndUpdate(req.params.id, { $set, ...(Object.keys($unset).length ? { $unset } : {}) }, { new: true }).catch(() => null);
+  // Seats left go down with every booking. The form says how many it showed when opened (seatsWas),
+  // so only the change typed is applied and seats booked meanwhile stay taken. No seats sent: unchanged.
+  let $inc;
+  const was = Number(req.body.seatsWas);
+  if (req.body.seats === undefined) delete $set.seats;
+  else if (req.body.seatsWas !== undefined && Number.isFinite(was)) {
+    const change = $set.seats - Math.round(was);
+    delete $set.seats;
+    if (change) $inc = { seats: change };
+  }
+  const update = { $set, ...(Object.keys($unset).length ? { $unset } : {}), ...($inc ? { $inc } : {}) };
+  let entry = await Schedule.findByIdAndUpdate(req.params.id, update, { new: true }).catch(() => null);
   if (!entry) return res.status(404).json({ error: 'Departure not found.' });
+  if (entry.seats < 0) entry = await Schedule.findByIdAndUpdate(entry._id, { $set: { seats: 0 } }, { new: true });
   res.json(view(entry));
 }));
 
@@ -126,7 +138,11 @@ router.delete('/:id/photos/:photoId', requireAuth, requirePower('schedule'), wra
 // DELETE /api/schedule/:id - staff only
 router.delete('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res) => {
   const trip = await Schedule.findById(req.params.id).catch(() => null);
-  await Schedule.deleteOne({ _id: req.params.id });
+  if (!trip) return res.status(404).json({ error: 'Departure not found.' });
+  // Bookings hold seats and contract nights: they must be cancelled first (which gives the nights back).
+  const active = await require('../models/Reservation').countDocuments({ scheduleId: trip._id, status: { $ne: 'rejected' } });
+  if (active) return res.status(409).json({ error: `This trip still has ${active} booking(s). Cancel them first, then delete the trip.` });
+  await Schedule.deleteOne({ _id: trip._id });
   ((trip && trip.photos) || []).forEach((p) => removePhotoFile(p.file)); // its photos go too
   res.json({ success: true });
 }));

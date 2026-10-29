@@ -360,8 +360,10 @@ router.get('/applications', requireAuth, staffOnly, wrap(async (req, res) => {
   const q = text(req.query.q, 60).toLowerCase();
   if (q) {
     const digits = q.replace(/\D/g, '');
+    const canIds = showIdsFor(req), canPhones = req.perms.admin || req.perms.sections.includes('client');
     list = list.filter((a) => [a.appNo, a.contractNo, a.username, ...a.applicants.map((p) => p.name)].some((v) => v && String(v).toLowerCase().includes(q))
-      || (digits.length >= 4 && a.applicants.some((p) => (p.phone || '').includes(digits) || (p.idNumber || '').endsWith(digits))));
+      // phones and ID numbers are searched only by people who may see them
+      || (digits.length >= 4 && a.applicants.some((p) => (canPhones && (p.phone || '').includes(digits)) || (canIds && (p.idNumber || '').endsWith(digits)))));
   }
   const showIds = showIdsFor(req);
   const rows = list.map((a) => view(a, { showIds }));
@@ -503,7 +505,7 @@ router.delete('/applications/:id/payments/:pid', requireAuth, requirePower('dele
   if (!p) return res.status(404).json({ error: 'Payment not found.' });
   const updated = await HajjApplication.findOneAndUpdate({ _id: a._id, 'payments._id': p._id }, { $pull: { payments: { _id: p._id } }, $inc: { paid: -p.amount } }, { new: true }).lean();
   if (updated.paid < 0.005) { await HajjApplication.updateOne({ _id: a._id }, { $set: { paid: 0 } }); updated.paid = 0; }
-  res.json(view(updated, { showIds: true }));
+  res.json(view(updated, { showIds: showIdsFor(req) }));
 }));
 
 /* ---------------- ID papers (private files) ----------------

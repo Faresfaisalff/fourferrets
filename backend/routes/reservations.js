@@ -402,7 +402,7 @@ const discountDecision = /^\/(discount-requests\/?$|[^/]+\/discount-request\/)/;
 router.use(requireAuth, (req, res, next) => (discountDecision.test(req.path) ? next() : bookingsGate(req, res, next)));
 
 // GET /api/reservations - list every reservation request, pending first
-router.get('/', async (req, res) => {
+router.get('/', wrap(async (req, res) => {
   const reservations = await Reservation.find().sort({ status: 1, createdAt: -1 });
 
   // Attach the client's display name so the admin doesn't just see a username.
@@ -437,7 +437,7 @@ router.get('/', async (req, res) => {
   }));
 
   res.json(withNames);
-});
+}));
 
 // GET /api/reservations/discount-requests - Admin: requests waiting for a decision
 router.get('/discount-requests', requirePower('approveDiscount'), wrap(async (req, res) => {
@@ -492,15 +492,16 @@ router.patch('/:id/discount-request/:requestId', requirePower('approveDiscount')
 
 // PATCH /api/reservations/:id/confirm - approve a reservation: creates the
 // real Trip on the client's itinerary and marks the reservation confirmed.
-router.patch('/:id/confirm', async (req, res) => {
-  const reservation = await Reservation.findById(req.params.id);
+// Approving a client's own booking needs the "approve" power (same as /:id/approve).
+router.patch('/:id/confirm', requirePower('approve'), wrap(async (req, res) => {
+  const reservation = await Reservation.findById(req.params.id).catch(() => null);
   if (!reservation) return res.status(404).json({ error: 'Reservation not found.' });
   if (reservation.status !== 'pending') {
     return res.status(400).json({ error: 'This reservation has already been ' + reservation.status + '.' });
   }
   await confirmReservation(reservation);
   res.json(reservation);
-});
+}));
 
 // PATCH /api/reservations/:id/cancel - Admin/Manager cancel a booking (bookings need no approval,
 // so this is the way to undo one): seats go back, the trip leaves the client's itinerary and

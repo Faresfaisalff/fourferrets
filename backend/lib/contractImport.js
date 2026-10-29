@@ -352,12 +352,20 @@ async function importContracts(buffer, { dryRun = false } = {}) {
     if (oldComparable.client) { delete oldComparable.client.phonesFp; delete oldComparable.client.idFp; } // made from the fields
     // Columns missing from this file keep their stored values.
     const doc = keepMissingColumns(parsedDoc, oldComparable, present);
+    // A cancellation made on the website (it has "by") stays, even if the sheet doesn't show it yet;
+    // the sheet can add its own values (fees, refund), but who/when/date stay the website's.
+    const webCancel = old.cancellation && old.cancellation.by;
+    if (webCancel) {
+      doc.cancellation = { ...(doc.cancellation || {}), ...oldComparable.cancellation };
+      doc.flags = { ...(doc.flags || {}), CXL: true };
+    }
     const changes = changedKeys(oldComparable, doc);
     if (!changes.length) { unchanged++; continue; }
     toUpdate.push({ contractNo: doc.contractNo, fields: changes });
     // Replace the imported fields, but keep the client-account link, who created it and what was set on the website.
     const replacement = { ...doc, createdAt: old.createdAt, updatedAt: new Date() };
     WEBSITE_KEYS.forEach((k) => { if (old[k] !== undefined && old[k] !== null) replacement[k] = old[k]; });
+    if (webCancel) replacement.cancellation = { ...(doc.cancellation || {}), ...old.cancellation }; // keeps real dates
     // An extension made on the website moves the end date; the sheet doesn't know about it.
     if ((old.extensions || []).length) replacement.endOfContract = old.endOfContract;
     ops.push({ replaceOne: { filter: { _id: old._id }, replacement } });

@@ -359,8 +359,11 @@ async function sameClientContracts({ phones = [], idNumber = '' }, exceptNo) {
 // GET /api/contracts/same-client?phones=010...,011...&id=2850...  (people who add contracts)
 // → other contracts of this client, so the New Contract form can offer their details and website account.
 router.get('/same-client', canCreate, wrap(async (req, res) => {
-  const phones = String(req.query.phones || '').split(',').slice(0, 3);
-  const found = (await sameClientContracts({ phones, idNumber: req.query.id }, String(req.query.except || ''))).slice(0, 5);
+  // Search only by what this person may see: phones need the client section, the national ID its own section.
+  const may = (s) => req.perms.admin || (req.perms.sections || []).includes(s);
+  const phones = may('client') ? String(req.query.phones || '').split(',').slice(0, 3) : [];
+  const idNumber = may('idNumber') ? String(req.query.id || '') : '';
+  const found = (await sameClientContracts({ phones, idNumber }, String(req.query.except || ''))).slice(0, 5);
   const users = await User.find({ username: { $in: found.map((x) => x.c.username).filter(Boolean) }, role: 'client' }).select('username name').lean();
   const nameOf = Object.fromEntries(users.map((u) => [u.username, u.name]));
   res.json(found.map(({ c, by }) => {
@@ -801,12 +804,12 @@ router.post('/:contractNo/block', need('block'), wrap(async (req, res) => {
   if (!reason) return res.status(400).json({ error: 'Write why the contract is blocked.', field: 'reason' });
   const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, { $set: { blocked: { reason, by: req.user.username, at: new Date() } } }, { new: true }).lean();
   if (!c) return res.status(404).json({ error: 'Contract not found.' });
-  res.json(toStaffView(c));
+  res.json(contractReply(req, c));
 }));
 router.delete('/:contractNo/block', need('block'), wrap(async (req, res) => {
   const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, { $unset: { blocked: 1 } }, { new: true }).lean();
   if (!c) return res.status(404).json({ error: 'Contract not found.' });
-  res.json(toStaffView(c));
+  res.json(contractReply(req, c));
 }));
 
 /* ---------------- cancelling a contract ("cancelContract" power) ---------------- */
@@ -884,12 +887,12 @@ router.delete('/:contractNo/cancel', wrap(async (req, res) => {
 router.post('/:contractNo/archive', need('block'), wrap(async (req, res) => {
   const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, { $set: { archived: { by: req.user.username, at: new Date() } } }, { new: true }).lean();
   if (!c) return res.status(404).json({ error: 'Contract not found.' });
-  res.json(toStaffView(c));
+  res.json(contractReply(req, c));
 }));
 router.delete('/:contractNo/archive', need('block'), wrap(async (req, res) => {
   const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, { $unset: { archived: 1 } }, { new: true }).lean();
   if (!c) return res.status(404).json({ error: 'Contract not found.' });
-  res.json(toStaffView(c));
+  res.json(contractReply(req, c));
 }));
 
 // POST /api/contracts/:contractNo/link  { username }  (empty/null username = unlink)
@@ -950,7 +953,7 @@ router.post('/:contractNo/link', need('link'), wrap(async (req, res) => {
   const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, update, { new: true }).lean();
   if (!c) return res.status(404).json({ error: 'Contract not found.' });
   if (username) notify({ username }, 'linked', { id: c.contractNo, contractNo: c.contractNo });
-  res.json(toStaffView(c));
+  res.json(contractReply(req, c));
 }));
 
 // Phone notifications to the client (never hold up or break the answer).

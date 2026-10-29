@@ -113,9 +113,15 @@ router.post('/:username/trips', wrap(async (req, res) => {
   const user = await User.findOne({ username, role: 'client' });
   if (!user) return res.status(404).json({ error: 'Client not found.' });
 
-  const { destination, notes, start, end } = req.body;
+  const b = req.body || {};
+  const s = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const destination = s(b.destination, 120), notes = s(b.notes, 1000), start = s(b.start, 10), end = s(b.end, 10);
   if (!destination || !start || !end) {
     return res.status(400).json({ error: 'Destination, start date and end date are required.' });
+  }
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  if (!DATE_RE.test(start) || !DATE_RE.test(end) || end < start) {
+    return res.status(400).json({ error: 'Enter the start and end dates (the end on or after the start).' });
   }
 
   const trip = await Trip.create({ username, destination, notes, start, end });
