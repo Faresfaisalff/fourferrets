@@ -68,6 +68,16 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
   setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff')
 }));
 
+// SERVE_FRONTEND=1: this server also shows the website (hosting with one service, e.g. Render).
+// On the own server Nginx shows the website instead (deploy/), and this stays off.
+if (process.env.SERVE_FRONTEND === '1') {
+  const FRONT = path.join(__dirname, '..', 'frontend');
+  const fresh = (res, file) => { if (/(index\.html|sw\.js)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); };
+  app.use(express.static(FRONT, { maxAge: '1h', setHeaders: fresh }));
+  // any other page address (not /api or /uploads): the site itself
+  app.get(/^\/(?!api(\/|$)|uploads\/).*/, (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(FRONT, 'index.html')); });
+}
+
 // Fallback 404 for unknown API routes
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 
@@ -115,6 +125,8 @@ Promise.resolve()
   .then(() => Contract.ensureIndexesUpToDate())
   .then(() => require('./lib/bookingCore').syncBookingData())
   .then(() => require('./routes/staff').migrateOldRoles())
+  // DEMO_SEED=1: fill an empty DEMO database with made-up examples (never a database without "demo" in its name).
+  .then(() => (process.env.DEMO_SEED === '1' ? require('./scripts/seed-demo').seedIfEmpty() : null))
   .then(() => {
     app.listen(PORT, () => console.log(`Four Ferrets API running on http://localhost:${PORT}`));
     // Work out all contracts once now, so the first person to open the list doesn't wait.

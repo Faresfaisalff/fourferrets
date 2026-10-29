@@ -1,0 +1,34 @@
+# Render "Blueprint": the always-online DEMO of the site on Render's free plan.
+# One service runs the server and shows the website (SERVE_FRONTEND=1). The database is MongoDB Atlas
+# (free M0): its address goes in MONGODB_URI and MUST name a demo database, e.g. .../fourferrets_demo?...
+# On the first start the demo database is filled with made-up examples (DEMO_SEED=1).
+# Free plan: the site sleeps after 15 minutes without visitors; the next visit wakes it (about a minute).
+# Files uploaded on the demo (pictures, papers) are lost when it restarts; the database is kept.
+services:
+  - type: web
+    name: fourferrets-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: cd backend && npm ci --omit=dev
+    startCommand: cd backend && node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_FRONTEND
+        value: "1"
+      - key: DEMO_SEED
+        value: "1"
+      - key: BACKUP_EVERY_HOURS
+        value: "100000"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: BOOTSTRAP_ADMIN_USERNAME
+        value: admin
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: MONGODB_URI
+        sync: false
