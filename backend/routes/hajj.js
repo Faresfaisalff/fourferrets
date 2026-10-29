@@ -122,8 +122,12 @@ function view(a, { showIds = true, staff = true } = {}) {
     applicants: (o.applicants || []).map((p) => ({ ...p, idNumber: showIds ? p.idNumber : mask(p.idNumber) })),
     due, paid: r2(o.paid), remaining: r2(Math.max(0, due - (o.paid || 0)))
   };
+  // ID fingerprints are only for lookups inside the server.
+  out.applicants = out.applicants.map(({ idFp, ...p }) => p);
   if (!staff) {
     delete out.createdBy; delete out.decidedBy; delete out.cancelledBy;
+    // Notes typed by staff are internal; a client sees only the notes they wrote themselves.
+    if (o.source !== 'client') delete out.notes;
     out.payments = (o.payments || []).map((p) => ({ amount: p.amount, date: p.date, method: p.method, receiptNo: p.receiptNo }));
   }
   return out;
@@ -152,7 +156,7 @@ const giveSeats = (seasonId, packageId, n) => (n
  * Create an application (client or staff). Checks the season, the package, the dates,
  * duplicates in the same season, and takes places for a direct booking.
  */
-async function createApplication({ body, user, source, allowClosed }) {
+async function createApplication({ body, user, source, allowClosed, perms = {} }) {
   const b = body || {};
   if (!isId(b.seasonId)) return { status: 400, body: { error: 'Choose a Hajj season.' } };
   const season = await HajjSeason.findById(b.seasonId).lean();
@@ -178,11 +182,24 @@ async function createApplication({ body, user, source, allowClosed }) {
     const which = dup.applicants.find((a) => ids.includes(a.idNumber));
     return { status: 409, body: { error: `ID number …${which.idNumber.slice(-4)} is already on application ${dup.appNo} this season.`, index: ids.indexOf(which.idNumber), field: 'idNumber' } };
   }
-  let contractNo;
+  let contractNo, contractUser;
   if (source === 'staff' && b.contractNo) {
-    const c = await Contract.findOne({ contractNo: text(b.contractNo, 40) }).select('contractNo').lean();
+    const c = await Contract.findOne({ contractNo: text(b.contractNo, 40) }).select('contractNo username').lean();
     if (!c) return { status: 400, body: { error: 'Contract not found.', field: 'contractNo' } };
-    contractNo = c.contractNo;
+    contractNo = c.contractNo; contractUser = c.username;
+  }
+  // The client account staff put the application on: that client will see everyone's full ID numbers,
+  // so it must be a real client account and (unless the employee may link accounts) the contract's own.
+  let username;
+  if (source === 'client') username = user.username;
+  else if (text(b.username, 60)) {
+    username = text(b.username, 60).toLowerCase();
+    if (!(await require('../models/User').exists({ username, role: 'client' }))) {
+      return { status: 400, body: { error: 'No client account with this username.', field: 'username' } };
+    }
+    if (!perms.admin && !perms.link && username !== contractUser) {
+      return { status: 403, body: { error: "You can only use the client account linked to this application's contract.", field: 'username' } };
+    }
   }
   const persons = applicants.length;
   if (type === 'direct' && !(await takeSeats(season._id, pkg._id, persons))) {
@@ -198,7 +215,7 @@ async function createApplication({ body, user, source, allowClosed }) {
         fee: type === 'lottery' ? (season.lottery.fee || 0) : 0,
         persons, seatsHeld: type === 'direct' ? persons : 0,
         applicants, performedBefore: !!b.performedBefore, notes: text(b.notes, 500) || undefined,
-        username: source === 'client' ? user.username : (text(b.username, 60).toLowerCase() || undefined),
+        username,
         contractNo, source, createdBy: user.username
       });
       return { status: 201, body: app };
@@ -247,8 +264,8 @@ router.patch('/mine/:id/cancel', requireAuth, requireRole('client'), wrap(async 
   if (!a) return res.status(404).json({ error: 'Application not found.' });
   if (!['registered', 'booked'].includes(a.status)) return res.status(400).json({ error: 'This application can no longer be cancelled online. Please contact us.' });
   if ((a.paid || 0) > 0) return res.status(400).json({ error: 'Payments were made on this application. Please contact us to cancel.' });
-  await cancelApp(a, req.user.username, 'Cancelled by the client.');
-  res.json(view(a, { staff: false }));
+  if (!await cancelApp(a, req.user.username, 'Cancelled by the client.')) return res.status(409).json({ error: 'This application changed just now. Please reload.' });
+  res.json(view(await HajjApplication.findById(a._id), { staff: false }));
 }));
 
 // Phone notification to the client about their Hajj application (never holds up the answer).
@@ -259,12 +276,22 @@ function hajjNotify(a, kind, extra = {}) {
     .catch(() => {});
 }
 
+/**
+ * Change an application's status in one step, only if it is still in one of `from` (and `extra` matches).
+ * Two clicks at once: only the first one changes it. Returns the application as it was just before, or null.
+ */
+function moveApp(a, from, $set, extra = {}) {
+  return HajjApplication.findOneAndUpdate({ _id: a._id, status: { $in: from }, ...extra }, { $set }, { new: false }).lean();
+}
+const NOT_PAID = { $or: [{ paid: { $exists: false } }, { paid: { $lte: 0 } }] };
+
+/** Cancel (nothing may be paid). Gives its places back once. Returns false if it changed meanwhile. */
 async function cancelApp(a, by, reason) {
-  if (a.seatsHeld) await giveSeats(a.seasonId, a.packageId, a.seatsHeld);
-  a.seatsHeld = 0;
-  a.status = 'cancelled';
-  a.cancelledBy = by; a.cancelledAt = new Date(); a.cancelReason = reason || undefined;
-  await a.save();
+  const before = await moveApp(a, ['registered', 'booked', 'won', 'lost'],
+    { status: 'cancelled', seatsHeld: 0, cancelledBy: by, cancelledAt: new Date(), ...(reason ? { cancelReason: reason } : {}) }, NOT_PAID);
+  if (!before) return false;
+  if (before.seatsHeld) await giveSeats(before.seasonId, before.packageId, before.seatsHeld);
+  return true;
 }
 
 /* ---------------- staff ---------------- */
@@ -388,7 +415,7 @@ router.get('/applications', requireAuth, staffOnly, wrap(async (req, res) => {
 
 // POST /api/hajj/applications - staff register someone (same body as /apply, plus contractNo / username).
 router.post('/applications', requireAuth, staffOnly, needHajj, wrap(async (req, res) => {
-  const out = await createApplication({ body: req.body, user: req.user, source: 'staff', allowClosed: req.perms.admin });
+  const out = await createApplication({ body: req.body, user: req.user, source: 'staff', allowClosed: req.perms.admin, perms: req.perms });
   if (out.status === 201) hajjNotify(out.body, 'hajjRegistered');
   res.status(out.status).json(out.status === 201 ? view(out.body, { showIds: showIdsFor(req) }) : out.body);
 }));
@@ -400,37 +427,50 @@ router.patch('/applications/:id', requireAuth, staffOnly, needHajj, wrap(async (
   if (!a) return res.status(404).json({ error: 'Application not found.' });
   const action = (req.body || {}).action;
   const reason = text((req.body || {}).reason, 300);
+  // Every change below happens only if the application is still as it was read here
+  // (status and places held), so two clicks at once can't move places twice.
+  const changed = () => res.status(409).json({ error: 'This application changed just now. Please reload.' });
+  const same = { seatsHeld: a.seatsHeld || 0 };
+  if (!a.seatsHeld) same.seatsHeld = { $in: [0, null] };
   if (action === 'cancel') {
     if (a.status === 'cancelled') return res.status(400).json({ error: 'Already cancelled.' });
     if ((a.paid || 0) > 0) return res.status(400).json({ error: 'Payments were recorded on this application. The Admin must remove them first.' });
-    await cancelApp(a, req.user.username, reason || 'Cancelled by staff.');
+    if (!await cancelApp(a, req.user.username, reason || 'Cancelled by staff.')) return changed();
     hajjNotify(a, 'hajjCancelled', { reason });
   } else if (a.type !== 'lottery') {
     return res.status(400).json({ error: 'Only lottery entries can be marked won or not won.' });
   } else if (action === 'won') {
     if (a.status !== 'registered' && a.status !== 'lost') return res.status(400).json({ error: 'Only entries waiting for the lottery can be marked as won.' });
     if (missingDocs(a.toObject())) return res.status(400).json({ error: 'Upload all the ID papers first.' });
-    if (!(await takeSeats(a.seasonId, a.packageId, a.persons))) return res.status(400).json({ error: 'Not enough places left in this package.' });
-    a.status = 'won'; a.seatsHeld = a.persons; a.wonByDraw = false; a.decidedBy = req.user.username; a.decidedAt = new Date();
-    await a.save();
+    // Claim the entry first, then take the places; if there aren't enough, put it back as it was.
+    const before = await moveApp(a, ['registered', 'lost'], { status: 'won', seatsHeld: a.persons, wonByDraw: false, decidedBy: req.user.username, decidedAt: new Date() }, same);
+    if (!before) return changed();
+    if (!(await takeSeats(a.seasonId, a.packageId, a.persons))) {
+      // put back exactly what was there (fields that were empty are emptied again)
+      const $set = { status: before.status, seatsHeld: before.seatsHeld || 0 }, $unset = {};
+      ['wonByDraw', 'decidedBy', 'decidedAt'].forEach((k) => { if (before[k] === undefined || before[k] === null) $unset[k] = 1; else $set[k] = before[k]; });
+      await HajjApplication.updateOne({ _id: a._id, status: 'won' }, { $set, ...(Object.keys($unset).length ? { $unset } : {}) });
+      return res.status(400).json({ error: 'Not enough places left in this package.' });
+    }
     hajjNotify(a, 'hajjWon');
   } else if (action === 'lost') {
     if (a.status !== 'registered' && a.status !== 'won') return res.status(400).json({ error: 'Only lottery entries can be marked as not won.' });
     if (a.status === 'won' && (a.paid || 0) > dueOf({ ...a.toObject(), status: 'lost' }) + 0.001) return res.status(400).json({ error: 'More than the lottery fee was paid on this entry. Remove those payments first.' });
-    if (a.seatsHeld) await giveSeats(a.seasonId, a.packageId, a.seatsHeld);
-    a.status = 'lost'; a.seatsHeld = 0; a.decidedBy = req.user.username; a.decidedAt = new Date();
-    await a.save();
+    const before = await moveApp(a, [a.status], { status: 'lost', seatsHeld: 0, decidedBy: req.user.username, decidedAt: new Date() }, same);
+    if (!before) return changed();
+    if (before.seatsHeld) await giveSeats(a.seasonId, a.packageId, before.seatsHeld);
     hajjNotify(a, 'hajjLost');
   } else if (action === 'reopen') {
     if (!['won', 'lost'].includes(a.status)) return res.status(400).json({ error: 'Only decided lottery entries can go back to waiting.' });
     if (a.status === 'won' && (a.paid || 0) > dueOf({ ...a.toObject(), status: 'registered' }) + 0.001) return res.status(400).json({ error: 'Payments for the Hajj were recorded. Remove them first.' });
-    if (a.seatsHeld) await giveSeats(a.seasonId, a.packageId, a.seatsHeld);
-    a.status = 'registered'; a.seatsHeld = 0; a.decidedBy = undefined; a.decidedAt = undefined; a.wonByDraw = undefined;
-    await a.save();
+    const before = await HajjApplication.findOneAndUpdate({ _id: a._id, status: a.status, ...same },
+      { $set: { status: 'registered', seatsHeld: 0 }, $unset: { decidedBy: 1, decidedAt: 1, wonByDraw: 1 } }, { new: false }).lean();
+    if (!before) return changed();
+    if (before.seatsHeld) await giveSeats(a.seasonId, a.packageId, before.seatsHeld);
   } else {
     return res.status(400).json({ error: 'Unknown action.' });
   }
-  res.json(view(a, { showIds: showIdsFor(req) }));
+  res.json(view(await HajjApplication.findById(a._id), { showIds: showIdsFor(req) }));
 }));
 
 // POST /api/hajj/seasons/:id/draw { places, others: 'lost'|'keep' } - Admin.
