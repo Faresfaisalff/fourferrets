@@ -1,0 +1,236 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const User = require('../models/User');
+const Contract = require('../models/Contract');
+const Trip = require('../models/Trip');
+const Schedule = require('../models/Schedule');
+const Reservation = require('../models/Reservation');
+const ChatMessage = require('../models/ChatMessage');
+const { requireAuth, requireRole } = require('../middleware/auth');
+const { toClientView, computeContract, normalizePhone } = require('../lib/contractCalc');
+const { bookOnContract, maxTravelersFor } = require('../lib/bookingCore');
+const { getCatalog } = require('../lib/bookingPrices');
+
+const router = express.Router();
+
+// At least 8 characters, with a lowercase letter, an uppercase letter,
+// a number, and a special character. Kept identical to the rule in auth.js.
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+function isStrongPassword(pw) {
+  return typeof pw === 'string' && STRONG_PASSWORD_REGEX.test(pw);
+}
+
+// Everything under /api/me requires *some* logged-in user; specific routes
+// below further restrict by role where needed (contract/trips = clients only).
+router.use(requireAuth);
+
+/* ---------- first login with a temporary username/password (made from a contract) ---------- */
+
+// POST /api/me/first-login { username, password } - the client chooses their own username and
+// password. Their contracts, bookings, chat and trips move to the new username. → { token, user }
+router.post('/first-login', async (req, res) => {
+  if (req.user.role !== 'client') return res.status(403).json({ error: 'Clients only.' });
+  const user = await User.findOne({ username: req.user.username });
+  if (!user) return res.status(404).json({ error: 'Account not found.' });
+  if (!user.mustChangeLogin) return res.status(400).json({ error: 'Your login was already changed.' });
+  const { USERNAME_RE, renameClient } = require('../lib/clientLogin');
+  const newName = String((req.body && req.body.username) || '').trim().toLowerCase();
+  const password = (req.body && req.body.password) || '';
+  if (!USERNAME_RE.test(newName)) return res.status(400).json({ error: 'Username: 3 to 30 letters or numbers (English), with no spaces.', field: 'username' });
+  if (newName === user.username) return res.status(400).json({ error: 'Choose a new username, different from the one you were given.', field: 'username' });
+  if (newName === (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase() || await User.exists({ username: newName })) {
+    return res.status(409).json({ error: 'That username is already taken. Try another one.', field: 'username' });
+  }
+  if (!isStrongPassword(password)) return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.', field: 'password' });
+  if (await bcrypt.compare(password, user.passwordHash)) return res.status(400).json({ error: 'Choose a new password, different from the one you were given.', field: 'password' });
+  const old = user.username;
+  user.username = newName;
+  user.passwordHash = await bcrypt.hash(password, 10);
+  user.mustChangeLogin = false;
+  await user.save();
+  await renameClient(old, newName);
+  const { signToken, publicUser } = require('./auth');
+  const token = signToken(user);
+  require('../lib/security').setSessionCookie(res, token);
+  res.json({ token, user: publicUser(user) });
+});
+
+// Until a client chooses their own login, nothing else in their account can be used.
+router.use(async (req, res, next) => {
+  if (req.user.role !== 'client') return next();
+  const u = await User.findOne({ username: req.user.username }).select('mustChangeLogin').lean();
+  if (u && u.mustChangeLogin) return res.status(403).json({ error: 'Choose your own username and password first.', mustChangeLogin: true });
+  next();
+});
+
+function isBuiltInAdmin(req) {
+  const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
+  return req.user.role === 'admin' && req.user.username === bootstrapUsername;
+}
+
+// GET /api/me/profile - used to pre-fill the Account Settings form
+router.get('/profile', async (req, res) => {
+  if (isBuiltInAdmin(req)) {
+    return res.json({ username: req.user.username, name: req.user.name, role: 'admin', email: '', phone: '', address: '', builtIn: true });
+  }
+  const user = await User.findOne({ username: req.user.username }).select('username name email phone address role');
+  if (!user) return res.status(404).json({ error: 'Account not found.' });
+  res.json(user);
+});
+
+// PUT /api/me/profile - update name/email/phone/address for any logged-in account
+router.put('/profile', async (req, res) => {
+  if (isBuiltInAdmin(req)) {
+    return res.status(400).json({ error: 'This is the built-in Admin account. Update BOOTSTRAP_ADMIN_USERNAME/PASSWORD in your .env file instead.' });
+  }
+  const { name, email, phone, address } = req.body;
+  if (!name || !email || !phone || !address) {
+    return res.status(400).json({ error: 'Name, email, phone and address are all required.' });
+  }
+  const user = await User.findOneAndUpdate(
+    { username: req.user.username },
+    { name, email, phone, address },
+    { new: true }
+  ).select('username name email phone address role');
+  if (!user) return res.status(404).json({ error: 'Account not found.' });
+  res.json(user);
+});
+
+// PUT /api/me/password - change your own password
+router.put('/password', async (req, res) => {
+  if (isBuiltInAdmin(req)) {
+    return res.status(400).json({ error: 'This is the built-in Admin account. Update BOOTSTRAP_ADMIN_PASSWORD in your .env file instead.' });
+  }
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: 'Current password and a new password are required.' });
+  }
+  if (!isStrongPassword(newPassword)) {
+    return res.status(400).json({ error: 'New password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+  }
+  const user = await User.findOne({ username: req.user.username });
+  if (!user) return res.status(404).json({ error: 'Account not found.' });
+
+  const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+  if (!ok) return res.status(401).json({ error: 'Current password is incorrect.' });
+
+  user.passwordHash = await bcrypt.hash(newPassword, 10);
+  await user.save();
+  res.json({ success: true });
+});
+
+// GET /api/me/contract - clients only: the most recent contract linked to this account.
+// Uses the client view: no ID numbers, internal staff fields or cancellation internals.
+router.get('/contract', requireRole('client'), async (req, res) => {
+  const contract = await Contract.findOne({ username: req.user.username }).sort({ contractDate: -1 }).lean();
+  res.json(contract ? toClientView(contract) : null);
+});
+
+// GET /api/me/trips - clients only
+router.get('/trips', requireRole('client'), async (req, res) => {
+  const trips = await Trip.find({ username: req.user.username }).sort({ start: 1 });
+  res.json(trips);
+});
+
+// GET /api/me/contracts - clients only: their linked contracts, with what the booking window needs.
+router.get('/contracts', requireRole('client'), async (req, res) => {
+  const list = await Contract.find({ username: req.user.username }).select('-sheet -client.idNumber -client.idType').sort({ contractDate: -1 }).lean();
+  const catalog = await getCatalog();
+  res.json(list.map((c) => {
+    const comp = computeContract(c);
+    return {
+      contractNo: c.contractNo, clientName: (c.client && c.client.name) || c.contractNo, pax: c.pax || null, maxTravelers: maxTravelersFor(c, catalog),
+      nights: c.gift ? null : { total: c.nights || 0, balance: comp.nightsBalance }, status: comp.status,
+      blocked: !!(c.blocked && c.blocked.at), gift: !!c.gift, endOfContract: c.endOfContract,
+      roomGender: c.pax === 1 ? require('../lib/sharedRooms').genderFromId(c.client && c.client.idNumber) : null
+    };
+  }));
+});
+
+// Names as people type them: no tashkeel, one spelling for alef/ya/ta marbuta, "عبد الله" = "عبدالله".
+function nameKey(s) {
+  return String(s || '').replace(/[ً-ٟـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/عبد\s+/g, 'عبد').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
+}
+// A few wrong tries are fine; many in a row are blocked for an hour (guessing contract numbers).
+const linkTries = new Map();
+
+// POST /api/me/link-contract { contractNo, ownerName, phone } - clients only.
+// Links a contract to this account when the owner's name and a mobile number on it match.
+router.post('/link-contract', requireRole('client'), async (req, res) => {
+  const u = req.user.username;
+  const tries = linkTries.get(u) || { n: 0, since: Date.now() };
+  if (Date.now() - tries.since > 3600000) { tries.n = 0; tries.since = Date.now(); }
+  if (tries.n >= 5) return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
+  const b = req.body || {};
+  const contractNo = String(b.contractNo || '').trim();
+  const typed = nameKey(b.ownerName);
+  const phone = normalizePhone(b.phone);
+  if (!contractNo || typed.length < 2 || !/^01\d{9}$/.test(phone)) {
+    return res.status(400).json({ error: "Enter the contract number, the owner's name (at least two names) and the mobile number written in the contract." });
+  }
+  const c = await Contract.findOne({ contractNo, gift: { $ne: true } }).select('contractNo username client.name client.phones').lean();
+  const stored = c ? nameKey(c.client && c.client.name) : [];
+  const ok = c && (c.client.phones || []).includes(phone) && typed.every((w, i) => stored[i] === w);
+  if (!ok) {
+    tries.n++; linkTries.set(u, tries);
+    return res.status(400).json({ error: "These details don't match our records. Check them against your contract, or contact us." });
+  }
+  if (c.username && c.username !== u) return res.status(409).json({ error: 'This contract is already linked to another account. Please contact us.' });
+  await Contract.updateOne({ contractNo: c.contractNo }, { $set: { username: u } });
+  linkTries.delete(u);
+  res.json({ contractNo: c.contractNo });
+});
+
+// POST /api/me/reservations - clients only: book a trip on one of their own contracts.
+//   { contractNo, scheduleId, travelers: [{ name, age, extras }], hotels, roomPlan, extraNights, notes }
+// Same rules as staff bookings (persons, nights, seats). The photos are uploaded right after
+// (POST /api/booking-docs/:id).
+router.post('/reservations', requireRole('client'), async (req, res) => {
+  const b = req.body || {};
+  const c = await Contract.findOne({ contractNo: String(b.contractNo || '').trim(), username: req.user.username }).lean();
+  if (!c) return res.status(400).json({ error: 'Link your contract to your account first.' });
+  const out = await bookOnContract({ user: req.user, contract: c, scheduleId: b.scheduleId, travelers: b.travelers, notes: b.notes, extraNights: b.extraNights, roomPlan: b.roomPlan, hotels: b.hotels, needsApproval: true, gender: b.gender });
+  if (out.status !== 201) return res.status(out.status).json(out.body);
+  const r = out.body;
+  res.status(201).json({ _id: r._id, contractNo: r.contractNo, destination: r.destination, start: r.start, end: r.end, status: r.status, travelers: r.travelers, nightsCharged: r.nightsCharged, nightsLeft: r.nightsLeft });
+});
+
+// GET /api/me/reservations - clients only: my own requests plus trips booked on my contracts
+// (staff can book on a contract before the client had a website account).
+router.get('/reservations', requireRole('client'), async (req, res) => {
+  const myContracts = await Contract.find({ username: req.user.username }).distinct('contractNo');
+  const reservations = await Reservation.find({
+    $or: [{ username: req.user.username }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])]
+  }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
+  // Keep only each extra's name and icon (no prices).
+  const namesOnly = (p) => {
+    if (!p || typeof p !== 'object') return undefined;
+    const out = {};
+    for (const [k, v] of Object.entries(p)) out[k] = v && typeof v === 'object' ? { en: v.en, ar: v.ar, icon: v.icon } : undefined;
+    return out;
+  };
+  res.json(reservations.map((r) => ({ ...r, extraPrices: namesOnly(r.extraPrices) })));
+});
+
+// GET /api/me/chat - clients only: my full chat history with Customer Service
+router.get('/chat', requireRole('client'), async (req, res) => {
+  const messages = await ChatMessage.find({ clientUsername: req.user.username }).sort({ createdAt: 1 });
+  res.json(messages);
+});
+
+// POST /api/me/chat - clients only: send a message to Customer Service
+router.post('/chat', requireRole('client'), async (req, res) => {
+  const { text } = req.body;
+  if (!text || !text.trim()) return res.status(400).json({ error: 'Message text is required.' });
+
+  const message = await ChatMessage.create({
+    clientUsername: req.user.username,
+    sender: 'client',
+    senderName: req.user.name,
+    text: text.trim()
+  });
+  res.status(201).json(message);
+});
+
+module.exports = router;

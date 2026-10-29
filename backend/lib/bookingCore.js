@@ -1,0 +1,281 @@
+// Booking a trip on a contract, confirming it, and cancelling it.
+// Shared by the booking window (routes/reservations.js) and Shared Rooms (routes/rooms.js).
+
+const Reservation = require('../models/Reservation');
+const Schedule = require('../models/Schedule');
+const Contract = require('../models/Contract');
+const Trip = require('../models/Trip');
+const { AGES, EXTRA_PERSON, getCatalog, withTripPrices, snapshotOf, feesFor, extrasOf } = require('./bookingPrices');
+const { computeContract } = require('./contractCalc');
+
+// Without a "Pax" on the contract (or above it, when the "Extra person" fee is on), up to this many travellers.
+const NO_CONTRACT_MAX = 10;
+const MAX_EXTRA_NIGHTS = 60;
+
+// There is no approval step: every booking is confirmed as soon as it's made.
+// (Staff can still cancel a booking afterwards.)
+
+const clientNameOf = (c) => (c.client && c.client.name) || c.contractNo;
+const todayStr = () => new Date().toLocaleDateString('en-CA');
+
+/**
+ * Clean up the travellers sent by the browser: name, age group and the extras ticked
+ * (only extras that are on). Travellers above the contract's persons are "extra persons".
+ */
+// A gift guest only pays the ticket, visa and barcode: no other extras.
+const GIFT_EXTRAS = ['visa', 'visaOnly', 'ticket'];
+
+function cleanTravelers(raw, catalog, pax, gift) {
+  const allowed = new Set(catalog.filter((x) => x.active && x.key !== EXTRA_PERSON && (!gift || GIFT_EXTRAS.includes(x.key))).map((x) => x.key));
+  return raw.map((x, i) => ({
+    name: String((x && x.name) || '').trim().slice(0, 100),
+    brought: { passport: !!(x && x.brought && x.brought.passport), photo: !!(x && x.brought && x.brought.photo) },
+    age: AGES.includes(x && x.age) ? x.age : 'adult',
+    extras: [...new Set(extrasOf(x).filter((k) => allowed.has(k)))],
+    extraPerson: !!(pax && i >= pax)
+  }));
+}
+
+/** Rooms per city: six counts (1-bed ... 6-bed rooms). Returns undefined when nothing was given. */
+function cleanRoomPlan(raw) {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const one = (a) => (Array.isArray(a) ? Array.from({ length: 6 }, (_, i) => Math.max(0, Math.min(50, parseInt(a[i], 10) || 0))) : undefined);
+  const makkah = one(raw.makkah), madinah = one(raw.madinah);
+  const any = (a) => a && a.some((n) => n > 0);
+  if (!any(makkah) && !any(madinah)) return undefined;
+  return { makkah: any(makkah) ? makkah : undefined, madinah: any(madinah) ? madinah : undefined };
+}
+
+/** How many rooms a booking takes: the most rooms it needs in either city (at least 1). */
+function roomsIn(plan) {
+  const sum = (a) => (a || []).reduce((s, n) => s + (n || 0), 0);
+  return Math.max(1, sum(plan && plan.makkah), sum(plan && (plan.madinah || plan.makkah)));
+}
+
+/**
+ * Nights a booking takes from its contract: each city's nights times the rooms there
+ * (one room for 9 nights = 9; two rooms = 18). Without city nights, the trip's nights times the rooms.
+ */
+function nightsForRooms(schedule, plan) {
+  const sum = (a) => (a || []).reduce((s, n) => s + (n || 0), 0);
+  const mk = Number(schedule.makkah && schedule.makkah.nights) || 0;
+  const md = Number(schedule.madinah && schedule.madinah.nights) || 0;
+  const mkRooms = Math.max(1, sum(plan && plan.makkah));
+  const mdRooms = Math.max(1, sum(plan && (plan.madinah || plan.makkah)));
+  if ((mk || md) && !Number(schedule.nights)) return mk * mkRooms + md * mdRooms;
+  return Schedule.tripNights(schedule) * roomsIn(plan);
+}
+
+/** Most travellers that can be booked on this contract. */
+function maxTravelersFor(c, catalog) {
+  // More people than the contract covers can always be booked (they're "extra persons" and pay
+  // the extra-person price when it's on). A gift guest is one person.
+  if (c.gift) return c.pax || 1;
+  return Math.max(c.pax || 0, NO_CONTRACT_MAX);
+}
+
+/**
+ * Book a trip on a contract: one seat per traveller. Returns { status, body, reservation } ready to send.
+ * `extra` adds fields to the reservation (e.g. room). Options: extraNights, roomPlan.
+ */
+/**
+ * The hotels typed on a booking (or a shared room): { makkah: [names], madinah: [names] }.
+ * There can be several hotels in each city. Returns undefined when nothing was given.
+ */
+function cleanHotelNames(asked) {
+  if (!asked || typeof asked !== 'object') return undefined;
+  const one = (v) => [...new Set((Array.isArray(v) ? v : [v]).map((x) => String(x == null ? '' : x).trim().slice(0, 80)).filter(Boolean))].slice(0, 6);
+  const out = { makkah: one(asked.makkah), madinah: one(asked.madinah) };
+  return out.makkah.length || out.madinah.length ? out : undefined;
+}
+
+// needsApproval: a client's own booking stays "pending" (seats and nights held) until Customer Service approves it.
+// gender ('men'/'women'): for a one-person contract booked alone, who goes into a shared room (else read from the national ID).
+async function bookOnContract({ user, contract: c, scheduleId, travelers: rawList, notes, extra = {}, extraNights, roomPlan, hotels: askedHotels, needsApproval = false, gender: askedGender }) {
+  if (computeContract(c.toObject ? c.toObject() : c).status === 'cancelled') {
+    return { status: 400, body: { error: `Contract ${c.contractNo} is cancelled.` } };
+  }
+  if (c.blocked && c.blocked.at) {
+    return { status: 403, body: { error: `Contract ${c.contractNo} is blocked${c.blocked.reason ? ': ' + c.blocked.reason : ''}. Ask the Admin.` } };
+  }
+  const catalog = await getCatalog();
+  const maxTravelers = maxTravelersFor(c, catalog);
+  const raw = Array.isArray(rawList) && rawList.length ? rawList : [{ name: clientNameOf(c) }];
+  if (raw.length > maxTravelers) {
+    return { status: 400, body: { error: c.pax && maxTravelers === c.pax ? `Contract ${c.contractNo} covers ${c.pax} person(s) per trip.` : `You can book up to ${maxTravelers} travellers.` } };
+  }
+  const travelers = cleanTravelers(raw, catalog, c.pax, c.gift);
+  // Names may be left empty and added later on the booking.
+  // A one-person contract booked alone goes into a shared room: men or women.
+  const shared = require('./sharedRooms');
+  const toSharedRoom = !extra.room && shared.needsSharedRoom(c, travelers);
+  const roomGender = toSharedRoom ? (['men', 'women'].includes(askedGender) ? askedGender : shared.genderFromId(c.client && c.client.idNumber)) : null;
+  if (toSharedRoom && !roomGender) return { status: 400, body: { error: 'Choose Men or Women: a one-person contract goes into a shared room.', field: 'gender' } };
+  const xNights = Math.max(0, Math.min(MAX_EXTRA_NIGHTS, parseInt(extraNights, 10) || 0));
+
+  let schedule;
+  try { schedule = await Schedule.findById(scheduleId); } catch (e) { schedule = null; }
+  if (!schedule) return { status: 404, body: { error: 'Trip not found.' } };
+  if (schedule.start < todayStr()) return { status: 400, body: { error: 'This trip has already departed.' } };
+
+  const already = await Reservation.findOne({ contractNo: c.contractNo, scheduleId: schedule._id, status: { $in: ['pending', 'confirmed'] } });
+  if (already) return { status: 409, body: { error: `Contract ${c.contractNo} already has a booking on this trip.` } };
+
+  const hotelNames = cleanHotelNames(askedHotels);
+  // extra fees per traveller at this trip's prices (or the general ones), frozen on this booking
+  const prices = snapshotOf(withTripPrices(catalog, schedule));
+  const fees = feesFor(travelers, prices, xNights);
+  const nights = Schedule.tripNights(schedule);
+  const plan = cleanRoomPlan(roomPlan);
+  // Nights are per room: the contract's nights cover the whole family in one room; a second room
+  // on the same trip uses the nights again. Gift guests have no nights to take from.
+  const nightsCharged = c.gift ? 0 : nightsForRooms(schedule, plan);
+  const rooms = roomsIn(plan);
+
+  // Take the nights first (atomically): a contract without enough nights left is finished.
+  const hasNights = (c.nights || 0) > 0;
+  if (nightsCharged && hasNights) {
+    const ok = await Contract.updateOne(
+      { contractNo: c.contractNo, $expr: { $gte: [{ $subtract: [{ $subtract: [{ $ifNull: ['$nights', 0] }, { $ifNull: ['$nightsUsed', 0] }] }, { $ifNull: ['$websiteNights', 0] }] }, nightsCharged] } },
+      { $inc: { websiteNights: nightsCharged } }
+    );
+    if (!ok.modifiedCount) {
+      const left = computeContract(c).nightsBalance;
+      return { status: 400, body: { error: left > 0
+        ? `Contract ${c.contractNo} has only ${left} night(s) left; this booking needs ${nightsCharged} (${rooms} room(s)).`
+        : `Contract ${c.contractNo} is finished: all its nights are used.`, field: 'nights' } };
+    }
+  } else if (nightsCharged) {
+    await Contract.updateOne({ contractNo: c.contractNo }, { $inc: { websiteNights: nightsCharged } });
+  }
+  const giveNightsBack = () => (nightsCharged ? Contract.updateOne({ contractNo: c.contractNo }, { $inc: { websiteNights: -nightsCharged } }) : null);
+
+  // Take all the seats atomically so two people can't book the last ones at the same time.
+  const seatsNeeded = travelers.length;
+  const taken = await Schedule.findOneAndUpdate({ _id: schedule._id, seats: { $gte: seatsNeeded } }, { $inc: { seats: -seatsNeeded } }, { new: true });
+  if (!taken) {
+    await giveNightsBack();
+    return { status: 400, body: { error: seatsNeeded > 1 ? `Not enough seats: this trip has ${schedule.seats} left and you need ${seatsNeeded}.` : 'No seats left on this trip.' } };
+  }
+
+  const reservation = await Reservation.create({
+    username: c.username || undefined, // if linked, the client also sees it in their portal
+    clientName: clientNameOf(c),
+    contractNo: c.contractNo,
+    scheduleId: schedule._id,
+    destination: schedule.destination.en || schedule.destination.ar || 'Trip',
+    start: schedule.start,
+    end: schedule.end,
+    status: 'pending',
+    createdBy: user.username,
+    notes: notes ? String(notes).trim().slice(0, 500) : undefined,
+    seats: seatsNeeded,
+    travelers,
+    extraPrices: prices,
+    feeLines: fees.lines,
+    extrasTotal: fees.total,
+    nights,
+    nightsCharged,
+    extraNights: xNights,
+    roomPlan: plan,
+    hotelNames,
+    ...extra
+  });
+  // Into a shared room on the trip (a room with a free bed, or a new one).
+  if (toSharedRoom) {
+    try {
+      const room = await shared.placeInSharedRoom({ schedule, gender: roomGender, hotelNames,
+        member: { contractNo: c.contractNo, clientName: clientNameOf(c), reservationId: reservation._id, addedBy: user.username } });
+      reservation.room = { roomId: room._id, number: room.number, gender: room.gender };
+      // everyone in a room stays at the room's hotels
+      if (room.hotelNames && ((room.hotelNames.makkah || []).length || (room.hotelNames.madinah || []).length)) reservation.hotelNames = room.hotelNames;
+      await reservation.save();
+    } catch (err) {
+      await cancelBooking(reservation, user.username, 'Could not place in a shared room.');
+      return { status: 500, body: { error: err.message || 'Could not place the client in a shared room.' } };
+    }
+  }
+  if (!needsApproval) await confirmReservation(reservation); // staff bookings need no approval
+  // A client's request: tell the staff on their phones (doesn't hold up the booking).
+  else require('./push').notifyNewBooking(reservation).catch((err) => console.warn('Booking notification failed:', err.message));
+  const before = computeContract(c).nightsBalance;
+  return { status: 201, body: { ...reservation.toObject(), seatsLeft: taken.seats, nightsLeft: hasNights ? before - nightsCharged : null, warnings: [] }, reservation };
+}
+
+/**
+ * Mark a reservation confirmed and, if it is tied to a client website account,
+ * add the trip to that client's itinerary. Every new booking goes through this.
+ */
+async function confirmReservation(reservation) {
+  // e.g. "Travellers: Ahmed (Breakfast, Train); Mona [child] (Breakfast)"
+  const label = (k) => {
+    const p = reservation.extraPrices && reservation.extraPrices[k];
+    return (p && typeof p === 'object' && p.en) || k;
+  };
+  const travelersText = (reservation.travelers || []).length
+    ? ' Travellers: ' + reservation.travelers.map((x) => {
+      const extras = extrasOf(x).map(label);
+      return x.name + (x.age && x.age !== 'adult' ? ` [${x.age}]` : '') + (extras.length ? ` (${extras.join(', ')})` : '');
+    }).join('; ') + '.' + (reservation.extrasTotal ? ` Extras: ${reservation.extrasTotal} EGP.` : '')
+      + (reservation.discountAmount ? ` Discount: ${reservation.discountAmount} EGP (to pay ${reservation.extrasTotal - reservation.discountAmount} EGP).` : '')
+    : '';
+  // Add it to the client's trips only if the booking is tied to a website account.
+  if (reservation.username) await Trip.create({
+    username: reservation.username,
+    destination: reservation.destination,
+    notes: reservation.createdBy
+      ? (reservation.createdBy === reservation.username ? `Booked by the client and approved${reservation.approvedBy ? ' by @' + reservation.approvedBy : ''}.` : `Booked by @${reservation.createdBy} for the client.`) + `${travelersText}${reservation.notes ? ' ' + reservation.notes : ''}`
+      : 'Confirmed from a client website reservation.',
+    start: reservation.start,
+    end: reservation.end
+  });
+
+  reservation.status = 'confirmed';
+  await reservation.save();
+}
+
+/**
+ * Cancel a booking (pending or confirmed): give its seats and nights back, close open discount
+ * requests and take the trip off the client's itinerary. Status becomes "rejected".
+ */
+async function cancelBooking(reservation, byUsername, reason) {
+  const wasActive = reservation.status !== 'rejected';
+  if (reservation.scheduleId && wasActive) {
+    await Schedule.updateOne({ _id: reservation.scheduleId }, { $inc: { seats: reservation.seats || 1 } });
+  }
+  if (wasActive && reservation.nightsCharged && reservation.contractNo) {
+    await Contract.updateOne({ contractNo: reservation.contractNo }, { $inc: { websiteNights: -reservation.nightsCharged } });
+  }
+  if (reservation.status === 'confirmed' && reservation.username) {
+    await Trip.deleteOne({ username: reservation.username, destination: reservation.destination, start: reservation.start, end: reservation.end });
+  }
+  reservation.status = 'rejected';
+  (reservation.discountRequests || []).forEach((d) => {
+    if (d.status === 'pending') { d.status = 'rejected'; d.decidedBy = byUsername; d.decidedAt = new Date(); d.note = reason; }
+  });
+  await reservation.save();
+  // Booked through a shared room: free their place in the room.
+  if (reservation.room && reservation.room.roomId) {
+    await require('../models/Room').updateOne({ _id: reservation.room.roomId }, { $pull: { members: { reservationId: reservation._id } } });
+  }
+}
+
+/**
+ * Start-up check: make every contract's websiteNights match its standing bookings,
+ * and move old bookings (breakfast: true, ...) to the new extras list.
+ */
+async function syncBookingData() {
+  const col = Reservation.collection;
+  for (const r of await col.find({ 'travelers.0': { $exists: true }, 'travelers.extras': { $exists: false } }).toArray()) {
+    await col.updateOne({ _id: r._id }, { $set: { travelers: r.travelers.map((t) => ({ name: t.name, age: 'adult', extras: extrasOf(t), extraPerson: false })) } });
+  }
+  const sums = await Reservation.aggregate([
+    { $match: { status: { $ne: 'rejected' }, contractNo: { $nin: [null, ''] }, nightsCharged: { $gt: 0 } } },
+    { $group: { _id: '$contractNo', n: { $sum: '$nightsCharged' } } }
+  ]);
+  const want = new Map(sums.map((s) => [s._id, s.n]));
+  await Contract.updateMany({ websiteNights: { $nin: [0, null] }, contractNo: { $nin: [...want.keys()] } }, { $set: { websiteNights: 0 } });
+  for (const [no, n] of want) await Contract.updateOne({ contractNo: no, websiteNights: { $ne: n } }, { $set: { websiteNights: n } });
+}
+
+module.exports = { NO_CONTRACT_MAX, GIFT_EXTRAS, clientNameOf, cleanTravelers, maxTravelersFor, cleanHotelNames, nightsForRooms, roomsIn, bookOnContract, confirmReservation, cancelBooking, syncBookingData };

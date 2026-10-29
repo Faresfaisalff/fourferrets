@@ -1,0 +1,25 @@
+node_modules/
+.env
+*.log
+.DS_Store
+
+# Client data exports (names, national IDs, phones) - never commit
+backend/data-import/
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Uploaded pictures (offers)
+backend/uploads/
+
+# Private uploads (Hajj ID papers) - never commit
+backend/private-uploads/
+
+# Database backups (all client data) - never commit
+backend/backups/
+
+# Data encryption key - NEVER commit, NEVER put in backups or send by chat/email. Keep an offline copy.
+backend/secrets/
+
+# Server keys - never commit
+*.pem

@@ -1,0 +1,62 @@
+// Private uploaded papers (passport photos, personal photos, IDs): kept outside the public folders
+// under backend/private-uploads/<area>/<record id>/ and only ever sent through access checks.
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
+const { encBuffer, decBuffer } = require('./dataCrypto');
+
+const ROOT = path.join(__dirname, '..', 'private-uploads');
+const MAX_BYTES = 6 * 1024 * 1024;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
+
+// What the file really is, from its first bytes (not its name).
+function sniff(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return { mime: 'image/jpeg', ext: 'jpg' };
+  if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { mime: 'image/png', ext: 'png' };
+  if (buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') return { mime: 'image/webp', ext: 'webp' };
+  if (buf.slice(0, 5).toString('ascii') === '%PDF-') return { mime: 'application/pdf', ext: 'pdf' };
+  return null;
+}
+
+/** Express middleware: one file in the "file" field, with a friendly error. */
+function singleFile(req, res, next) {
+  upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'The file is too big (6 MB at most).' : 'Could not read the file.' });
+    next();
+  });
+}
+
+/** Save an uploaded file. Returns { file, mime, size } or { error }. */
+async function save(area, recordId, uploaded) {
+  if (!uploaded) return { error: 'Choose a file.' };
+  const type = sniff(uploaded.buffer);
+  if (!type) return { error: 'Upload a photo (JPG, PNG, WEBP) or a PDF.' };
+  const dir = path.join(ROOT, area, String(recordId));
+  await fs.promises.mkdir(dir, { recursive: true });
+  const file = crypto.randomBytes(16).toString('hex') + '.' + type.ext;
+  await fs.promises.writeFile(path.join(dir, file), encBuffer(uploaded.buffer)); // saved encrypted
+  return { file, mime: type.mime, size: uploaded.size };
+}
+
+const remove = (area, recordId, file) => fs.promises.unlink(path.join(ROOT, area, String(recordId), path.basename(file))).catch(() => {});
+
+/** Send a stored file privately (never cached, never guessed as another type). */
+function send(res, area, recordId, doc) {
+  const full = path.join(ROOT, area, String(recordId), path.basename(doc.file));
+  if (!fs.existsSync(full)) return res.status(404).json({ error: 'File not found.' });
+  res.setHeader('Content-Type', doc.mime || 'application/octet-stream');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('Content-Disposition', 'inline');
+  sendFileDecrypted(res, full);
+}
+
+/** Send a private file, decrypting it (files saved before encryption are sent as they are). */
+function sendFileDecrypted(res, full) {
+  fs.promises.readFile(full).then((buf) => res.end(decBuffer(buf))).catch(() => { if (!res.headersSent) res.status(500).json({ error: 'Could not open the file.' }); });
+}
+
+module.exports = { ROOT, sniff, singleFile, save, remove, send, sendFileDecrypted };

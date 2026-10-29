@@ -1,0 +1,134 @@
+const express = require('express');
+const Schedule = require('../models/Schedule');
+const { requireAuth, requireRole } = require('../middleware/auth');
+const { requirePower } = require('../lib/permissions');
+
+const router = express.Router();
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// A trip as sent to the browser, with the nights it uses worked out.
+const view = (s) => {
+  const { extraPrices, ...o } = s.toObject ? s.toObject() : s; // trip prices are staff only
+  return { ...o, tripNights: Schedule.tripNights(o) }; // hotels are chosen on each booking, not on the trip
+};
+
+// GET /api/schedule - public, upcoming departures only (start date today or later).
+// ?all=1 also returns departed trips (used by the staff departures list).
+router.get('/', wrap(async (req, res) => {
+  const today = new Date().toLocaleDateString('en-CA'); // "YYYY-MM-DD", same format as start
+  const filter = req.query.all === '1' ? {} : { start: { $gte: today } };
+  const schedule = await Schedule.find(filter).sort({ start: 1 }).lean();
+  res.json(schedule.map(view));
+}));
+
+/** The trip fields from the staff form. Returns { fields } or { error }. */
+function fieldsFrom(body) {
+  const { destination, description, start, end, seats } = body || {};
+  if (!destination || !start || !end) return { error: 'Destination, start date and end date are required.' };
+  if (!DATE.test(start) || !DATE.test(end)) return { error: 'Enter the dates as dates.' };
+  if (end < start) return { error: 'The return date is before the departure date.' };
+  const str = (v, max = 120) => String(v == null ? '' : v).trim().slice(0, max);
+  const num = (v, max) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) || n < 0 ? undefined : Math.min(max, Math.round(n)); };
+  // A city: its hotel choices (first = default), nights and check-in. Old forms send one `hotel` name.
+  const hotel = (h) => {
+    h = h || {};
+    let hotels = (Array.isArray(h.hotels) ? h.hotels : h.hotel ? [{ name: h.hotel }] : [])
+      .map((x) => ({ name: str(x && x.name), stars: num(x && x.stars, 7), extra: Math.max(0, Math.round((Number(x && x.extra) || 0) * 100) / 100) }))
+      .filter((x) => x.name).slice(0, 20);
+    const seen = new Set();
+    hotels = hotels.filter((x) => (seen.has(x.name) ? false : seen.add(x.name)));
+    const out = { hotel: hotels[0] ? hotels[0].name : undefined, hotels: hotels.length ? hotels : undefined, nights: num(h.nights, 60), from: DATE.test(h.from || '') ? h.from : undefined };
+    return out.hotel || out.nights || out.from ? out : undefined;
+  };
+  return {
+    fields: {
+      destination: typeof destination === 'object' ? destination : { en: destination, ar: destination },
+      description: typeof description === 'object' ? description : { en: description || '', ar: description || '' },
+      start, end,
+      seats: Number(seats) || 0,
+      tripNo: str(body.tripNo, 30) || undefined,
+      airline: str(body.airline, 60) || undefined,
+      flight: str(body.flight, 200) || undefined,
+      hotelsLevel: num(body.hotelsLevel, 7),
+      makkah: hotel(body.makkah),
+      madinah: hotel(body.madinah),
+      nights: num(body.nights, 90)
+    }
+  };
+}
+
+// POST /api/schedule - staff only
+router.post('/', requireAuth, requirePower('schedule'), wrap(async (req, res) => {
+  const { fields, error } = fieldsFrom(req.body);
+  if (error) return res.status(400).json({ error });
+  const entry = await Schedule.create({ ...fields, price: Number(req.body.price) || 0 });
+  require('../lib/push').notifyAllClients('newTrip', { id: entry._id, destination: entry.destination, start: entry.start });
+  res.status(201).json(view(entry));
+}));
+
+// PUT /api/schedule/:id - staff only, update an existing departure
+router.put('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res) => {
+  const { fields, error } = fieldsFrom(req.body);
+  if (error) return res.status(400).json({ error });
+  const $set = {}, $unset = {};
+  Object.entries(fields).forEach(([k, v]) => { if (v === undefined) $unset[k] = 1; else $set[k] = v; });
+  // Trips no longer carry a price; keep any old value unless one is sent.
+  if (req.body.price !== undefined) $set.price = Number(req.body.price) || 0;
+  const entry = await Schedule.findByIdAndUpdate(req.params.id, { $set, ...(Object.keys($unset).length ? { $unset } : {}) }, { new: true }).catch(() => null);
+  if (!entry) return res.status(404).json({ error: 'Departure not found.' });
+  res.json(view(entry));
+}));
+
+/* ---------------- trip photos (public, shown on the trip cards) ---------------- */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
+const { sniff } = require('../lib/privateDocs');
+const PHOTO_DIR = path.join(__dirname, '..', 'uploads', 'trips');
+const MAX_PHOTOS = 20;
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 6 * 1024 * 1024, files: 1 } });
+const removePhotoFile = (file) => fs.promises.unlink(path.join(PHOTO_DIR, path.basename(file))).catch(() => {});
+
+// POST /api/schedule/:id/photos (multipart: file, caption) - staff who manage trips
+router.post('/:id/photos', requireAuth, requirePower('schedule'), (req, res, next) => {
+  photoUpload.single('file')(req, res, (err) => (err ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'The photo is too big (6 MB at most).' : 'Could not read the photo.' }) : next()));
+}, wrap(async (req, res) => {
+  const trip = await Schedule.findById(req.params.id).catch(() => null);
+  if (!trip) return res.status(404).json({ error: 'Departure not found.' });
+  if ((trip.photos || []).length >= MAX_PHOTOS) return res.status(400).json({ error: `A trip can have up to ${MAX_PHOTOS} photos.` });
+  const type = req.file && sniff(req.file.buffer);
+  if (!type || type.mime === 'application/pdf') return res.status(400).json({ error: 'Upload a photo (JPG, PNG or WEBP).' });
+  await fs.promises.mkdir(PHOTO_DIR, { recursive: true });
+  const file = crypto.randomBytes(12).toString('hex') + '.' + type.ext;
+  await fs.promises.writeFile(path.join(PHOTO_DIR, file), req.file.buffer);
+  const caption = String((req.body && req.body.caption) || '').trim().slice(0, 120) || undefined;
+  const updated = await Schedule.findOneAndUpdate(
+    { _id: trip._id, $expr: { $lt: [{ $size: { $ifNull: ['$photos', []] } }, MAX_PHOTOS] } },
+    { $push: { photos: { file, caption } } }, { new: true }
+  );
+  if (!updated) { removePhotoFile(file); return res.status(400).json({ error: `A trip can have up to ${MAX_PHOTOS} photos.` }); }
+  res.status(201).json(view(updated));
+}));
+
+// DELETE /api/schedule/:id/photos/:photoId
+router.delete('/:id/photos/:photoId', requireAuth, requirePower('schedule'), wrap(async (req, res) => {
+  const trip = await Schedule.findById(req.params.id).catch(() => null);
+  const photo = trip && (trip.photos || []).find((p) => String(p._id) === req.params.photoId);
+  if (!photo) return res.status(404).json({ error: 'Photo not found.' });
+  trip.photos = trip.photos.filter((p) => String(p._id) !== req.params.photoId);
+  await trip.save();
+  removePhotoFile(photo.file);
+  res.json(view(trip));
+}));
+
+// DELETE /api/schedule/:id - staff only
+router.delete('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res) => {
+  const trip = await Schedule.findById(req.params.id).catch(() => null);
+  await Schedule.deleteOne({ _id: req.params.id });
+  ((trip && trip.photos) || []).forEach((p) => removePhotoFile(p.file)); // its photos go too
+  res.json({ success: true });
+}));
+
+module.exports = router;

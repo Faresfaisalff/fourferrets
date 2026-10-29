@@ -1,0 +1,118 @@
+// Employee accounts. Only the Admin creates, changes or removes them, and sets each employee's
+// own access (there are no departments: everyone gets exactly the access the Admin gives them).
+
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const User = require('../models/User');
+const { requireAuth, requireRole, forgetEmployee } = require('../middleware/auth');
+const { loadAll, accessFor, saveAccess, removeAccess, normalize } = require('../lib/permissions');
+
+const router = express.Router();
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// Any account that isn't a client or the Admin is an employee ('staff', or an older role name).
+const EMPLOYEE = { role: { $nin: ['client', 'admin'] } };
+// Kept identical to the rule in auth.js.
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+
+router.use(requireAuth, requireRole('admin'));
+
+// GET /api/staff → every employee with their position and access.
+router.get('/', wrap(async (req, res) => {
+  const users = await User.find(EMPLOYEE).select('username name email phone address isApproved jobTitle createdAt').sort({ createdAt: -1 }).lean();
+  const out = [];
+  for (const u of users) {
+    out.push({ username: u.username, name: u.name, email: u.email, phone: u.phone, address: u.address, jobTitle: u.jobTitle || '', active: u.isApproved !== false, createdAt: u.createdAt, access: await accessFor(u.username) });
+  }
+  res.json(out);
+}));
+
+// POST /api/staff { name, username, password, email, phone, jobTitle, access }
+router.post('/', wrap(async (req, res) => {
+  let { name, username, password, email, phone, jobTitle, access } = req.body || {};
+  if (!name || !username || !password || !email || !phone) {
+    return res.status(400).json({ error: 'Name, username, password, email and phone are all required.' });
+  }
+  if (!String(jobTitle || '').trim()) return res.status(400).json({ error: "Write the employee's position (e.g. Customer Service, Accountant)." });
+  if (!STRONG_PASSWORD_REGEX.test(String(password))) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+  }
+  username = String(username).trim().toLowerCase();
+  if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+    return res.status(400).json({ error: 'Username must be 3–30 characters: letters, numbers, dots, dashes or underscores.' });
+  }
+  const reserved = [process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin'].map((u) => u.toLowerCase());
+  if (reserved.includes(username)) return res.status(400).json({ error: 'That username is reserved.' });
+  if (await User.findOne({ username })) return res.status(409).json({ error: 'That username is already taken.' });
+
+  const user = await User.create({
+    username, passwordHash: await bcrypt.hash(String(password), 10),
+    name: String(name).trim(), email: String(email).trim(), phone: String(phone).trim(),
+    jobTitle: String(jobTitle || '').trim().slice(0, 60) || undefined,
+    role: 'staff', isApproved: true
+  });
+  const saved = await saveAccess(username, access || {}, req.user.username);
+  res.status(201).json({ username: user.username, name: user.name, active: true, access: saved });
+}));
+
+// PUT /api/staff/:username/access { read, add, edit, sections, ...powers }
+router.put('/:username/access', wrap(async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  if (!(await User.exists({ username, ...EMPLOYEE }))) return res.status(404).json({ error: 'Employee not found.' });
+  res.json({ username, access: await saveAccess(username, req.body || {}, req.user.username) });
+}));
+
+// PATCH /api/staff/:username { name, email, phone, address, jobTitle, active, password }
+router.patch('/:username', wrap(async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  const user = await User.findOne({ username, ...EMPLOYEE });
+  if (!user) return res.status(404).json({ error: 'Employee not found.' });
+  const b = req.body || {};
+  ['name', 'email', 'phone', 'address'].forEach((k) => { if (b[k] !== undefined && String(b[k]).trim()) user[k] = String(b[k]).trim(); });
+  if (b.jobTitle !== undefined) user.jobTitle = String(b.jobTitle || '').trim().slice(0, 60) || undefined;
+  if (b.active !== undefined) user.isApproved = !!b.active; // a stopped account can't log in
+  if (b.password) {
+    if (!STRONG_PASSWORD_REGEX.test(String(b.password))) return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+    user.passwordHash = await bcrypt.hash(String(b.password), 10);
+  }
+  if (user.role !== 'staff') user.role = 'staff';
+  await user.save();
+  forgetEmployee(username); // a stopped account is locked out straight away
+  res.json({ username, name: user.name, active: user.isApproved !== false });
+}));
+
+// DELETE /api/staff/:username - removes the account and its access
+router.delete('/:username', wrap(async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  await User.deleteOne({ username, ...EMPLOYEE });
+  await removeAccess(username);
+  forgetEmployee(username);
+  res.json({ success: true });
+}));
+
+/**
+ * Start-up: accounts from the old department system (manager, support, hr, ...) become employees
+ * with their own access, copied from what their department could do.
+ */
+async function migrateOldRoles() {
+  const OLD = ['manager', 'support', 'hr', 'sales', 'collection', 'accounting'];
+  const old = await User.find({ role: { $in: OLD } }).lean();
+  if (!old.length) return;
+  const { PRESETS } = require('../lib/permissions');
+  const RolePermission = require('../models/RolePermission');
+  const saved = Object.fromEntries((await RolePermission.find().lean()).map((d) => [d.role, d.contracts]));
+  const have = await loadAll();
+  for (const u of old) {
+    if (!have[u.username]) {
+      const base = { ...(PRESETS[u.role] || {}), ...(saved[u.role] || {}) };
+      if (u.role === 'manager') Object.assign(base, { bookings: true, schedule: true, clients: true, inbox: true });
+      if (u.role === 'support') base.chat = true;
+      await saveAccess(u.username, normalize(base), 'migration');
+    }
+    await User.updateOne({ _id: u._id }, { $set: { role: 'staff' } });
+  }
+  console.log(`Moved ${old.length} employee account(s) to individual access.`);
+}
+
+module.exports = router;
+module.exports.migrateOldRoles = migrateOldRoles;

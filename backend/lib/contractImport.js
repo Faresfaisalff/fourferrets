@@ -1,0 +1,383 @@
+// Excel (.xlsx / .xls / .csv) → Contract documents.
+// Used by both POST /api/contracts/import and `npm run import:contracts`.
+//
+// Privacy: never log whole rows. Warnings and reports only carry the Excel row
+// number, the contract number and the column name, never names, phones or IDs.
+
+const XLSX = require('xlsx');
+const Contract = require('../models/Contract');
+const { planTotals, normalizePhone, isValidPhone } = require('./contractCalc');
+
+/* ---------------- reading ---------------- */
+
+function readRows(buffer) {
+  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  if (!sheet) throw new Error('The file has no sheets.');
+  // Header row 1; columns are matched by header name, so order doesn't matter.
+  const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
+  return rows.map((r) => {
+    const clean = {};
+    for (const [k, v] of Object.entries(r)) clean[String(k).trim()] = v;
+    return clean;
+  });
+}
+
+/**
+ * The same rows as readRows, but each cell as the text Excel displays (dates, numbers
+ * and leading zeros exactly as shown), keeping only non-empty cells, in column order.
+ */
+function readDisplayRows(buffer) {
+  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
+  return rows.map((r) => Object.entries(r)
+    .map(([h, v]) => ({ h: String(h).trim(), v: String(v) }))
+    .filter((x) => x.h && x.v.trim() !== ''));
+}
+
+/** Header names in the first sheet's first row. */
+function readHeaders(buffer) {
+  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false, sheetRows: 1 });
+  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const first = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })[0] || [];
+  return new Set(first.map((h) => String(h).trim()).filter(Boolean));
+}
+
+// Which columns feed each stored field. When NONE of a field's columns is in the file
+// (e.g. a partial export), the import keeps the current value instead of clearing it.
+const FIELD_COLUMNS = {
+  ref: ['Ref'], contractDate: ['ContractDate'], reportNo: ['ReportNo'], reportDate: ['ReportDate'],
+  clientType: ['ClientType'], hotelsLevel: ['HotelsLevel'],
+  'client.name': ['ClientName'], 'client.spouseName': ['WifeName'], 'client.job': ['Job'], 'client.nationality': ['Nationality'],
+  'client.address': ['Address'], 'client.area': ['Area'], 'client.email': ['E_Mail'], 'client.phones': ['Phone1', 'Phone2', 'Phone3'],
+  'client.idType': ['IDType'], 'client.idNumber': ['IDNumber'],
+  pax: ['Pax'], nights: ['Nights'], umrahCount: ['Omras_FromSoldNights'], yearsOfContract: ['YearsOfContract'],
+  endOfContract: ['EndOfContract', 'EndOfContract_Manual'], delivery: ['ContractDelivery', 'ContractDeliveryDate'],
+  remarks: ['Remarks'], sheetNotes: ['CancelationReason'], purchaseType: ['KindOfPurchase'],
+  purchasePrice: ['PurchasePrice'], deposit: ['Deposit'], depositCollected: ['DepositPartsCollected_Total'],
+  installmentPlan: Array.from({ length: 10 }, (_, i) => ['NPs' + (i + 1), 'Amount' + (i + 1)]).flat(),
+  installmentEveryMonths: ['Every'], firstDueDate: ['FirstDueDate'], installmentsCollected: ['CollectedInstallments'],
+  installmentsPaidCount: ['NoOfCollected'], discounts: ['Discounts'], nextDue: ['NextDueDate', 'NextCheckAmount'],
+  cancellation: ['CXL'], office: ['Office'], officeRef: ['OfficeRef'], csOffice: ['CSOffice'],
+  team: ['CollectionSV', 'Collector', 'Sales'], accountOwner: ['CurrentAccount'], nightsUsed: ['UsedNights'],
+  reservedNights: ['ReservedNights'], umrahFees: ['TotalOmrasFees', 'TotalOmrasPaidFees'], lastTrip: ['LastTripNo', 'LastTripDate'],
+  lastUse: ['LastUse'], umrahStatus: ['OmraStatus'], hajj: ['UsedHajj', 'BalanceHajj'], sentToAlex: ['SentToAlx'],
+  isActive: ['Active'], flags: ['UC', 'Full', 'PC', 'CXL']
+};
+
+const getPath = (o, path) => path.split('.').reduce((x, k) => (x == null ? undefined : x[k]), o);
+function setPath(o, path, value) {
+  const keys = path.split('.');
+  let x = o;
+  for (let i = 0; i < keys.length - 1; i++) { if (x[keys[i]] == null || typeof x[keys[i]] !== 'object') x[keys[i]] = {}; x = x[keys[i]]; }
+  if (value === undefined) delete x[keys[keys.length - 1]]; else x[keys[keys.length - 1]] = value;
+}
+
+/** For fields whose columns aren't in this file, put back the value already stored. */
+function keepMissingColumns(newDoc, oldDoc, present) {
+  const out = JSON.parse(JSON.stringify(newDoc));
+  for (const [path, cols] of Object.entries(FIELD_COLUMNS)) {
+    if (cols.some((c) => present.has(c))) continue;
+    const old = getPath(oldDoc, path);
+    setPath(out, path, old === undefined ? undefined : JSON.parse(JSON.stringify(old)));
+  }
+  // Sheet columns that aren't in this file keep their stored values; the file's columns win.
+  if (oldDoc.sheet && oldDoc.sheet.length) {
+    const fresh = out.sheet || [];
+    const kept = oldDoc.sheet.filter((x) => !present.has(x.h));
+    out.sheet = [...fresh, ...kept];
+    if (!out.sheet.length) delete out.sheet;
+  }
+  // Drop objects left empty, the way the database stores them.
+  for (const k of Object.keys(out)) {
+    if (out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) && !Object.keys(out[k]).length) delete out[k];
+  }
+  return out;
+}
+
+/* ---------------- cell helpers ---------------- */
+
+const isBlank = (v) => v === '' || v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+const str = (v) => (isBlank(v) ? undefined : String(v).trim());
+
+function num(v) {
+  if (isBlank(v)) return undefined;
+  if (typeof v === 'number') return v;
+  const x = Number(String(v).replace(/,/g, '').trim());
+  return isFinite(x) ? x : NaN;
+}
+
+const flag = (v) => v === 1 || v === true || String(v).trim() === '1';
+
+// Excel serial number, Date, or text ("2021-12-05", "5/12/2021") → "YYYY-MM-DD".
+function toDate(v) {
+  if (isBlank(v)) return undefined;
+  if (typeof v === 'number') {
+    const p = XLSX.SSF.parse_date_code(v);
+    if (!p || !p.y) return null;
+    return `${p.y}-${String(p.m).padStart(2, '0')}-${String(p.d).padStart(2, '0')}`;
+  }
+  if (v instanceof Date) return isNaN(v) ? null : v.toISOString().slice(0, 10);
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/); // day/month/year (Egyptian format)
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return null;
+}
+
+const PURCHASE_TYPES = { 'تقسيط': 'installments', 'كاش': 'cash', installments: 'installments', cash: 'cash' };
+const UMRAH_STATUS = { 'حجز': 'booked', 'تم الاستخدام': 'used', booked: 'booked', used: 'used' };
+
+/* ---------------- one row → one contract ---------------- */
+
+function rowToContract(r, rowNo, warn, present) {
+  // Only warn about columns the file actually has.
+  const has = (...cols) => !present || cols.some((c) => present.has(c));
+  const contractNo = str(r.ContractNo);
+  const w = (message) => warn({ row: rowNo, contractNo, message });
+
+  const date = (col) => {
+    const d = toDate(r[col]);
+    if (d === null) { w(`${col}: unreadable date`); return undefined; }
+    return d;
+  };
+  const number = (col) => {
+    const x = num(r[col]);
+    if (Number.isNaN(x)) { w(`${col}: not a number`); return undefined; }
+    return x;
+  };
+
+  // Installment plan: NPs1..10 (count) paired with Amount1..10, non-empty pairs only.
+  const installmentPlan = [];
+  for (let i = 1; i <= 10; i++) {
+    const count = number('NPs' + i);
+    const amount = number('Amount' + i);
+    if (count || amount) {
+      if (!count || amount === undefined) w(`NPs${i}/Amount${i}: incomplete installment pair`);
+      else installmentPlan.push({ count, amount });
+    }
+  }
+
+  const phones = ['Phone1', 'Phone2', 'Phone3']
+    .map((col) => ({ col, value: normalizePhone(r[col]) }))
+    .filter((p) => p.value);
+  phones.forEach((p) => { if (!isValidPhone(p.value)) w(`${p.col}: phone has ${p.value.length} digits (expected 11)`); });
+  if (!phones.length && has('Phone1', 'Phone2', 'Phone3')) w('no phone number');
+
+  const purchaseRaw = str(r.KindOfPurchase);
+  const umrahRaw = str(r.OmraStatus);
+  const isCancelled = flag(r.CXL);
+  const notesText = str(r.CancelationReason);
+
+  const c = {
+    contractNo,
+    ref: str(r.Ref),
+    contractDate: date('ContractDate'),
+    reportNo: str(r.ReportNo),
+    reportDate: date('ReportDate'),
+    clientType: str(r.ClientType),
+    hotelsLevel: number('HotelsLevel'),
+    client: {
+      name: str(r.ClientName),
+      spouseName: str(r.WifeName),
+      job: str(r.Job),
+      nationality: str(r.Nationality),
+      address: str(r.Address),
+      area: str(r.Area),
+      email: str(r.E_Mail),
+      phones: [...new Set(phones.map((p) => p.value))],
+      idType: str(r.IDType),
+      idNumber: str(r.IDNumber)
+    },
+    pax: number('Pax'),
+    nights: number('Nights') || 0,
+    umrahCount: number('Omras_FromSoldNights'),
+    yearsOfContract: number('YearsOfContract'),
+    endOfContract: date('EndOfContract_Manual') || date('EndOfContract'),
+    delivery: { method: str(r.ContractDelivery), date: date('ContractDeliveryDate') },
+    remarks: str(r.Remarks),
+    // Only a real cancellation reason for CXL contracts; otherwise it's a general note.
+    sheetNotes: isCancelled ? undefined : notesText,
+    purchaseType: PURCHASE_TYPES[purchaseRaw] || '',
+    purchasePrice: number('PurchasePrice') || 0,
+    deposit: number('Deposit') || 0,
+    depositCollected: number('DepositPartsCollected_Total') || 0,
+    installmentPlan,
+    installmentEveryMonths: number('Every'),
+    firstDueDate: date('FirstDueDate'),
+    installmentsCollected: number('CollectedInstallments') || 0,
+    installmentsPaidCount: number('NoOfCollected') || 0,
+    discounts: number('Discounts') || 0,
+    nextDue: { date: date('NextDueDate'), amount: number('NextCheckAmount') },
+    cancellation: isCancelled
+      ? {
+          reason: notesText,
+          totalPaid: number('TotalPaidManualToCancel'),
+          fees: number('CancelationFees'),
+          refunded: number('RefundedAmount'),
+          usedNightsCost: number('UsedNightsCost_Cancelation')
+        }
+      : undefined,
+    office: str(r.Office),
+    officeRef: str(r.OfficeRef),
+    csOffice: str(r.CSOffice),
+    team: { collectionSupervisor: str(r.CollectionSV), collector: str(r.Collector), sales: str(r.Sales) },
+    accountOwner: str(r.CurrentAccount),
+    nightsUsed: number('UsedNights') || 0,
+    reservedNights: number('ReservedNights'),
+    umrahFees: { total: number('TotalOmrasFees'), paid: number('TotalOmrasPaidFees') },
+    lastTrip: { no: str(r.LastTripNo), date: date('LastTripDate') },
+    lastUse: date('LastUse'),
+    umrahStatus: UMRAH_STATUS[umrahRaw] || '',
+    hajj: { used: number('UsedHajj'), balance: number('BalanceHajj') },
+    sentToAlex: flag(r.SentToAlx),
+    isActive: isBlank(r.Active) ? true : flag(r.Active),
+    flags: { UC: flag(r.UC), Full: flag(r.Full), PC: flag(r.PC), CXL: isCancelled }
+  };
+
+  if (purchaseRaw && !PURCHASE_TYPES[purchaseRaw]) w(`KindOfPurchase: unknown value`);
+  if (umrahRaw && !UMRAH_STATUS[umrahRaw]) w(`OmraStatus: unknown value`);
+
+  // Cross-checks against the sheet's own numbers.
+  const planTotal = planTotals(installmentPlan).amount;
+  const sheetTotal = num(r.TotalInstallments);
+  if (has('NPs1') && typeof sheetTotal === 'number' && !Number.isNaN(sheetTotal) && sheetTotal !== planTotal) {
+    w(`sheet TotalInstallments (${sheetTotal}) ≠ plan total (${planTotal}); calculations use the plan, the sheet's value is kept in Sheet data`);
+  }
+  if (c.purchaseType === 'installments' && has('NPs1') && has('PurchasePrice') && has('Deposit') && planTotal !== c.purchasePrice - c.deposit) {
+    w(`plan total (${planTotal}) ≠ price − deposit (${c.purchasePrice - c.deposit})`);
+  }
+  if (has('Nights') && has('UsedNights') && c.nights - c.nightsUsed < 0) w(`negative nights balance (${c.nights - c.nightsUsed})`);
+
+  return c;
+}
+
+/* ---------------- comparing with what's stored ---------------- */
+
+// Fields the import never compares or overwrites. The last ones are set on the website only
+// (nights booked there, blocked / archived by the Admin, Hajj type).
+const WEBSITE_KEYS = ['username', 'source', 'createdBy', 'updatedBy', 'websiteNights', 'blocked', 'archived', 'hajjType', 'payments', 'extensions', 'giftOf', 'giftsAllowed', 'comments'];
+const SYSTEM_KEYS = ['_id', '__v', 'createdAt', 'updatedAt', ...WEBSITE_KEYS];
+
+// Same shape the database would store: Mongoose casting + defaults, empty objects removed.
+function normalizedDoc(raw) {
+  const obj = new Contract(raw).toObject({ minimize: true, depopulate: true });
+  SYSTEM_KEYS.forEach((k) => delete obj[k]);
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function stable(v) {
+  if (Array.isArray(v)) return v.map(stable);
+  if (v && typeof v === 'object') {
+    return Object.keys(v).sort().reduce((o, k) => { o[k] = stable(v[k]); return o; }, {});
+  }
+  return v;
+}
+
+function changedKeys(oldDoc, newDoc) {
+  const keys = new Set([...Object.keys(oldDoc), ...Object.keys(newDoc)]);
+  return [...keys].filter((k) => JSON.stringify(stable(oldDoc[k])) !== JSON.stringify(stable(newDoc[k]))).sort();
+}
+
+/* ---------------- main entry ---------------- */
+
+/**
+ * Import contracts from a spreadsheet buffer.
+ * Upserts by contractNo, keeps any linked `username`, never deletes contracts.
+ * With dryRun, nothing is written and the same report is returned.
+ */
+async function importContracts(buffer, { dryRun = false } = {}) {
+  const rows = readRows(buffer);
+  const present = readHeaders(buffer);
+  if (!present.has('ContractNo')) throw new Error('The file has no "ContractNo" column.');
+  const warnings = [];
+  const skipped = [];
+  const parsed = [];
+  const seen = new Set();
+
+  const display = readDisplayRows(buffer);
+
+  rows.forEach((r, i) => {
+    const rowNo = i + 2; // Excel row number (row 1 is the header)
+    const values = Object.values(r);
+    if (values.every(isBlank)) return; // a row with nothing in it at all
+    // Every row is kept. A row without a ContractNo (e.g. a summary row) is stored under
+    // "REF-<Ref>" (or "ROW-<row no.>" when it has no Ref either), and marked as such.
+    let contractNo = str(r.ContractNo);
+    let row = r;
+    let noNumber = false;
+    if (!contractNo) {
+      noNumber = true;
+      contractNo = str(r.Ref) ? `REF-${str(r.Ref)}` : `ROW-${rowNo}`;
+      row = { ...r, ContractNo: contractNo };
+      warnings.push({ row: rowNo, contractNo, message: `no ContractNo in the sheet; kept as ${contractNo}` });
+    }
+    // Nothing is dropped for being a repeat: shared names and phones are normal, and a
+    // contract number used twice in the file is kept as "<no>-2", "<no>-3", ...
+    // (same suffix on every import of the same file, so re-imports stay stable).
+    if (seen.has(contractNo)) {
+      const original = contractNo;
+      let n = 2;
+      while (seen.has(`${original}-${n}`)) n++;
+      contractNo = `${original}-${n}`;
+      row = { ...r, ContractNo: contractNo };
+      warnings.push({ row: rowNo, contractNo, message: `contract no. ${original} is used more than once in the file; this row was kept as ${contractNo}` });
+    }
+    seen.add(contractNo);
+    const doc = rowToContract(row, rowNo, (wn) => warnings.push(wn), present);
+    doc.sheet = display[i] && display[i].length ? display[i] : undefined; // the row exactly as in the file
+    if (noNumber) doc.noContractNo = true;
+    parsed.push(normalizedDoc(doc));
+  });
+
+  const existing = await Contract.find({ contractNo: { $in: parsed.map((p) => p.contractNo) } }).lean();
+  const byNo = new Map(existing.map((e) => [e.contractNo, e]));
+
+  const toCreate = [];
+  const toUpdate = [];
+  let unchanged = 0;
+  const ops = [];
+
+  for (const parsedDoc of parsed) {
+    const old = byNo.get(parsedDoc.contractNo);
+    if (!old) {
+      toCreate.push(parsedDoc.contractNo);
+      ops.push({ insertOne: { document: parsedDoc } });
+      continue;
+    }
+    const oldComparable = JSON.parse(JSON.stringify(old));
+    SYSTEM_KEYS.forEach((k) => delete oldComparable[k]);
+    if (oldComparable.client) { delete oldComparable.client.phonesFp; delete oldComparable.client.idFp; } // made from the fields
+    // Columns missing from this file keep their stored values.
+    const doc = keepMissingColumns(parsedDoc, oldComparable, present);
+    const changes = changedKeys(oldComparable, doc);
+    if (!changes.length) { unchanged++; continue; }
+    toUpdate.push({ contractNo: doc.contractNo, fields: changes });
+    // Replace the imported fields, but keep the client-account link, who created it and what was set on the website.
+    const replacement = { ...doc, createdAt: old.createdAt, updatedAt: new Date() };
+    WEBSITE_KEYS.forEach((k) => { if (old[k] !== undefined && old[k] !== null) replacement[k] = old[k]; });
+    // An extension made on the website moves the end date; the sheet doesn't know about it.
+    if ((old.extensions || []).length) replacement.endOfContract = old.endOfContract;
+    ops.push({ replaceOne: { filter: { _id: old._id }, replacement } });
+  }
+
+  if (!dryRun && ops.length) {
+    await Contract.ensureIndexesUpToDate();
+    await Contract.bulkWrite(Contract.encryptOps(ops), { ordered: false });
+  }
+
+  return {
+    dryRun,
+    rowsRead: rows.length,
+    contractsInFile: parsed.length,
+    toCreate,
+    toUpdate,
+    unchanged,
+    skipped,
+    warnings
+  };
+}
+
+module.exports = { importContracts, readRows, readHeaders, rowToContract, toDate };

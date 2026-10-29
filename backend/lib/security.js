@@ -1,0 +1,81 @@
+// Website security: the login cookie, security headers on every answer, and limits on how many
+// requests one address can send (stops password guessing and flooding).
+
+const COOKIE = 'ff_session';
+const MAX_AGE = 30 * 24 * 60 * 60; // seconds; same as the login token (30 days)
+// Sent by the site with every request. Another website can't add it (the browser asks the server
+// first, and only our own site is allowed), so a forged request from elsewhere is refused.
+const CSRF_HEADER = 'x-ff-request';
+
+const isProd = () => process.env.NODE_ENV === 'production';
+// "Secure" = the cookie only travels over https (always on the live site).
+const secureCookie = () => isProd() || process.env.COOKIE_SECURE === '1';
+
+/* ---------------- login cookie ---------------- */
+
+function readCookie(req, name = COOKIE) {
+  const header = req.headers.cookie || '';
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0 || part.slice(0, i).trim() !== name) continue;
+    try { return decodeURIComponent(part.slice(i + 1).trim()); } catch (e) { return null; }
+  }
+  return null;
+}
+
+// HttpOnly: page scripts can never read it. SameSite=Strict: only sent from our own site.
+const attrs = (maxAge) => ['Path=/api', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAge}`, ...(secureCookie() ? ['Secure'] : [])].join('; ');
+function setSessionCookie(res, token) { res.append('Set-Cookie', `${COOKIE}=${encodeURIComponent(token)}; ${attrs(MAX_AGE)}`); }
+function clearSessionCookie(res) { res.append('Set-Cookie', `${COOKIE}=; ${attrs(0)}`); }
+
+/** A request that changes something and logs in with the cookie must come from our own site. */
+function csrfOk(req) {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;
+  return req.headers[CSRF_HEADER] === '1';
+}
+
+/* ---------------- security headers ---------------- */
+
+function securityHeaders(req, res, next) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');           // files are only what they say they are
+  res.setHeader('X-Frame-Options', 'DENY');                     // can't be shown inside another site
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (req.path.startsWith('/api')) {
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    res.setHeader('Cache-Control', 'no-store');                 // client data is never cached
+  }
+  if (isProd()) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); // https only
+  next();
+}
+
+/* ---------------- request limits ---------------- */
+
+// While developing on this computer, requests from the computer itself aren't limited (tests).
+const isLocal = (ip) => !isProd() && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(String(ip || ''));
+
+/** At most `max` requests per `windowMs` from one address; then "429 try again later". */
+function rateLimit({ windowMs, max, message }) {
+  const hits = new Map(); // ip → { n, reset }
+  setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (v.reset < now) hits.delete(k); }, windowMs).unref();
+  return (req, res, next) => {
+    if (isLocal(req.ip)) return next();
+    const now = Date.now();
+    let h = hits.get(req.ip);
+    if (!h || h.reset < now) { h = { n: 0, reset: now + windowMs }; hits.set(req.ip, h); }
+    h.n += 1;
+    if (h.n > max) {
+      res.setHeader('Retry-After', String(Math.ceil((h.reset - now) / 1000)));
+      return res.status(429).json({ error: message });
+    }
+    next();
+  };
+}
+
+// Logging in, signing up and password resets: 40 tries per 15 minutes per address.
+const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, message: 'Too many tries from this network. Please wait a few minutes.' });
+// Everything else: 3000 requests per 5 minutes per address (a whole office shares one address).
+const apiLimit = rateLimit({ windowMs: 5 * 60 * 1000, max: 3000, message: 'Too many requests. Please wait a minute and try again.' });
+
+module.exports = { COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit };

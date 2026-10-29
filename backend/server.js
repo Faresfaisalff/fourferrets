@@ -1,0 +1,108 @@
+require('dotenv').config();
+
+const express = require('express');
+const cors = require('cors');
+
+const connectDB = require('./config/db');
+const seedScheduleIfEmpty = require('./seed/seedSchedule');
+
+const authRoutes = require('./routes/auth');
+const clientsRoutes = require('./routes/clients');
+const meRoutes = require('./routes/me');
+const scheduleRoutes = require('./routes/schedule');
+const messagesRoutes = require('./routes/messages');
+const staffRoutes = require('./routes/staff');
+const reservationsRoutes = require('./routes/reservations');
+const chatRoutes = require('./routes/chat');
+const contractsRoutes = require('./routes/contracts');
+const permissionsRoutes = require('./routes/permissions');
+const offersRoutes = require('./routes/offers');
+const path = require('path');
+const Contract = require('./models/Contract');
+
+const app = express();
+const { securityHeaders, apiLimit } = require('./lib/security');
+app.disable('x-powered-by');
+// On the live server the site sits behind Nginx (https); trust it for the visitor's real address.
+if (process.env.NODE_ENV === 'production' || process.env.TRUST_PROXY === '1') app.set('trust proxy', 1);
+app.use(securityHeaders);
+
+// CORS_ORIGIN can list several origins separated by commas.
+const corsOrigins = (process.env.CORS_ORIGIN || '*').split(',').map(s => s.trim());
+// While developing (not production), also allow the site from any local-network address,
+// so phones on the same Wi-Fi or hotspot work even when the PC's address changes.
+const LOCAL_SITE = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+// The login cookie needs a named origin (not "*"); with "*" every origin is answered by name.
+const corsOrigin = corsOrigins.includes('*') ? true
+  : (origin, cb) => cb(null, !origin || corsOrigins.includes(origin) || (process.env.NODE_ENV !== 'production' && LOCAL_SITE.test(origin)));
+app.use(cors({ origin: corsOrigin, credentials: true }));
+app.use('/api', apiLimit);
+app.use(express.json());
+
+app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'four-ferrets-backend' }));
+
+app.use('/api/auth', authRoutes);
+app.use('/api/clients', clientsRoutes);
+app.use('/api/me', meRoutes);
+app.use('/api/schedule', scheduleRoutes);
+app.use('/api/messages', messagesRoutes);
+app.use('/api/staff', staffRoutes);
+app.use('/api/reservations', reservationsRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/contracts', contractsRoutes);
+app.use('/api/permissions', permissionsRoutes);
+app.use('/api/offers', offersRoutes);
+app.use('/api/rooms', require('./routes/rooms'));
+app.use('/api/reports', require('./routes/reports'));
+app.use('/api/hajj', require('./routes/hajj'));
+app.use('/api/booking-docs', require('./routes/bookingDocs'));
+app.use('/api/backups', require('./routes/backups'));
+app.use('/api/alerts', require('./routes/alerts'));
+app.use('/api/lists', require('./routes/lists'));
+app.use('/api/push', require('./routes/push'));
+app.use('/api/place-requests', require('./routes/placeRequests'));
+
+// Uploaded pictures (offers). nosniff so a file is never treated as anything but its image type.
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+  maxAge: '7d',
+  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff')
+}));
+
+// Fallback 404 for unknown API routes
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+
+// Last-resort error handler, so a failed request returns JSON instead of crashing or hanging.
+app.use((err, req, res, next) => {
+  console.error(err);
+  if (res.headersSent) return next(err);
+  res.status(err.status || 500).json({ error: err.status ? err.message : 'Something went wrong on the server.' });
+});
+
+const PORT = process.env.PORT || 5000;
+
+// Client data is saved encrypted (lib/dataCrypto.js). Without the key the server must not run:
+// it would show unreadable data and save new data unencrypted.
+async function checkDataKey() {
+  const { enabled } = require('./lib/dataCrypto');
+  if (enabled()) { console.log('Client data encryption: on'); return; }
+  const encrypted = await Contract.exists({ 'client.name': /^enc:1:/ });
+  if (encrypted) throw new Error('The data is encrypted but the data key is missing. Put the key back in backend/secrets/data.key (or DATA_KEY). Without it the data cannot be read.');
+  console.warn('Client data encryption: OFF (no key yet). Run: node scripts/setup-encryption.js');
+}
+
+connectDB()
+  .then(checkDataKey)
+  .then(seedScheduleIfEmpty)
+  .then(() => Contract.ensureIndexesUpToDate())
+  .then(() => require('./lib/bookingCore').syncBookingData())
+  .then(() => require('./routes/staff').migrateOldRoles())
+  .then(() => {
+    app.listen(PORT, () => console.log(`Four Ferrets API running on http://localhost:${PORT}`));
+    // Work out all contracts once now, so the first person to open the list doesn't wait.
+    require('./lib/contractCache').allContracts().catch((e) => console.error('Contract cache:', e.message));
+    require('./lib/backup').startAutoBackups();
+  })
+  .catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });

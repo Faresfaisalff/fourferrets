@@ -1,0 +1,26 @@
+# Keeps the Four Ferrets server running: starts it when the machine starts, restarts it if it stops.
+# Copy to /etc/systemd/system/four-ferrets.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now four-ferrets
+# Logs:  sudo journalctl -u four-ferrets -f
+[Unit]
+Description=Four Ferrets website server
+After=network.target mongod.service
+Wants=mongod.service
+
+[Service]
+Type=simple
+User=fourferrets
+WorkingDirectory=/opt/four-ferrets/backend
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+# Protection: the server can only write to its own data folders.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/four-ferrets/backend/uploads /opt/four-ferrets/backend/private-uploads /opt/four-ferrets/backend/backups /opt/four-ferrets/backend/secrets
+
+[Install]
+WantedBy=multi-user.target

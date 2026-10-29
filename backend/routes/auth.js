@@ -1,0 +1,234 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { setSessionCookie, clearSessionCookie, authLimit } = require('../lib/security');
+
+const router = express.Router();
+// Logging in, signing up and password resets: limited per network address (stops guessing).
+router.use(['/login', '/signup', '/forgot', '/reset', '/session'], authLimit);
+
+// Sign-up creates CLIENT accounts only. Employee accounts (Manager, Customer
+// Service, HR) are created by the Admin from the Staff tab (POST /api/staff).
+// The one Admin account is the bootstrap login defined in .env.
+//
+// Older Manager / Customer Service accounts made through the old sign-up may
+// still be unapproved; they can't log in until the Admin approves them.
+// (Employees whose account the Admin stopped can't log in either.)
+
+// At least 8 characters, with a lowercase letter, an uppercase letter,
+// a number, and a special character.
+const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+function isStrongPassword(pw) {
+  return typeof pw === 'string' && STRONG_PASSWORD_REGEX.test(pw);
+}
+
+function signToken(user) {
+  return jwt.sign(
+    { username: user.username, role: user.role, name: user.name, position: user.jobTitle || undefined },
+    process.env.JWT_SECRET,
+    { expiresIn: '30d' }
+  );
+}
+
+function publicUser(user) {
+  return {
+    username: user.username,
+    name: user.name,
+    role: user.role,
+    position: user.jobTitle || undefined, // an employee's position, set by the Admin
+    email: user.email,
+    phone: user.phone,
+    address: user.address,
+    mustChangeLogin: !!user.mustChangeLogin // first login with a temporary username/password
+  };
+}
+
+// Too many wrong passwords for one username: locked for 15 minutes (stops guessing).
+const loginFails = new Map(); // username → { n, until }
+const LOCK_AFTER = 5, LOCK_MS = 15 * 60 * 1000;
+function lockedFor(uname) {
+  const f = loginFails.get(uname);
+  if (f && f.until && f.until > Date.now()) return Math.ceil((f.until - Date.now()) / 60000);
+  if (f && f.until) loginFails.delete(uname);
+  return 0;
+}
+function noteFail(uname) {
+  const f = loginFails.get(uname) || { n: 0 };
+  f.n += 1;
+  if (f.n >= LOCK_AFTER) { f.until = Date.now() + LOCK_MS; f.n = 0; }
+  loginFails.set(uname, f);
+}
+
+// POST /api/auth/signup - client accounts only (any "role" sent is ignored).
+router.post('/signup', async (req, res) => {
+  try {
+    let { name, username, password, email, phone, address } = req.body;
+
+    if (!name || !username || !password || !email || !phone || !address) {
+      return res.status(400).json({ error: 'Name, username, password, email, phone and address are all required.' });
+    }
+
+    if (!isStrongPassword(password)) {
+      return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+    }
+
+    username = String(username).trim().toLowerCase();
+    const role = 'client';
+
+    const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
+    if (username === bootstrapUsername) {
+      return res.status(400).json({ error: 'That username is reserved.' });
+    }
+
+    const existing = await User.findOne({ username });
+    if (existing) {
+      return res.status(409).json({ error: 'That username is already taken.' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await User.create({ username, passwordHash, name, email, phone, address, role, isApproved: true });
+
+    const token = signToken(user);
+    setSessionCookie(res, token);
+    res.status(201).json({ token, user: publicUser(user) });
+  } catch (err) {
+    console.error('Signup error:', err);
+    res.status(500).json({ error: 'Server error during sign up.' });
+  }
+});
+
+// POST /api/auth/login
+router.post('/login', async (req, res) => {
+  try {
+    const { username, password } = req.body;
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required.' });
+    }
+    const uname = String(username).trim().toLowerCase();
+    const wait = lockedFor(uname);
+    if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
+
+    // Built-in fallback admin so there is always exactly one way into the
+    // Admin dashboard, even before (or regardless of) any DB-seeded admin.
+    const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
+    const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'FourFerrets#2026';
+    if (bootstrapPassword && uname === bootstrapUsername && password === bootstrapPassword) {
+      const token = jwt.sign(
+        { username: bootstrapUsername, role: 'admin', name: 'Admin' },
+        process.env.JWT_SECRET,
+        { expiresIn: '30d' }
+      );
+      setSessionCookie(res, token);
+      return res.json({ token, user: { username: bootstrapUsername, name: 'Admin', role: 'admin' } });
+    }
+
+    const user = await User.findOne({ username: uname });
+    if (!user) {
+      noteFail(uname);
+      return res.status(401).json({ error: 'Incorrect username or password.' });
+    }
+    const passwordOk = await bcrypt.compare(password, user.passwordHash);
+    if (!passwordOk) {
+      noteFail(uname);
+      return res.status(401).json({ error: 'Incorrect username or password.' });
+    }
+    loginFails.delete(uname);
+
+    if (user.role !== 'client' && user.isApproved === false) {
+      return res.status(403).json({ error: 'Your account has been stopped. Please contact the Admin.' });
+    }
+
+    const token = signToken(user);
+    setSessionCookie(res, token);
+    res.json({ token, user: publicUser(user) });
+  } catch (err) {
+    console.error('Login error:', err);
+    res.status(500).json({ error: 'Server error during login.' });
+  }
+});
+
+// POST /api/auth/session (Authorization: Bearer <token>) → the same login as a secure cookie.
+// Moves logins saved by the older site (token kept in the browser) to the cookie.
+// The site sends the token as plain text (a simple request: no extra round trip first).
+router.post('/session', express.text({ type: 'text/plain', limit: '4kb' }), (req, res) => {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : (typeof req.body === 'string' ? req.body.trim() : '');
+  try { jwt.verify(token, process.env.JWT_SECRET); } catch (e) { return res.status(401).json({ error: 'Invalid or expired session. Please log in again.' }); }
+  setSessionCookie(res, token);
+  res.json({ ok: true });
+});
+
+// POST /api/auth/logout → removes the login cookie from this browser.
+router.post('/logout', (req, res) => {
+  clearSessionCookie(res);
+  res.json({ ok: true });
+});
+
+/* ---------------- forgot password (by email) ---------------- */
+
+const crypto = require('crypto');
+const { isConfigured, sendMail, siteUrl } = require('../lib/mailer');
+const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const RESET_MS = 60 * 60 * 1000;
+// At most 3 emails per address per hour (stops someone flooding a mailbox).
+const resetAsks = new Map();
+
+// POST /api/auth/forgot { email } → always the same answer, so it doesn't reveal who has an account.
+router.post('/forgot', async (req, res) => {
+  try {
+    const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter your email address.' });
+    if (!isConfigured()) return res.status(503).json({ error: "Email isn't set up yet. Please contact us to reset your password." });
+    const asked = (resetAsks.get(email) || []).filter((t) => Date.now() - t < RESET_MS);
+    if (asked.length < 3) {
+      asked.push(Date.now()); resetAsks.set(email, asked);
+      // email is encrypted: find by its fingerprint (older, not yet encrypted accounts by the email itself)
+      const byEmail = [{ email: new RegExp('^' + escapeRegex(email) + '$', 'i') }];
+      const efp = User.fingerprintOf(email, 'email');
+      if (efp) byEmail.push({ emailFp: efp });
+      const users = await User.find({ $or: byEmail, role: { $ne: 'admin' }, isApproved: { $ne: false } }).limit(5);
+      for (const user of users) {
+        const token = crypto.randomBytes(32).toString('hex');
+        user.resetTokenHash = sha256(token);
+        user.resetExpires = new Date(Date.now() + RESET_MS);
+        await user.save();
+        const link = `${siteUrl()}/#reset=${token}`;
+        await sendMail({
+          to: user.email,
+          subject: 'Four Ferrets — reset your password / إعادة تعيين كلمة المرور',
+          text: `Hello ${user.name},\n\nTo choose a new password for your account (${user.username}), open this link within one hour:\n${link}\n\nIf you didn't ask for this, ignore this email.\n\n—\n\nمرحبًا ${user.name}،\nلاختيار كلمة مرور جديدة لحسابك (${user.username}) افتح هذا الرابط خلال ساعة:\n${link}\nإذا لم تطلب ذلك فتجاهل هذه الرسالة.\n\nFour Ferrets`
+        });
+      }
+    }
+    res.json({ ok: true, message: 'If an account uses this email, a reset link is on its way.' });
+  } catch (err) {
+    console.error('Forgot password error:', err.message);
+    res.status(500).json({ error: 'Could not send the email. Please try again later.' });
+  }
+});
+
+// POST /api/auth/reset { token, password }
+router.post('/reset', async (req, res) => {
+  try {
+    const { token, password } = req.body || {};
+    if (!token || !/^[a-f0-9]{64}$/.test(String(token))) return res.status(400).json({ error: 'This reset link is not valid.' });
+    if (!isStrongPassword(password)) return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+    const user = await User.findOne({ resetTokenHash: sha256(token), resetExpires: { $gt: new Date() } });
+    if (!user) return res.status(400).json({ error: 'This reset link has expired or was already used. Ask for a new one.' });
+    user.passwordHash = await bcrypt.hash(password, 10);
+    user.resetTokenHash = undefined;
+    user.resetExpires = undefined;
+    await user.save();
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('Reset password error:', err.message);
+    res.status(500).json({ error: 'Server error while resetting the password.' });
+  }
+});
+
+module.exports = router;
+module.exports.signToken = signToken;
+module.exports.publicUser = publicUser;
+module.exports.isStrongPassword = isStrongPassword;

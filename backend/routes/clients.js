@@ -1,0 +1,134 @@
+const express = require('express');
+const User = require('../models/User');
+const Contract = require('../models/Contract');
+const Trip = require('../models/Trip');
+const { requireAuth, requireRole } = require('../middleware/auth');
+const { requirePower } = require('../lib/permissions');
+const { computeContract, toStaffView, normalizePhone } = require('../lib/contractCalc');
+const { contractPermsFor } = require('../lib/permissions');
+
+// Linking contracts here needs the 'link' power (Admin always; Managers if the Admin allows it).
+const canLink = async (req, res, next) => {
+  try {
+    if ((await contractPermsFor(req.user)).link) return next();
+    res.status(403).json({ error: 'Your department cannot link contracts.' });
+  } catch (e) { next(e); }
+};
+
+const router = express.Router();
+
+// Everything in this file is staff-only (Admin or Manager).
+// Client accounts: the Admin and employees with the "clients" power.
+router.use(requireAuth, requirePower('clients'));
+
+// GET /api/clients - list all client accounts
+router.get('/', async (req, res) => {
+  const clients = await User.find({ role: 'client' })
+    .select('username name email phone createdAt')
+    .sort({ createdAt: -1 });
+  res.json(clients);
+});
+
+// Short summary of a contract for the client page.
+function contractSummary(c) {
+  const comp = computeContract(c);
+  return {
+    contractNo: c.contractNo,
+    contractDate: c.contractDate,
+    clientName: c.client && c.client.name,
+    phones: (c.client && c.client.phones) || [],
+    office: c.office,
+    purchasePrice: c.purchasePrice,
+    paidPercent: comp.paidPercent,
+    balance: comp.installmentsBalance,
+    nightsBalance: comp.nightsBalance,
+    endOfContract: c.endOfContract,
+    status: comp.status
+  };
+}
+
+// GET /api/clients/:username - one client + linked contracts + suggested contracts + trips.
+// `contract` (the most recent linked one) is kept for older callers.
+router.get('/:username', async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  const user = await User.findOne({ username, role: 'client' }).select('username name email phone address');
+  if (!user) return res.status(404).json({ error: 'Client not found.' });
+
+  // Contracts are Admin / Customer Service only, so Managers get the client and trips without them.
+  if (!(await contractPermsFor(req.user)).link) {
+    const trips = await Trip.find({ username }).sort({ start: 1 });
+    return res.json({ user, trips });
+  }
+
+  const phone = normalizePhone(user.phone);
+  const [linked, suggested, trips] = await Promise.all([
+    Contract.find({ username }).sort({ contractDate: -1 }).lean(),
+    phone ? Contract.find({ $or: [{ 'client.phones': phone }, ...(Contract.fingerprintOf(phone, 'digits') ? [{ 'client.phonesFp': Contract.fingerprintOf(phone, 'digits') }] : [])], username: { $in: [null, ''] } }).lean() : [],
+    Trip.find({ username }).sort({ start: 1 })
+  ]);
+
+  res.json({
+    user,
+    contract: linked[0] ? toStaffView(linked[0]) : null,
+    contracts: linked.map(contractSummary),
+    suggestedContracts: suggested.map(contractSummary),
+    trips
+  });
+});
+
+// PUT /api/clients/:username/contract  { contractNo } - link an imported contract to this client.
+// (Contracts now come from the Excel import; they are edited under /api/contracts.)
+router.put('/:username/contract', canLink, async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  const user = await User.findOne({ username, role: 'client' });
+  if (!user) return res.status(404).json({ error: 'Client not found.' });
+
+  const contractNo = String((req.body && req.body.contractNo) || '').trim();
+  if (!contractNo) return res.status(400).json({ error: 'contractNo is required.' });
+
+  const contract = await Contract.findOne({ contractNo });
+  if (!contract) return res.status(404).json({ error: 'Contract not found.' });
+  if (contract.username && contract.username !== username) {
+    return res.status(409).json({ error: `Contract ${contractNo} is already linked to @${contract.username}.` });
+  }
+  const isNew = contract.username !== username;
+  contract.username = username;
+  await contract.save();
+  if (isNew) notify({ username }, 'linked', { id: contractNo, contractNo });
+  res.json(toStaffView(contract));
+});
+
+// DELETE /api/clients/:username/contract/:contractNo - unlink a contract from this client.
+router.delete('/:username/contract/:contractNo', canLink, async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  await Contract.updateOne({ contractNo: req.params.contractNo, username }, { $unset: { username: 1 } });
+  res.json({ success: true });
+});
+
+// POST /api/clients/:username/trips - add a trip for this client
+router.post('/:username/trips', async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  const user = await User.findOne({ username, role: 'client' });
+  if (!user) return res.status(404).json({ error: 'Client not found.' });
+
+  const { destination, notes, start, end } = req.body;
+  if (!destination || !start || !end) {
+    return res.status(400).json({ error: 'Destination, start date and end date are required.' });
+  }
+
+  const trip = await Trip.create({ username, destination, notes, start, end });
+  notify({ username }, 'tripAdded', { id: trip._id, destination, start });
+  res.status(201).json(trip);
+});
+
+// DELETE /api/clients/:username/trips/:tripId
+router.delete('/:username/trips/:tripId', async (req, res) => {
+  const username = req.params.username.toLowerCase();
+  await Trip.deleteOne({ _id: req.params.tripId, username });
+  res.json({ success: true });
+});
+
+// Phone notifications to the client (never hold up or break the answer).
+const notify = (...a) => { require('../lib/push').notifyClient(...a); };
+
+module.exports = router;
