@@ -3,9 +3,10 @@
 A two-part project:
 
 - **`backend/`** — Node.js + Express REST API, backed by MongoDB (via Mongoose). Handles
-  login for a single built-in Admin, sign-up + Admin-approved login for Managers, and
-  self-service sign-up/login for Clients — plus client contracts, trips, the group
-  departure schedule, and contact-form messages.
+  login for a single built-in Admin, employee accounts made by the Admin (each with their
+  own access), and self-service sign-up/login for Clients — plus Umrah contracts (Excel
+  import), trip bookings, Hajj applications, the group departure schedule, offers, chat
+  and contact-form messages. Client personal data is encrypted at rest.
 - **`frontend/`** — Plain HTML/CSS/JS site (no build step needed). Bilingual
   (English/Arabic, with RTL layout), calls the backend over `fetch()`.
 
@@ -51,50 +52,31 @@ Open `.env` and fill in:
 | `PORT` | Port the API runs on (default `5000`) |
 | `CORS_ORIGIN` | The URL your frontend runs at (e.g. `http://127.0.0.1:5500` for VS Code Live Server) |
 | `BOOTSTRAP_ADMIN_USERNAME` / `BOOTSTRAP_ADMIN_PASSWORD` | **The one Admin account.** See below. |
-| `BOOTSTRAP_SUPPORT_USERNAME` / `BOOTSTRAP_SUPPORT_PASSWORD` | **A ready-made Customer Service account.** See below. |
-| `STAFF_CODE_MANAGER` | Access code required on the sign-up form to request a Manager account |
-| `STAFF_CODE_SUPPORT` | Access code required on the sign-up form to request a Customer Service account |
+| `SITE_URL`, `SMTP_*`, `MAIL_FROM` | Optional: "forgot password" emails (see `deploy/env.production.example`) |
 
-Generate a random `JWT_SECRET`:
+Generate a random `JWT_SECRET` (32+ characters):
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
+The client-data encryption key is a file, not a setting: `backend/secrets/data.key`
+(make it once with `node scripts/setup-encryption.js`). **Keep an offline copy — without
+it the client data can never be read again.** Never commit it or send it by chat/email.
+
 ### Your Admin account
 
 There is exactly **one** Admin account, and it cannot be created from the sign-up
-form — Admin was intentionally removed as a sign-up option. It's defined entirely
-by two environment variables, defaulting to:
+form. It's defined entirely by `BOOTSTRAP_ADMIN_USERNAME` and
+`BOOTSTRAP_ADMIN_PASSWORD` in `.env`. There is no default password: if
+`BOOTSTRAP_ADMIN_PASSWORD` is empty, Admin login is switched off. Changing `.env` and
+restarting the server is all it takes to change the password.
 
-```
-Username: admin
-Password: FourFerrets#2026
-```
+With `NODE_ENV=production` the server **refuses to start** if `JWT_SECRET` is short or
+`CHANGE_ME`, or if the Admin password is weak (it needs 12+ characters with upper and
+lower case, a number and a symbol). While testing it only prints a warning.
 
-**Change `BOOTSTRAP_ADMIN_PASSWORD` in your `.env` before putting this online.**
-Whatever you set it to is your real Admin password — there's no separate database
-record to manage, so changing `.env` and restarting the server is all it takes to
-rotate the password.
-
-### Your Customer Service account
-
-The same idea applies to Customer Service: rather than making someone sign up
-and wait for Admin approval, `.env` also defines one ready-to-use account:
-
-```
-Username: support
-Password: FFSupport2026!
-```
-
-Change `BOOTSTRAP_SUPPORT_PASSWORD` before going live, the same way as the
-Admin one. If you ever want more than one Customer Service agent, additional
-people can still sign up normally through the website (choosing "Customer
-Service" and entering `STAFF_CODE_SUPPORT`) — those accounts go through the
-usual Admin-approval flow in the Staff tab, they just won't be needed for the
-very first agent.
-
-Also change `STAFF_CODE_MANAGER` and `STAFF_CODE_SUPPORT` from the sample values before going live.
+Old settings `BOOTSTRAP_SUPPORT_*` and `STAFF_CODE_*` are no longer used and can be removed.
 
 ### c. Install and run
 
@@ -154,28 +136,18 @@ const API_BASE = 'http://localhost:5000/api';
 
 ## 4. How accounts work
 
-There are four roles, but only three of them can sign up from the website:
+| Who | How the account is created |
+|---|---|
+| **Client** | Self-signup from the "Sign Up / Login" screen, or a login made by staff from a contract (username = contract number, temporary password; the client picks their own at first login) |
+| **Employee** | Made by the Admin in the Staff tab, with a position and their **own** access ticked one by one (read/add/edit contracts, which contract sections, and powers like import, payments, bookings, chat…). There are no departments or roles. |
+| **Admin** | Not signed up at all — it's the one account in `.env` |
 
-| Role | How the account is created | Can log in... |
-|---|---|---|
-| **Client** | Self-signup from the "Sign Up / Login" screen | Immediately |
-| **Manager** | Self-signup + the `STAFF_CODE_MANAGER` access code | **Only after an Admin approves them** |
-| **Customer Service** | Self-signup + the `STAFF_CODE_SUPPORT` access code | **Only after an Admin approves them** |
-| **Admin** | Not signed up at all — it's the one account in `.env` | Immediately, always |
+Stopping or removing an employee locks them out within seconds. Five wrong passwords
+lock a username for 15 minutes (for the Admin, only the network the wrong tries came
+from is locked, so nobody can lock the real Admin out).
 
-The sign-up form now also asks for an **address**, alongside name, phone and email.
-
-### Approving a Manager or Customer Service account
-
-1. They sign up with the correct access code. They see a message that their
-   account is pending, and cannot log in yet.
-2. Log in as **Admin**.
-3. Go to the **Staff** tab — pending accounts are listed (with their role
-   shown) alongside an **Approve** button. Click it.
-4. That account can now log in normally.
-
-Admins can also remove (reject) a Manager or Customer Service account at any
-time from the same tab.
+Clients link their contract themselves (contract number + owner's name + a phone
+number written in the contract), or staff with the "link" power link it for them.
 
 ### Client ↔ Customer Service chat
 
@@ -194,9 +166,8 @@ time from the same tab.
 
 - **Sign Up / Login** button (top right) opens the auth screen.
 - **Clients** see their own Contract, Trips, and the group departure schedule.
-- **Managers** (once approved) and the **Admin** get a dashboard to manage every
-  client's contract and trips, add/remove group departures, and read contact-form
-  messages.
+- **Employees** and the **Admin** use one staff portal; each tab (Contracts, Bookings,
+  Hajj, Schedule, Reports, Chat, Inbox…) shows only if they have that access.
 - **Admin only** additionally sees the **Staff** tab described above.
 - The **EN / عربي** toggle switches the whole site, including RTL layout.
 
@@ -224,6 +195,12 @@ four-ferrets-project/
 ```
 
 ## API reference (quick)
+
+This table lists the original routes. Newer ones (contracts, bookings, rooms, Hajj,
+reports, offers, backups, alerts, push…) are under `backend/routes/`, one file per
+`/api/<name>`; each route has a comment saying what it does and who may use it.
+Employee routes are guarded by powers (`requirePower` in `backend/lib/permissions.js`),
+so "Manager/Admin" below now means "the Admin or an employee with that access".
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|

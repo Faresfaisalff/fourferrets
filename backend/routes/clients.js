@@ -16,18 +16,20 @@ const canLink = async (req, res, next) => {
 };
 
 const router = express.Router();
+// Errors in async routes go to the error handler (a JSON answer) instead of stopping the server.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Everything in this file is staff-only (Admin or Manager).
 // Client accounts: the Admin and employees with the "clients" power.
 router.use(requireAuth, requirePower('clients'));
 
 // GET /api/clients - list all client accounts
-router.get('/', async (req, res) => {
+router.get('/', wrap(async (req, res) => {
   const clients = await User.find({ role: 'client' })
     .select('username name email phone createdAt')
     .sort({ createdAt: -1 });
   res.json(clients);
-});
+}));
 
 // Short summary of a contract for the client page.
 function contractSummary(c) {
@@ -49,7 +51,7 @@ function contractSummary(c) {
 
 // GET /api/clients/:username - one client + linked contracts + suggested contracts + trips.
 // `contract` (the most recent linked one) is kept for older callers.
-router.get('/:username', async (req, res) => {
+router.get('/:username', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   const user = await User.findOne({ username, role: 'client' }).select('username name email phone address');
   if (!user) return res.status(404).json({ error: 'Client not found.' });
@@ -74,11 +76,11 @@ router.get('/:username', async (req, res) => {
     suggestedContracts: suggested.map(contractSummary),
     trips
   });
-});
+}));
 
 // PUT /api/clients/:username/contract  { contractNo } - link an imported contract to this client.
 // (Contracts now come from the Excel import; they are edited under /api/contracts.)
-router.put('/:username/contract', canLink, async (req, res) => {
+router.put('/:username/contract', canLink, wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   const user = await User.findOne({ username, role: 'client' });
   if (!user) return res.status(404).json({ error: 'Client not found.' });
@@ -96,17 +98,17 @@ router.put('/:username/contract', canLink, async (req, res) => {
   await contract.save();
   if (isNew) notify({ username }, 'linked', { id: contractNo, contractNo });
   res.json(toStaffView(contract));
-});
+}));
 
 // DELETE /api/clients/:username/contract/:contractNo - unlink a contract from this client.
-router.delete('/:username/contract/:contractNo', canLink, async (req, res) => {
+router.delete('/:username/contract/:contractNo', canLink, wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   await Contract.updateOne({ contractNo: req.params.contractNo, username }, { $unset: { username: 1 } });
   res.json({ success: true });
-});
+}));
 
 // POST /api/clients/:username/trips - add a trip for this client
-router.post('/:username/trips', async (req, res) => {
+router.post('/:username/trips', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   const user = await User.findOne({ username, role: 'client' });
   if (!user) return res.status(404).json({ error: 'Client not found.' });
@@ -119,14 +121,14 @@ router.post('/:username/trips', async (req, res) => {
   const trip = await Trip.create({ username, destination, notes, start, end });
   notify({ username }, 'tripAdded', { id: trip._id, destination, start });
   res.status(201).json(trip);
-});
+}));
 
 // DELETE /api/clients/:username/trips/:tripId
-router.delete('/:username/trips/:tripId', async (req, res) => {
+router.delete('/:username/trips/:tripId', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   await Trip.deleteOne({ _id: req.params.tripId, username });
   res.json({ success: true });
-});
+}));
 
 // Phone notifications to the client (never hold up or break the answer).
 const notify = (...a) => { require('../lib/push').notifyClient(...a); };

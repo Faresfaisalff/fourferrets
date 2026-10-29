@@ -12,6 +12,9 @@ const { bookOnContract, maxTravelersFor } = require('../lib/bookingCore');
 const { getCatalog } = require('../lib/bookingPrices');
 
 const router = express.Router();
+// Errors in async routes go to the error handler (a JSON answer) instead of stopping the server.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 // At least 8 characters, with a lowercase letter, an uppercase letter,
 // a number, and a special character. Kept identical to the rule in auth.js.
@@ -28,14 +31,14 @@ router.use(requireAuth);
 
 // POST /api/me/first-login { username, password } - the client chooses their own username and
 // password. Their contracts, bookings, chat and trips move to the new username. → { token, user }
-router.post('/first-login', async (req, res) => {
+router.post('/first-login', wrap(async (req, res) => {
   if (req.user.role !== 'client') return res.status(403).json({ error: 'Clients only.' });
   const user = await User.findOne({ username: req.user.username });
   if (!user) return res.status(404).json({ error: 'Account not found.' });
   if (!user.mustChangeLogin) return res.status(400).json({ error: 'Your login was already changed.' });
   const { USERNAME_RE, renameClient } = require('../lib/clientLogin');
-  const newName = String((req.body && req.body.username) || '').trim().toLowerCase();
-  const password = (req.body && req.body.password) || '';
+  const newName = str(req.body && req.body.username, 100).toLowerCase();
+  const password = typeof (req.body && req.body.password) === 'string' ? req.body.password : '';
   if (!USERNAME_RE.test(newName)) return res.status(400).json({ error: 'Username: 3 to 30 letters or numbers (English), with no spaces.', field: 'username' });
   if (newName === user.username) return res.status(400).json({ error: 'Choose a new username, different from the one you were given.', field: 'username' });
   if (newName === (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase() || await User.exists({ username: newName })) {
@@ -53,15 +56,15 @@ router.post('/first-login', async (req, res) => {
   const token = signToken(user);
   require('../lib/security').setSessionCookie(res, token);
   res.json({ token, user: publicUser(user) });
-});
+}));
 
 // Until a client chooses their own login, nothing else in their account can be used.
-router.use(async (req, res, next) => {
+router.use(wrap(async (req, res, next) => {
   if (req.user.role !== 'client') return next();
   const u = await User.findOne({ username: req.user.username }).select('mustChangeLogin').lean();
   if (u && u.mustChangeLogin) return res.status(403).json({ error: 'Choose your own username and password first.', mustChangeLogin: true });
   next();
-});
+}));
 
 function isBuiltInAdmin(req) {
   const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
@@ -69,21 +72,22 @@ function isBuiltInAdmin(req) {
 }
 
 // GET /api/me/profile - used to pre-fill the Account Settings form
-router.get('/profile', async (req, res) => {
+router.get('/profile', wrap(async (req, res) => {
   if (isBuiltInAdmin(req)) {
     return res.json({ username: req.user.username, name: req.user.name, role: 'admin', email: '', phone: '', address: '', builtIn: true });
   }
   const user = await User.findOne({ username: req.user.username }).select('username name email phone address role');
   if (!user) return res.status(404).json({ error: 'Account not found.' });
   res.json(user);
-});
+}));
 
 // PUT /api/me/profile - update name/email/phone/address for any logged-in account
-router.put('/profile', async (req, res) => {
+router.put('/profile', wrap(async (req, res) => {
   if (isBuiltInAdmin(req)) {
     return res.status(400).json({ error: 'This is the built-in Admin account. Update BOOTSTRAP_ADMIN_USERNAME/PASSWORD in your .env file instead.' });
   }
-  const { name, email, phone, address } = req.body;
+  const b = req.body || {};
+  const name = str(b.name, 120), email = str(b.email, 200), phone = str(b.phone, 40), address = str(b.address, 300);
   if (!name || !email || !phone || !address) {
     return res.status(400).json({ error: 'Name, email, phone and address are all required.' });
   }
@@ -94,15 +98,15 @@ router.put('/profile', async (req, res) => {
   ).select('username name email phone address role');
   if (!user) return res.status(404).json({ error: 'Account not found.' });
   res.json(user);
-});
+}));
 
 // PUT /api/me/password - change your own password
-router.put('/password', async (req, res) => {
+router.put('/password', wrap(async (req, res) => {
   if (isBuiltInAdmin(req)) {
     return res.status(400).json({ error: 'This is the built-in Admin account. Update BOOTSTRAP_ADMIN_PASSWORD in your .env file instead.' });
   }
-  const { currentPassword, newPassword } = req.body;
-  if (!currentPassword || !newPassword) {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== 'string' || !currentPassword || !newPassword) {
     return res.status(400).json({ error: 'Current password and a new password are required.' });
   }
   if (!isStrongPassword(newPassword)) {
@@ -117,23 +121,23 @@ router.put('/password', async (req, res) => {
   user.passwordHash = await bcrypt.hash(newPassword, 10);
   await user.save();
   res.json({ success: true });
-});
+}));
 
 // GET /api/me/contract - clients only: the most recent contract linked to this account.
 // Uses the client view: no ID numbers, internal staff fields or cancellation internals.
-router.get('/contract', requireRole('client'), async (req, res) => {
+router.get('/contract', requireRole('client'), wrap(async (req, res) => {
   const contract = await Contract.findOne({ username: req.user.username }).sort({ contractDate: -1 }).lean();
   res.json(contract ? toClientView(contract) : null);
-});
+}));
 
 // GET /api/me/trips - clients only
-router.get('/trips', requireRole('client'), async (req, res) => {
+router.get('/trips', requireRole('client'), wrap(async (req, res) => {
   const trips = await Trip.find({ username: req.user.username }).sort({ start: 1 });
   res.json(trips);
-});
+}));
 
 // GET /api/me/contracts - clients only: their linked contracts, with what the booking window needs.
-router.get('/contracts', requireRole('client'), async (req, res) => {
+router.get('/contracts', requireRole('client'), wrap(async (req, res) => {
   const list = await Contract.find({ username: req.user.username }).select('-sheet -client.idNumber -client.idType').sort({ contractDate: -1 }).lean();
   const catalog = await getCatalog();
   res.json(list.map((c) => {
@@ -145,7 +149,7 @@ router.get('/contracts', requireRole('client'), async (req, res) => {
       roomGender: c.pax === 1 ? require('../lib/sharedRooms').genderFromId(c.client && c.client.idNumber) : null
     };
   }));
-});
+}));
 
 // Names as people type them: no tashkeel, one spelling for alef/ya/ta marbuta, "عبد الله" = "عبدالله".
 function nameKey(s) {
@@ -157,15 +161,15 @@ const linkTries = new Map();
 
 // POST /api/me/link-contract { contractNo, ownerName, phone } - clients only.
 // Links a contract to this account when the owner's name and a mobile number on it match.
-router.post('/link-contract', requireRole('client'), async (req, res) => {
+router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
   const u = req.user.username;
   const tries = linkTries.get(u) || { n: 0, since: Date.now() };
   if (Date.now() - tries.since > 3600000) { tries.n = 0; tries.since = Date.now(); }
   if (tries.n >= 5) return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
   const b = req.body || {};
-  const contractNo = String(b.contractNo || '').trim();
-  const typed = nameKey(b.ownerName);
-  const phone = normalizePhone(b.phone);
+  const contractNo = str(b.contractNo, 60);
+  const typed = nameKey(str(b.ownerName, 200));
+  const phone = normalizePhone(str(b.phone, 40));
   if (!contractNo || typed.length < 2 || !/^01\d{9}$/.test(phone)) {
     return res.status(400).json({ error: "Enter the contract number, the owner's name (at least two names) and the mobile number written in the contract." });
   }
@@ -180,25 +184,25 @@ router.post('/link-contract', requireRole('client'), async (req, res) => {
   await Contract.updateOne({ contractNo: c.contractNo }, { $set: { username: u } });
   linkTries.delete(u);
   res.json({ contractNo: c.contractNo });
-});
+}));
 
 // POST /api/me/reservations - clients only: book a trip on one of their own contracts.
 //   { contractNo, scheduleId, travelers: [{ name, age, extras }], hotels, roomPlan, extraNights, notes }
 // Same rules as staff bookings (persons, nights, seats). The photos are uploaded right after
 // (POST /api/booking-docs/:id).
-router.post('/reservations', requireRole('client'), async (req, res) => {
+router.post('/reservations', requireRole('client'), wrap(async (req, res) => {
   const b = req.body || {};
-  const c = await Contract.findOne({ contractNo: String(b.contractNo || '').trim(), username: req.user.username }).lean();
+  const c = await Contract.findOne({ contractNo: str(b.contractNo, 60), username: req.user.username }).lean();
   if (!c) return res.status(400).json({ error: 'Link your contract to your account first.' });
   const out = await bookOnContract({ user: req.user, contract: c, scheduleId: b.scheduleId, travelers: b.travelers, notes: b.notes, extraNights: b.extraNights, roomPlan: b.roomPlan, hotels: b.hotels, needsApproval: true, gender: b.gender });
   if (out.status !== 201) return res.status(out.status).json(out.body);
   const r = out.body;
   res.status(201).json({ _id: r._id, contractNo: r.contractNo, destination: r.destination, start: r.start, end: r.end, status: r.status, travelers: r.travelers, nightsCharged: r.nightsCharged, nightsLeft: r.nightsLeft });
-});
+}));
 
 // GET /api/me/reservations - clients only: my own requests plus trips booked on my contracts
 // (staff can book on a contract before the client had a website account).
-router.get('/reservations', requireRole('client'), async (req, res) => {
+router.get('/reservations', requireRole('client'), wrap(async (req, res) => {
   const myContracts = await Contract.find({ username: req.user.username }).distinct('contractNo');
   const reservations = await Reservation.find({
     $or: [{ username: req.user.username }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])]
@@ -211,26 +215,26 @@ router.get('/reservations', requireRole('client'), async (req, res) => {
     return out;
   };
   res.json(reservations.map((r) => ({ ...r, extraPrices: namesOnly(r.extraPrices) })));
-});
+}));
 
 // GET /api/me/chat - clients only: my full chat history with Customer Service
-router.get('/chat', requireRole('client'), async (req, res) => {
+router.get('/chat', requireRole('client'), wrap(async (req, res) => {
   const messages = await ChatMessage.find({ clientUsername: req.user.username }).sort({ createdAt: 1 });
   res.json(messages);
-});
+}));
 
 // POST /api/me/chat - clients only: send a message to Customer Service
-router.post('/chat', requireRole('client'), async (req, res) => {
-  const { text } = req.body;
-  if (!text || !text.trim()) return res.status(400).json({ error: 'Message text is required.' });
+router.post('/chat', requireRole('client'), wrap(async (req, res) => {
+  const text = str(req.body && req.body.text, 4000);
+  if (!text) return res.status(400).json({ error: 'Message text is required.' });
 
   const message = await ChatMessage.create({
     clientUsername: req.user.username,
     sender: 'client',
     senderName: req.user.name,
-    text: text.trim()
+    text
   });
   res.status(201).json(message);
-});
+}));
 
 module.exports = router;

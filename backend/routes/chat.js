@@ -5,6 +5,8 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { requirePower } = require('../lib/permissions');
 
 const router = express.Router();
+// Errors in async routes go to the error handler (a JSON answer) instead of stopping the server.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Customer Service handles the chats day-to-day; Admin can also view them
 // for oversight. Managers are not included — this isn't their job.
@@ -13,7 +15,7 @@ router.use(requireAuth, requirePower('chat'));
 
 // GET /api/chat - one row per client who has an active conversation,
 // newest activity first.
-router.get('/', async (req, res) => {
+router.get('/', wrap(async (req, res) => {
   const messages = await ChatMessage.find().sort({ createdAt: -1 });
 
   const latestByClient = new Map();
@@ -41,20 +43,20 @@ router.get('/', async (req, res) => {
     .sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
 
   res.json(conversations);
-});
+}));
 
 // GET /api/chat/:username - full message thread with one client
-router.get('/:username', async (req, res) => {
+router.get('/:username', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   const messages = await ChatMessage.find({ clientUsername: username }).sort({ createdAt: 1 });
   res.json(messages);
-});
+}));
 
 // POST /api/chat/:username - Customer Service/Admin replies to a client
-router.post('/:username', async (req, res) => {
+router.post('/:username', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
-  const { text } = req.body;
-  if (!text || !text.trim()) return res.status(400).json({ error: 'Message text is required.' });
+  const text = typeof (req.body && req.body.text) === 'string' ? req.body.text.trim().slice(0, 4000) : '';
+  if (!text) return res.status(400).json({ error: 'Message text is required.' });
 
   const client = await User.findOne({ username, role: 'client' });
   if (!client) return res.status(404).json({ error: 'Client not found.' });
@@ -63,11 +65,11 @@ router.post('/:username', async (req, res) => {
     clientUsername: username,
     sender: 'support',
     senderName: req.user.name || 'Customer Service',
-    text: text.trim()
+    text
   });
   notify({ username }, 'chat', { id: message._id, text: message.text });
   res.status(201).json(message);
-});
+}));
 
 // Phone notifications to the client (never hold up or break the answer).
 const notify = (...a) => { require('../lib/push').notifyClient(...a); };

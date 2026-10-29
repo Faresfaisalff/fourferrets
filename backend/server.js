@@ -80,6 +80,23 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
+// A mistake in background work is written to the log; it never stops the whole website.
+process.on('unhandledRejection', (err) => console.error('Unhandled error:', err));
+
+// On the live site, refuse to start with settings anyone could guess.
+function checkSettings() {
+  const problems = [];
+  const secret = process.env.JWT_SECRET || '';
+  const adminPw = process.env.BOOTSTRAP_ADMIN_PASSWORD || '';
+  if (secret.length < 32 || /change[_-]?me/i.test(secret)) problems.push('JWT_SECRET must be a long random value (32+ characters). Make one with: openssl rand -hex 48');
+  if (adminPw && (/change[_-]?me/i.test(adminPw) || adminPw === 'FourFerrets#2026' || !require('./routes/auth').isStrongPassword(adminPw) || adminPw.length < 12)) {
+    problems.push('BOOTSTRAP_ADMIN_PASSWORD must be a new strong password (12+ characters, upper and lower case, a number and a symbol).');
+  }
+  if (!problems.length) return;
+  if (process.env.NODE_ENV === 'production') throw new Error('Unsafe settings in .env:\n - ' + problems.join('\n - '));
+  problems.forEach((p) => console.warn('Warning (fine for testing, fix before going live): ' + p));
+}
+
 // Client data is saved encrypted (lib/dataCrypto.js). Without the key the server must not run:
 // it would show unreadable data and save new data unencrypted.
 async function checkDataKey() {
@@ -90,7 +107,9 @@ async function checkDataKey() {
   console.warn('Client data encryption: OFF (no key yet). Run: node scripts/setup-encryption.js');
 }
 
-connectDB()
+Promise.resolve()
+  .then(checkSettings)
+  .then(connectDB)
   .then(checkDataKey)
   .then(seedScheduleIfEmpty)
   .then(() => Contract.ensureIndexesUpToDate())

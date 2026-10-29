@@ -53,6 +53,11 @@ function lockedFor(uname) {
   if (f && f.until) loginFails.delete(uname);
   return 0;
 }
+// Compares two passwords in the same time whatever they contain (no timing hints).
+function sameText(a, b) {
+  const h = (s) => require('crypto').createHash('sha256').update(String(s)).digest();
+  return require('crypto').timingSafeEqual(h(a), h(b));
+}
 function noteFail(uname) {
   const f = loginFails.get(uname) || { n: 0 };
   f.n += 1;
@@ -105,15 +110,21 @@ router.post('/login', async (req, res) => {
     if (!username || !password) {
       return res.status(400).json({ error: 'Username and password are required.' });
     }
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Username and password are required.' });
+    }
     const uname = String(username).trim().toLowerCase();
-    const wait = lockedFor(uname);
+    // The built-in Admin: wrong tries lock only the network they come from, so a stranger
+    // guessing can't lock the real Admin out. Every other username is locked as a whole.
+    const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
+    const lockKey = uname === bootstrapUsername ? uname + '|' + req.ip : uname;
+    const wait = lockedFor(lockKey);
     if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
 
-    // Built-in fallback admin so there is always exactly one way into the
-    // Admin dashboard, even before (or regardless of) any DB-seeded admin.
-    const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
-    const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || 'FourFerrets#2026';
-    if (bootstrapPassword && uname === bootstrapUsername && password === bootstrapPassword) {
+    // The one Admin login comes from .env. With no BOOTSTRAP_ADMIN_PASSWORD set, Admin login is off.
+    const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || '';
+    if (bootstrapPassword && uname === bootstrapUsername && sameText(password, bootstrapPassword)) {
+      loginFails.delete(lockKey);
       const token = jwt.sign(
         { username: bootstrapUsername, role: 'admin', name: 'Admin' },
         process.env.JWT_SECRET,
@@ -125,12 +136,12 @@ router.post('/login', async (req, res) => {
 
     const user = await User.findOne({ username: uname });
     if (!user) {
-      noteFail(uname);
+      noteFail(lockKey);
       return res.status(401).json({ error: 'Incorrect username or password.' });
     }
     const passwordOk = await bcrypt.compare(password, user.passwordHash);
     if (!passwordOk) {
-      noteFail(uname);
+      noteFail(lockKey);
       return res.status(401).json({ error: 'Incorrect username or password.' });
     }
     loginFails.delete(uname);
