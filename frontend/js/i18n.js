@@ -113,7 +113,7 @@ const STRINGS = {
     'admin.contractNoPh':'Contract no., e.g. 24343', 'admin.openContract':'Open', 'admin.linkBtn':'Link', 'admin.unlink':'Unlink',
     'ct.currency':'EGP',
     'ct.total':'Contracts', 'ct.sold':'Total sold', 'ct.deposits':'Deposits', 'ct.collected':'Collected', 'ct.ofSold':'of total sold',
-    'ct.outstanding':'Outstanding installments', 'ct.overdueContracts':'{n} contracts behind', 'ct.noOverdue':'No overdue installments',
+    'ct.outstanding':'Outstanding installments', 'ct.overdueContracts':'{n} contract behind|{n} contracts behind', 'ct.noOverdue':'No overdue installments',
     'ct.nights':'Nights remaining', 'ct.nightsUsed':'Used',
     'ct.status.active':'Active', 'ct.status.paid':'Fully paid', 'ct.status.expired':'Expired', 'ct.status.cancelled':'Cancelled',
     'ct.type.installments':'Installments', 'ct.type.cash':'Cash',
@@ -122,12 +122,12 @@ const STRINGS = {
     'ct.allTypes':'All payment types', 'ct.allUmrah':'Any Umrah status',
     'ct.field.all':'All', 'ct.field.contractNo':'Contract no.', 'ct.field.ref':'Ref', 'ct.field.name':'Name', 'ct.field.phone':'Mobile',
     'ct.searchBy.contractNo':'Type a contract number…', 'ct.searchBy.ref':'Type a Ref…', 'ct.searchBy.name':'Type a client or spouse name…', 'ct.searchBy.phone':'Type a mobile number…',
-    'ct.dupFound':'{n} contracts have the same {what}', 'ct.dupCompare':'Open & switch between them', 'ct.matchesFor':'{n} results for “{q}”',
+    'ct.dupFound':'{n} contract has the same {what}|{n} contracts have the same {what}', 'ct.dupCompare':'Open & switch between them', 'ct.matchesFor':'{n} result for “{q}”|{n} results for “{q}”',
     'ct.what.phone':'mobile number', 'ct.what.name':'name', 'ct.what.contractNo':'contract number', 'ct.what.ref':'Ref', 'ct.what.search':'value',
     'ct.allTrips':'Any trip booking', 'ct.tripAny':'Has a trip booked', 'ct.tripNone':'No trip booked', 'ct.tripOne':'Booked on this trip',
-    'ct.tripDeparted':'departed', 'ct.tripContracts':'{n} contract(s)', 'ct.overdueOnly':'Overdue only',
+    'ct.tripDeparted':'departed', 'ct.tripContracts':'{n} contract|{n} contracts', 'ct.overdueOnly':'Overdue only',
     'ct.import':'Import Excel', 'ct.export':'Export Excel',
-    'ct.results':'{n} contracts', 'ct.noResults':'No contracts match these filters.',
+    'ct.results':'{n} contract|{n} contracts', 'ct.noResults':'No contracts match these filters.',
     'ct.noContracts':'No contracts yet. Import the Excel sheet to get started.',
     'ct.page':'Page {p} of {n}', 'ct.prev':'← Previous', 'ct.next':'Next →',
     'ct.col.no':'Contract', 'ct.col.client':'Client', 'ct.col.office':'Office', 'ct.col.type':'Payment', 'ct.col.price':'Price',
@@ -145,7 +145,7 @@ const STRINGS = {
     'ct.f.years':'Years', 'ct.f.end':'End of contract', 'ct.f.delivery':'Contract delivery', 'ct.f.ref':'Ref',
     'ct.f.type':'Payment type', 'ct.f.price':'Purchase price', 'ct.f.deposit':'Deposit', 'ct.f.collectedShort':'collected',
     'ct.f.depositCollected':'Deposit collected',
-    'ct.f.plan':'Installment plan', 'ct.f.every':'Frequency', 'ct.everyN':'Every {n} month(s)', 'ct.f.firstDue':'First due date', 'ct.f.lastDue':'Last due date',
+    'ct.f.plan':'Installment plan', 'ct.f.every':'Frequency', 'ct.everyN':'Every month|Every {n} months', 'ct.f.firstDue':'First due date', 'ct.f.lastDue':'Last due date',
     'ct.f.totalInst':'Installments total', 'ct.f.instCollected':'Installments collected', 'ct.f.paidCount':'Installments paid (count)',
     'ct.f.discounts':'Discounts', 'ct.f.totalPaid':'Total paid', 'ct.f.balance':'Balance', 'ct.f.nextDue':'Next due', 'ct.f.overdue':'Overdue',
     'ct.f.schedule':'Installment schedule',
@@ -219,15 +219,15 @@ const STRINGS = {
     'pay.title':'Extras payments',
     'up.title':'Remaining extras',
     'rm.title':'Shared rooms', 'rm.hint':'For clients whose contract covers one person: put them together, {n} to a room. Adding a client books them on the trip on their own contract.',
-    'rm.sizeLabel':'People per room', 'rm.newMen':'+ Room for men', 'rm.newWomen':'+ Room for women', 'rm.seatsLeft':'{n} seats left',
+    'rm.sizeLabel':'People per room', 'rm.newMen':'+ Room for men', 'rm.newWomen':'+ Room for women', 'rm.seatsLeft':'{n} seat left|{n} seats left',
     'rm.noTrips':'No upcoming trips.', 'rm.none':'No shared rooms on this trip yet. Add a room for men or for women.',
-    'rm.rooms':'room(s)', 'rm.placesFilled':'places filled', 'rm.freeN':'{n} free place(s)', 'rm.g.men':'Men', 'rm.g.women':'Women',
+    'rm.rooms':'room(s)', 'rm.placesFilled':'places filled', 'rm.freeN':'{n} free place|{n} free places', 'rm.g.men':'Men', 'rm.g.women':'Women',
     'rm.room':'Room {n}', 'rm.full':'Full', 'rm.deleteRoom':'Delete this empty room', 'rm.addClient':'Add a client', 'rm.remove':'Take out of the room',
     'rm.removeConfirm':'Take this client out of the room? Their booking on this trip will be cancelled and the seat given back.',
     'rm.searchPh':'Search a 1-person contract: name, contract no. or mobile…', 'rm.noCandidates':'No 1-person contract found that is free on this trip.',
     'rm.addToRoom':'Add to room & book', 'rm.other':'Choose someone else', 'up.hint':'Bookings whose extras aren\'t fully paid yet. Click a booking to record a payment.',
     'up.search':'Client, contract no. or traveller…', 'up.sort.start':'Trip date (soonest first)', 'up.sort.remaining':'Most remaining first',
-    'up.sort.last':'Longest without payment', 'up.allTrips':'All trips', 'up.bookings':'Bookings', 'up.departedN':'{n} trip(s) already left',
+    'up.sort.last':'Longest without payment', 'up.allTrips':'All trips', 'up.bookings':'Bookings', 'up.departedN':'{n} trip already left|{n} trips already left',
     'up.none':'Nothing left to collect — every booking\'s extras are paid.', 'up.noMatch':'No unpaid bookings match.', 'up.lastPayment':'Last payment',
     'up.departed':'Trip left', 'up.never':'No payment yet', 'up.more':'Showing {n} of {t}. Search or pick a trip to narrow it down.', 'pay.add':'Record a payment', 'pay.due':'Should be paid', 'pay.paid':'Paid', 'pay.remaining':'Remaining',
     'pay.fullyPaid':'Extras fully paid', 'pay.date':'Date paid', 'pay.amount':'Amount', 'pay.method':'Method', 'pay.note':'Note', 'pay.by':'Entered by',
@@ -260,8 +260,8 @@ const STRINGS = {
     'bk.bookTrip':'Book a trip', 'bk.backToContract':'Back to the contract',
     'cd.tab.bookings':'Bookings', 'cd.bookingsHint':'Trips booked on this contract.', 'cd.noBookings':'No trips booked on this contract yet.',
     'bk.travelers':'Travellers', 'bk.pickClientFirst':'Choose the client first. The number of travellers comes from their contract.',
-    'bk.howMany':'Number of travellers', 'bk.contractCovers':'Contract {c} covers {n} person(s) per trip.',
-    'bk.noContract':'No linked contract. You can book up to {n} travellers.', 'bk.paxHint':'{n} person(s) · contract {c}',
+    'bk.howMany':'Number of travellers', 'bk.contractCovers':'Contract {c} covers {n} person per trip.|Contract {c} covers {n} people per trip.',
+    'bk.noContract':'No linked contract. You can book up to {n} traveller.|No linked contract. You can book up to {n} travellers.', 'bk.paxHint':'{n} person(s) · contract {c}',
     'bk.travName':'Traveller name', 'bk.travNamePh':'Name of traveller {n}', 'bk.allOf':'Tick {x} for everyone',
     'bk.x.breakfast':'Breakfast', 'bk.x.lunch':'Lunch', 'bk.x.dinner':'Dinner', 'bk.x.train':'Train', 'bk.x.visa':'Visa, flight & barcode',
     'bk.fees':'Fees', 'bk.totalFees':'Total extra fees', 'cr.extras':'Extras',
@@ -278,17 +278,17 @@ const STRINGS = {
     'of.hide':'Hide', 'of.show':'Show', 'of.saved':'Saved. The homepage is updated.', 'of.deleteConfirm':'Delete this offer? This cannot be undone.',
     'ep.title':'Prices for booking extras', 'ep.save':'Save prices', 'ep.perTraveler':'per traveller',
     'ep.hint':'The fee added for each traveller who has the option ticked. Only the Admin can change these. Existing bookings keep the prices they were booked with.',
-    'bk.travelersN':'{n} traveller(s)', 'bk.namesNeeded':'Enter the name of every traveller.', 'bk.notEnough':'not enough seats',
+    'bk.travelersN':'{n} traveller|{n} travellers', 'bk.namesNeeded':'Enter the name of every traveller.', 'bk.notEnough':'not enough seats',
     'da.extras':'Extra powers',
     'da.x.import':'Import Excel', 'da.x.export':'Export Excel (only the sections they can read)',
     'da.x.link':'Link contracts to client accounts', 'da.x.summary':'See the money summary (totals for all contracts)',
     'da.sum.x.import':'Imports', 'da.sum.x.export':'Exports', 'da.sum.x.link':'Links accounts', 'da.sum.x.summary':'Sees totals',
     'cd.tab.overview':'Overview', 'cd.tab.account':'Account',
-    'cd.tab.sheet':'Sheet data', 'cd.sheetHint':'The imported Excel row exactly as it is in the file ({n} columns with data).',
+    'cd.tab.sheet':'Sheet data', 'cd.sheetHint':'The imported Excel row exactly as it is in the file ({n} column with data).|The imported Excel row exactly as it is in the file ({n} columns with data).',
     'cd.sheetSearch':'Find a column or value…', 'cd.sheetCol':'Column', 'cd.sheetVal':'Value', 'cd.noContractNo':'No contract no. in sheet', 'cd.tab.notesCancel':'Notes & cancellation',
     'cd.personal':'Personal', 'cd.contact':'Contact', 'cd.amounts':'Amounts', 'cd.installments':'Installments', 'cd.subtotal':'Subtotal',
     'cd.nights':'Nights', 'cd.trips':'Trips', 'cd.office':'Office', 'cd.people':'People', 'cd.status':'Status',
-    'cd.overdueAlert':'{n} installment(s) overdue', 'cd.cancelAlert':'This contract is cancelled. See "Notes & cancellation".',
+    'cd.overdueAlert':'{n} installment overdue|{n} installments overdue', 'cd.cancelAlert':'This contract is cancelled. See "Notes & cancellation".',
     'ct.noOverdueShort':'Nothing overdue', 'ct.yearsN':'{n}-year contract',
     'da.sum.read':'Reads {n} of {t} sections', 'da.sum.add':'Adds', 'da.sum.edit.own':'Edits own', 'da.sum.edit.all':'Edits all', 'da.sum.none':'No access to contracts',
     'portal.clientOnlyNote':'Sign-up is for clients. Four Ferrets staff accounts are created by the Admin.',
@@ -383,7 +383,7 @@ const STRINGS = {
     'admin.contractNoPh':'رقم العقد، مثل 24343', 'admin.openContract':'فتح', 'admin.linkBtn':'ربط', 'admin.unlink':'إلغاء الربط',
     'ct.currency':'ج.م',
     'ct.total':'العقود', 'ct.sold':'إجمالي المبيعات', 'ct.deposits':'المقدمات', 'ct.collected':'المحصّل', 'ct.ofSold':'من إجمالي المبيعات',
-    'ct.outstanding':'الأقساط المتبقية', 'ct.overdueContracts':'{n} عقود متأخرة', 'ct.noOverdue':'لا توجد أقساط متأخرة',
+    'ct.outstanding':'الأقساط المتبقية', 'ct.overdueContracts':'عقد واحد متأخر|عقدان متأخران|{n} عقود متأخرة|{n} عقدًا متأخرًا|{n} عقد متأخر', 'ct.noOverdue':'لا توجد أقساط متأخرة',
     'ct.nights':'الليالي المتبقية', 'ct.nightsUsed':'المستخدم',
     'ct.status.active':'ساري', 'ct.status.paid':'مسدد بالكامل', 'ct.status.expired':'منتهي', 'ct.status.cancelled':'ملغي',
     'ct.type.installments':'تقسيط', 'ct.type.cash':'كاش',
@@ -392,12 +392,12 @@ const STRINGS = {
     'ct.allTypes':'كل طرق الدفع', 'ct.allUmrah':'كل حالات العمرة',
     'ct.field.all':'الكل', 'ct.field.contractNo':'رقم العقد', 'ct.field.ref':'المرجع', 'ct.field.name':'الاسم', 'ct.field.phone':'الموبايل',
     'ct.searchBy.contractNo':'اكتب رقم العقد…', 'ct.searchBy.ref':'اكتب رقم المرجع…', 'ct.searchBy.name':'اكتب اسم العميل أو الزوج/الزوجة…', 'ct.searchBy.phone':'اكتب رقم الموبايل…',
-    'ct.dupFound':'{n} عقود لها نفس {what}', 'ct.dupCompare':'افتحها وتنقل بينها', 'ct.matchesFor':'{n} نتيجة لـ «{q}»',
+    'ct.dupFound':'عقد واحد له نفس {what}|عقدان لهما نفس {what}|{n} عقود لها نفس {what}|{n} عقدًا لها نفس {what}|{n} عقد لها نفس {what}', 'ct.dupCompare':'افتحها وتنقل بينها', 'ct.matchesFor':'نتيجة واحدة لـ «{q}»|نتيجتان لـ «{q}»|{n} نتائج لـ «{q}»|{n} نتيجة لـ «{q}»|{n} نتيجة لـ «{q}»',
     'ct.what.phone':'رقم الموبايل', 'ct.what.name':'الاسم', 'ct.what.contractNo':'رقم العقد', 'ct.what.ref':'المرجع', 'ct.what.search':'القيمة',
     'ct.allTrips':'كل حجوزات الرحلات', 'ct.tripAny':'لديه رحلة محجوزة', 'ct.tripNone':'بدون رحلة محجوزة', 'ct.tripOne':'محجوز على هذه الرحلة',
-    'ct.tripDeparted':'غادرت', 'ct.tripContracts':'{n} عقد', 'ct.overdueOnly':'المتأخر فقط',
+    'ct.tripDeparted':'غادرت', 'ct.tripContracts':'عقد واحد|عقدان|{n} عقود|{n} عقدًا|{n} عقد', 'ct.overdueOnly':'المتأخر فقط',
     'ct.import':'استيراد إكسل', 'ct.export':'تصدير إكسل',
-    'ct.results':'{n} عقد', 'ct.noResults':'لا توجد عقود مطابقة لهذه الفلاتر.',
+    'ct.results':'عقد واحد|عقدان|{n} عقود|{n} عقدًا|{n} عقد', 'ct.noResults':'لا توجد عقود مطابقة لهذه الفلاتر.',
     'ct.noContracts':'لا توجد عقود بعد. استورد ملف الإكسل للبدء.',
     'ct.page':'صفحة {p} من {n}', 'ct.prev':'→ السابق', 'ct.next':'التالي ←',
     'ct.col.no':'العقد', 'ct.col.client':'العميل', 'ct.col.office':'الفرع', 'ct.col.type':'الدفع', 'ct.col.price':'السعر',
@@ -415,7 +415,7 @@ const STRINGS = {
     'ct.f.years':'عدد السنوات', 'ct.f.end':'نهاية العقد', 'ct.f.delivery':'تسليم العقد', 'ct.f.ref':'المرجع',
     'ct.f.type':'طريقة الدفع', 'ct.f.price':'سعر الشراء', 'ct.f.deposit':'المقدم', 'ct.f.collectedShort':'المحصّل',
     'ct.f.depositCollected':'المقدم المحصّل',
-    'ct.f.plan':'خطة الأقساط', 'ct.f.every':'التكرار', 'ct.everyN':'كل {n} شهر', 'ct.f.firstDue':'تاريخ أول قسط', 'ct.f.lastDue':'تاريخ آخر قسط',
+    'ct.f.plan':'خطة الأقساط', 'ct.f.every':'التكرار', 'ct.everyN':'كل شهر|كل شهرين|كل {n} أشهر|كل {n} شهرًا|كل {n} شهر', 'ct.f.firstDue':'تاريخ أول قسط', 'ct.f.lastDue':'تاريخ آخر قسط',
     'ct.f.totalInst':'إجمالي الأقساط', 'ct.f.instCollected':'الأقساط المحصّلة', 'ct.f.paidCount':'عدد الأقساط المدفوعة',
     'ct.f.discounts':'الخصومات', 'ct.f.totalPaid':'إجمالي المدفوع', 'ct.f.balance':'المتبقي', 'ct.f.nextDue':'القسط القادم', 'ct.f.overdue':'المتأخر',
     'ct.f.schedule':'جدول الأقساط',
@@ -489,15 +489,15 @@ const STRINGS = {
     'pay.title':'مدفوعات الإضافات',
     'up.title':'الإضافات المتبقية',
     'rm.title':'الغرف المشتركة', 'rm.hint':'للعملاء الذين يغطي عقدهم فردًا واحدًا: اجمعهم معًا، {n} في كل غرفة. إضافة العميل تحجزه على الرحلة على عقده هو.',
-    'rm.sizeLabel':'عدد الأفراد في الغرفة', 'rm.newMen':'+ غرفة رجال', 'rm.newWomen':'+ غرفة سيدات', 'rm.seatsLeft':'{n} مقعد متاح',
+    'rm.sizeLabel':'عدد الأفراد في الغرفة', 'rm.newMen':'+ غرفة رجال', 'rm.newWomen':'+ غرفة سيدات', 'rm.seatsLeft':'مقعد واحد متاح|مقعدان متاحان|{n} مقاعد متاحة|{n} مقعدًا متاحًا|{n} مقعد متاح',
     'rm.noTrips':'لا توجد رحلات قادمة.', 'rm.none':'لا توجد غرف مشتركة على هذه الرحلة بعد. أضف غرفة رجال أو سيدات.',
-    'rm.rooms':'غرفة', 'rm.placesFilled':'مكان مشغول', 'rm.freeN':'{n} مكان فارغ', 'rm.g.men':'رجال', 'rm.g.women':'سيدات',
+    'rm.rooms':'غرفة', 'rm.placesFilled':'مكان مشغول', 'rm.freeN':'مكان واحد فارغ|مكانان فارغان|{n} أماكن فارغة|{n} مكانًا فارغًا|{n} مكان فارغ', 'rm.g.men':'رجال', 'rm.g.women':'سيدات',
     'rm.room':'غرفة {n}', 'rm.full':'ممتلئة', 'rm.deleteRoom':'حذف هذه الغرفة الفارغة', 'rm.addClient':'إضافة عميل', 'rm.remove':'إخراج من الغرفة',
     'rm.removeConfirm':'إخراج هذا العميل من الغرفة؟ سيتم إلغاء حجزه على هذه الرحلة وإرجاع المقعد.',
     'rm.searchPh':'ابحث عن عقد فرد واحد: الاسم أو رقم العقد أو الموبايل…', 'rm.noCandidates':'لا يوجد عقد فرد واحد متاح على هذه الرحلة.',
     'rm.addToRoom':'أضف للغرفة واحجز', 'rm.other':'اختر شخصًا آخر', 'up.hint':'الحجوزات التي لم تُدفع إضافاتها بالكامل بعد. اضغط على الحجز لتسجيل دفعة.',
     'up.search':'العميل أو رقم العقد أو المسافر…', 'up.sort.start':'تاريخ الرحلة (الأقرب أولًا)', 'up.sort.remaining':'الأكثر متبقيًا أولًا',
-    'up.sort.last':'الأطول بدون دفع', 'up.allTrips':'كل الرحلات', 'up.bookings':'الحجوزات', 'up.departedN':'{n} رحلة غادرت بالفعل',
+    'up.sort.last':'الأطول بدون دفع', 'up.allTrips':'كل الرحلات', 'up.bookings':'الحجوزات', 'up.departedN':'رحلة واحدة غادرت بالفعل|رحلتان غادرتا بالفعل|{n} رحلات غادرت بالفعل|{n} رحلة غادرت بالفعل|{n} رحلة غادرت بالفعل',
     'up.none':'لا يوجد شيء للتحصيل — كل إضافات الحجوزات مدفوعة.', 'up.noMatch':'لا توجد حجوزات غير مدفوعة مطابقة.', 'up.lastPayment':'آخر دفعة',
     'up.departed':'الرحلة غادرت', 'up.never':'لا توجد دفعات بعد', 'up.more':'عرض {n} من {t}. ابحث أو اختر رحلة لتضييق النتائج.', 'pay.add':'تسجيل دفعة', 'pay.due':'المطلوب دفعه', 'pay.paid':'المدفوع', 'pay.remaining':'المتبقي',
     'pay.fullyPaid':'تم دفع الإضافات بالكامل', 'pay.date':'تاريخ الدفع', 'pay.amount':'المبلغ', 'pay.method':'طريقة الدفع', 'pay.note':'ملاحظة', 'pay.by':'سجّلها',
@@ -530,8 +530,8 @@ const STRINGS = {
     'bk.bookTrip':'حجز رحلة', 'bk.backToContract':'العودة للعقد',
     'cd.tab.bookings':'الحجوزات', 'cd.bookingsHint':'الرحلات المحجوزة على هذا العقد.', 'cd.noBookings':'لا توجد رحلات محجوزة على هذا العقد بعد.',
     'bk.travelers':'المسافرون', 'bk.pickClientFirst':'اختر العميل أولًا. عدد المسافرين يأتي من عقده.',
-    'bk.howMany':'عدد المسافرين', 'bk.contractCovers':'العقد {c} يغطي {n} فرد في الرحلة.',
-    'bk.noContract':'لا يوجد عقد مرتبط. يمكنك حجز حتى {n} مسافرين.', 'bk.paxHint':'{n} فرد، عقد {c}',
+    'bk.howMany':'عدد المسافرين', 'bk.contractCovers':'العقد {c} يغطي فردًا واحدًا في الرحلة.|العقد {c} يغطي فردين في الرحلة.|العقد {c} يغطي {n} أفراد في الرحلة.|العقد {c} يغطي {n} فردًا في الرحلة.|العقد {c} يغطي {n} فرد في الرحلة.',
+    'bk.noContract':'لا يوجد عقد مرتبط. يمكنك حجز مسافر واحد.|لا يوجد عقد مرتبط. يمكنك حجز حتى مسافرَين.|لا يوجد عقد مرتبط. يمكنك حجز حتى {n} مسافرين.|لا يوجد عقد مرتبط. يمكنك حجز حتى {n} مسافرًا.|لا يوجد عقد مرتبط. يمكنك حجز حتى {n} مسافر.', 'bk.paxHint':'{n} فرد، عقد {c}',
     'bk.travName':'اسم المسافر', 'bk.travNamePh':'اسم المسافر {n}', 'bk.allOf':'تحديد {x} للجميع',
     'bk.x.breakfast':'إفطار', 'bk.x.lunch':'غداء', 'bk.x.dinner':'عشاء', 'bk.x.train':'قطار', 'bk.x.visa':'تأشيرة وطيران وباركود',
     'bk.fees':'الرسوم', 'bk.totalFees':'إجمالي الرسوم الإضافية', 'cr.extras':'الإضافات',
@@ -548,18 +548,18 @@ const STRINGS = {
     'of.hide':'إخفاء', 'of.show':'إظهار', 'of.saved':'تم الحفظ. تم تحديث الصفحة الرئيسية.', 'of.deleteConfirm':'حذف هذا العرض؟ لا يمكن التراجع.',
     'ep.title':'أسعار الإضافات في الحجز', 'ep.save':'حفظ الأسعار', 'ep.perTraveler':'لكل مسافر',
     'ep.hint':'الرسوم المضافة لكل مسافر تم اختيار الإضافة له. الأدمن فقط يمكنه تغييرها. الحجوزات الحالية تحتفظ بالأسعار التي حُجزت بها.',
-    'bk.travelersN':'{n} مسافر', 'bk.namesNeeded':'أدخل اسم كل مسافر.', 'bk.notEnough':'المقاعد غير كافية',
+    'bk.travelersN':'مسافر واحد|مسافران|{n} مسافرين|{n} مسافرًا|{n} مسافر', 'bk.namesNeeded':'أدخل اسم كل مسافر.', 'bk.notEnough':'المقاعد غير كافية',
     'da.extras':'صلاحيات إضافية',
     'da.x.import':'استيراد ملف إكسل', 'da.x.export':'تصدير إكسل (الأقسام المسموح بقراءتها فقط)',
     'da.x.link':'ربط العقود بحسابات العملاء', 'da.x.summary':'رؤية ملخص الأموال (إجماليات كل العقود)',
     'da.sum.x.import':'يستورد', 'da.sum.x.export':'يصدّر', 'da.sum.x.link':'يربط الحسابات', 'da.sum.x.summary':'يرى الإجماليات',
     'cd.tab.overview':'نظرة عامة', 'cd.tab.account':'الحساب',
-    'cd.tab.sheet':'بيانات الشيت', 'cd.sheetHint':'صف الإكسل المستورد كما هو في الملف تمامًا ({n} عمود به بيانات).',
+    'cd.tab.sheet':'بيانات الشيت', 'cd.sheetHint':'صف الإكسل المستورد كما هو في الملف تمامًا (عمود واحد به بيانات).|صف الإكسل المستورد كما هو في الملف تمامًا (عمودان بهما بيانات).|صف الإكسل المستورد كما هو في الملف تمامًا ({n} أعمدة بها بيانات).|صف الإكسل المستورد كما هو في الملف تمامًا ({n} عمودًا بها بيانات).|صف الإكسل المستورد كما هو في الملف تمامًا ({n} عمود بها بيانات).',
     'cd.sheetSearch':'ابحث عن عمود أو قيمة…', 'cd.sheetCol':'العمود', 'cd.sheetVal':'القيمة', 'cd.noContractNo':'بدون رقم عقد في الشيت', 'cd.tab.notesCancel':'الملاحظات والإلغاء',
     'cd.personal':'البيانات الشخصية', 'cd.contact':'التواصل', 'cd.amounts':'المبالغ', 'cd.installments':'الأقساط', 'cd.subtotal':'الإجمالي الفرعي',
     'cd.nights':'الليالي', 'cd.trips':'الرحلات', 'cd.office':'الفرع', 'cd.people':'الأشخاص', 'cd.status':'الحالة',
-    'cd.overdueAlert':'{n} قسط متأخر', 'cd.cancelAlert':'هذا العقد ملغي. راجع "الملاحظات والإلغاء".',
-    'ct.noOverdueShort':'لا يوجد متأخرات', 'ct.yearsN':'عقد {n} سنوات',
+    'cd.overdueAlert':'قسط واحد متأخر|قسطان متأخران|{n} أقساط متأخرة|{n} قسطًا متأخرًا|{n} قسط متأخر', 'cd.cancelAlert':'هذا العقد ملغي. راجع "الملاحظات والإلغاء".',
+    'ct.noOverdueShort':'لا يوجد متأخرات', 'ct.yearsN':'عقد سنة واحدة|عقد سنتين|عقد {n} سنوات|عقد {n} سنة|عقد {n} سنة',
     'da.sum.read':'يقرأ {n} من {t} أقسام', 'da.sum.add':'يضيف', 'da.sum.edit.own':'يعدل ما أضافه', 'da.sum.edit.all':'يعدل الكل', 'da.sum.none':'بدون صلاحية على العقود',
     'portal.clientOnlyNote':'التسجيل للعملاء فقط. حسابات موظفي فور فيرتس ينشئها الأدمن.',
     'dash.ct.paidProgress':'المدفوعات', 'dash.ct.nightsLeft':'الليالي المتبقية', 'dash.ct.of':'من {n}', 'dash.ct.umrahTrips':'عدد العمرات',
@@ -585,7 +585,7 @@ const STRINGS = {
 Object.assign(STRINGS.en, {
   'age.adult':'Adult', 'age.child':'Child', 'age.infant':'Infant', 'bk.age':'Age',
   'bk.nightsN':'{n} nights', 'bk.extraNightsN':'{n} extra', 'bk.extraNights':'Extra nights (for extras charged per night)',
-  'bk.extraPerson':'Extra person', 'bk.extraPersonN':'{n} extra person(s)',
+  'bk.extraPerson':'Extra person', 'bk.extraPersonN':'{n} extra person|{n} extra people',
   'bk.extraPersonHint':'More travellers can be added; each one above the contract pays the "Extra person" fee ({p} EGP for an adult).',
   'bk.nightsLeft':'{n} of {t} left', 'bk.nightsShort':'The contract has {n} night(s) left; this trip uses {t}. You can still book.',
   'bk.nightsWent':'Not enough nights on the contract: it now has {n} left.',
@@ -628,7 +628,7 @@ Object.assign(STRINGS.en, {
   'rp.r.discounts':'Discounts', 'rp.d.discounts':'Discount requests and what the Admin decided.',
   'rp.r.gifts':'Gift guests', 'rp.d.gifts':'Gift guests and the trips they were given.',
   'rp.f.trip':'Trip', 'rp.f.allTrips':'All trips', 'rp.f.from':'From', 'rp.f.to':'To', 'rp.f.contractFrom':'Contract date from', 'rp.f.endFrom':'Ended from',
-  'rp.f.groupBy':'Group by', 'rp.f.days':'Period', 'rp.f.nextDays':'Next {n} days', 'rp.f.pastDays':'Last {n} days', 'rp.f.months':'Period', 'rp.f.nextMonths':'Next {n} months',
+  'rp.f.groupBy':'Group by', 'rp.f.days':'Period', 'rp.f.nextDays':'Next day|Next {n} days', 'rp.f.pastDays':'Last day|Last {n} days', 'rp.f.months':'Period', 'rp.f.nextMonths':'Next month|Next {n} months',
   'rp.g.group':'Group', 'rp.g.status':'Status', 'rp.g.flag':'UC / Full / PC / CXL', 'rp.g.office':'Office', 'rp.g.csOffice':'CS office', 'rp.g.sales':'Sales person',
   'rp.g.collector':'Collector', 'rp.g.supervisor':'Collection supervisor', 'rp.g.year':'Contract year', 'rp.g.endYear':'Year it ends', 'rp.g.endMonth':'Month it ends',
   'rp.g.hotelsLevel':'Hotels level', 'rp.g.clientType':'Client type', 'rp.g.years':'Contract years', 'rp.g.nights':'Nights bought', 'rp.g.pax':'Persons',
@@ -655,20 +655,20 @@ Object.assign(STRINGS.en, {
   'rp.c.lastPayment':'Last payment', 'rp.c.asked':'Asked', 'rp.c.approved':'Approved', 'rp.c.requestedBy':'Asked by', 'rp.c.decidedBy':'Decided by',
   'rp.c.requests':'Requests', 'rp.c.pending':'Waiting', 'rp.c.approvedCount':'Approved requests', 'rp.c.createdBy':'Added by', 'rp.c.trips':'Trips', 'rp.c.lastTrip':'Last trip',
   'rp.loading':'Working it out…', 'rp.empty':'Nothing to show for these filters.', 'rp.none':'No reports are open to your department.',
-  'rp.total':'Total', 'rp.rowsN':'{n} rows', 'rp.truncated':'only the first 5,000 rows are shown — narrow the filters', 'rp.download':'Download for Excel',
+  'rp.total':'Total', 'rp.rowsN':'{n} row|{n} rows', 'rp.truncated':'only the first 5,000 rows are shown — narrow the filters', 'rp.download':'Download for Excel',
   'da.x.reports':'Open the Reports tab (each report only shows the sections they can read)', 'da.sum.x.reports':'Sees reports'
 });
 Object.assign(STRINGS.ar, {
   'age.adult':'بالغ', 'age.child':'طفل', 'age.infant':'رضيع', 'bk.age':'السن',
   'bk.nightsN':'{n} ليالٍ', 'bk.extraNightsN':'{n} إضافية', 'bk.extraNights':'ليالٍ إضافية (للإضافات المحسوبة بالليلة)',
-  'bk.extraPerson':'فرد إضافي', 'bk.extraPersonN':'{n} فرد إضافي',
+  'bk.extraPerson':'فرد إضافي', 'bk.extraPersonN':'فرد إضافي واحد|فردان إضافيان|{n} أفراد إضافيين|{n} فردًا إضافيًا|{n} فرد إضافي',
   'bk.extraPersonHint':'يمكن إضافة مسافرين أكثر؛ كل مسافر زيادة عن العقد يدفع رسوم "فرد إضافي" ({p} ج.م للبالغ).',
   'bk.nightsLeft':'متبقٍ {n} من {t}', 'bk.nightsShort':'العقد متبقٍ له {n} ليلة؛ وهذه الرحلة {t}. يمكنك الحجز رغم ذلك.',
   'bk.nightsWent':'ليالي العقد غير كافية: أصبح المتبقي {n}.',
   'bk.rooms':'الغرف في الفنادق', 'bk.places':'الأسرّة', 'bk.sameRooms':'نفس الغرف في المدينة كما في مكة',
   'bk.roomsShort':'عدد الأسرّة أقل من المسافرين في {c}.',
   'city.makkah':'مكة', 'city.madinah':'المدينة',
-  'rm.beds':'عدد الأسرّة في الغرفة', 'rm.bedsN':'{n} أسرّة',
+  'rm.beds':'عدد الأسرّة في الغرفة', 'rm.bedsN':'سرير واحد|سريران|{n} أسرّة|{n} سريرًا|{n} سرير',
   'air.egyptair':'مصر للطيران', 'air.saudia':'السعودية',
   'ep.title':'إضافات الحجز وأسعارها', 'ep.save':'حفظ', 'ep.on':'مفعّل', 'ep.icon':'رمز', 'ep.nameEn':'الاسم (إنجليزي)', 'ep.nameAr':'الاسم (عربي)',
   'ep.unit':'الحساب', 'ep.perTrip':'لكل رحلة', 'ep.perNight':'لكل ليلة إضافية', 'ep.night':'ليلة', 'ep.add':'إضافة جديدة', 'ep.delete':'حذف',
@@ -704,7 +704,7 @@ Object.assign(STRINGS.ar, {
   'rp.r.discounts':'الخصومات', 'rp.d.discounts':'طلبات الخصم وقرار المدير فيها.',
   'rp.r.gifts':'ضيوف الهدايا', 'rp.d.gifts':'ضيوف الهدايا والرحلات التي أُهديت لهم.',
   'rp.f.trip':'الرحلة', 'rp.f.allTrips':'كل الرحلات', 'rp.f.from':'من', 'rp.f.to':'إلى', 'rp.f.contractFrom':'تاريخ العقد من', 'rp.f.endFrom':'انتهى من',
-  'rp.f.groupBy':'التجميع حسب', 'rp.f.days':'الفترة', 'rp.f.nextDays':'الـ {n} يومًا القادمة', 'rp.f.pastDays':'آخر {n} يومًا', 'rp.f.months':'الفترة', 'rp.f.nextMonths':'الـ {n} شهرًا القادمة',
+  'rp.f.groupBy':'التجميع حسب', 'rp.f.days':'الفترة', 'rp.f.nextDays':'اليوم القادم|اليومان القادمان|الـ {n} أيام القادمة|الـ {n} يومًا القادمة|الـ {n} يوم القادمة', 'rp.f.pastDays':'آخر يوم|آخر يومين|آخر {n} أيام|آخر {n} يومًا|آخر {n} يوم', 'rp.f.months':'الفترة', 'rp.f.nextMonths':'الشهر القادم|الشهران القادمان|الـ {n} أشهر القادمة|الـ {n} شهرًا القادمة|الـ {n} شهر القادمة',
   'rp.g.group':'المجموعة', 'rp.g.status':'الحالة', 'rp.g.flag':'UC / Full / PC / CXL', 'rp.g.office':'الفرع', 'rp.g.csOffice':'فرع خدمة العملاء', 'rp.g.sales':'البائع',
   'rp.g.collector':'المحصل', 'rp.g.supervisor':'مشرف التحصيل', 'rp.g.year':'سنة العقد', 'rp.g.endYear':'سنة الانتهاء', 'rp.g.endMonth':'شهر الانتهاء',
   'rp.g.hotelsLevel':'مستوى الفنادق', 'rp.g.clientType':'نوع العميل', 'rp.g.years':'سنوات العقد', 'rp.g.nights':'الليالي المشتراة', 'rp.g.pax':'الأفراد',
@@ -731,7 +731,7 @@ Object.assign(STRINGS.ar, {
   'rp.c.lastPayment':'آخر دفعة', 'rp.c.asked':'المطلوب', 'rp.c.approved':'الموافق عليه', 'rp.c.requestedBy':'طلبه', 'rp.c.decidedBy':'قرر',
   'rp.c.requests':'الطلبات', 'rp.c.pending':'في الانتظار', 'rp.c.approvedCount':'طلبات موافق عليها', 'rp.c.createdBy':'أضافه', 'rp.c.trips':'الرحلات', 'rp.c.lastTrip':'آخر رحلة',
   'rp.loading':'جارٍ الحساب…', 'rp.empty':'لا يوجد ما يُعرض لهذه الفلاتر.', 'rp.none':'لا توجد تقارير متاحة لقسمك.',
-  'rp.total':'الإجمالي', 'rp.rowsN':'{n} صف', 'rp.truncated':'يظهر أول ٥٠٠٠ صف فقط — ضيّق الفلاتر', 'rp.download':'تنزيل لإكسل',
+  'rp.total':'الإجمالي', 'rp.rowsN':'صف واحد|صفان|{n} صفوف|{n} صفًا|{n} صف', 'rp.truncated':'يظهر أول ٥٠٠٠ صف فقط — ضيّق الفلاتر', 'rp.download':'تنزيل لإكسل',
   'da.x.reports':'فتح تبويب التقارير (كل تقرير يعرض الأقسام المسموح بقراءتها فقط)', 'da.sum.x.reports':'يرى التقارير'
 });
 
@@ -743,9 +743,9 @@ Object.assign(STRINGS.en, {
   'hj.lotteryText':'Register for the lottery. If you win, you pay for your package and travel with us.',
   'hj.directText':'Skip the lottery: book a place in a Hajj package straight away while places last.',
   'hj.lotteryShort':'Register, then wait for the draw', 'hj.directShort':'Book a place now',
-  'hj.registration':'Registration', 'hj.drawDate':'Draw date', 'hj.placesN':'{n} places', 'hj.fee':'Registration fee', 'hj.free':'Free',
+  'hj.registration':'Registration', 'hj.drawDate':'Draw date', 'hj.placesN':'{n} place|{n} places', 'hj.fee':'Registration fee', 'hj.free':'Free',
   'hj.perPerson':'per person', 'hj.open':'Registration open', 'hj.closed':'Registration closed', 'hj.noLottery':'No lottery this season',
-  'hj.enterLottery':'Enter the lottery', 'hj.bookDirect':'Book direct Hajj', 'hj.seatsLeftN':'{n} places left',
+  'hj.enterLottery':'Enter the lottery', 'hj.bookDirect':'Book direct Hajj', 'hj.seatsLeftN':'{n} place left|{n} places left',
   'hj.loginFirst':'Please log in (or create an account) first, so your application is saved to your account.',
   'hj.noneYet':'You have no Hajj applications yet.', 'hj.noSeason':'There is no Hajj season open right now.',
   'hj.wonNote':'Congratulations, you won the lottery! Please complete the payment for your package.',
@@ -766,11 +766,11 @@ Object.assign(STRINGS.en, {
   'hj.st.registered':'Waiting for the lottery', 'hj.st.won':'Won', 'hj.st.lost':'Not won', 'hj.st.booked':'Booked', 'hj.st.cancelled':'Cancelled',
   'hj.staffTitle':'Hajj: lottery & direct Hajj', 'hj.staffHint':'Everyone who entered the lottery or booked direct Hajj. Click a row to see the people, mark winners and record payments.',
   'hj.registerBtn':'+ Register someone', 'hj.editSeasonBtn':'Edit season', 'hj.newSeasonBtn':'+ New season', 'hj.hidden':'hidden', 'hj.noSeasonStaff':'No Hajj season yet. The Admin can add one with "+ New season".',
-  'hj.directOn':'Direct Hajj on', 'hj.directOff':'Direct Hajj off', 'hj.lastDraw':'Last draw {d}: {n} people won', 'hj.allPackages':'All packages',
+  'hj.directOn':'Direct Hajj on', 'hj.directOff':'Direct Hajj off', 'hj.lastDraw':'Last draw {d}: {n} person won|Last draw {d}: {n} people won', 'hj.allPackages':'All packages',
   'hj.t.waiting':'Waiting (people)', 'hj.t.won':'Won', 'hj.t.lost':'Not won', 'hj.t.booked':'Direct booked',
-  'hj.drawTitle':'Lottery draw', 'hj.drawHint':'{n} people are waiting. Winners are picked at random; a family is drawn together.', 'hj.drawPlaces':'People who can win',
+  'hj.drawTitle':'Lottery draw', 'hj.drawHint':'{n} person is waiting. Winners are picked at random; a family is drawn together.|{n} people are waiting. Winners are picked at random; a family is drawn together.', 'hj.drawPlaces':'People who can win',
   'hj.drawOthers':'Everyone else', 'hj.others.keep':'Keep waiting', 'hj.others.lost':'Mark as not won', 'hj.drawRun':'Run the draw',
-  'hj.drawNeedPlaces':'Enter how many people can win.', 'hj.drawConfirm':'Run the lottery draw for {n} places now? This can\'t be undone automatically.',
+  'hj.drawNeedPlaces':'Enter how many people can win.', 'hj.drawConfirm':'Run the lottery draw for {n} place now? This can\'t be undone automatically.|Run the lottery draw for {n} places now? This can\'t be undone automatically.',
   'hj.drawDone':'{w} applications won ({p} people).', 'hj.searchPh':'Name, mobile, application no., last 4 of ID…',
   'hj.allWays':'Lottery & direct', 'hj.allStatuses':'All statuses', 'hj.noApps':'No applications match.',
   'hj.appNo':'No.', 'hj.applicant':'Applicant', 'hj.way':'Type', 'hj.package':'Package', 'hj.date':'Applied', 'hj.online':'Online', 'hj.byDraw':'Won in the draw',
@@ -798,9 +798,9 @@ Object.assign(STRINGS.ar, {
   'hj.lotteryText':'سجّل في القرعة. إذا فزت، تدفع قيمة برنامجك وتسافر معنا.',
   'hj.directText':'بدون قرعة: احجز مكانك في برنامج حج فورًا حتى نفاد الأماكن.',
   'hj.lotteryShort':'سجّل ثم انتظر السحب', 'hj.directShort':'احجز مكانك الآن',
-  'hj.registration':'التسجيل', 'hj.drawDate':'موعد السحب', 'hj.placesN':'{n} مكان', 'hj.fee':'رسوم التسجيل', 'hj.free':'مجانًا',
+  'hj.registration':'التسجيل', 'hj.drawDate':'موعد السحب', 'hj.placesN':'مكان واحد|مكانان|{n} أماكن|{n} مكانًا|{n} مكان', 'hj.fee':'رسوم التسجيل', 'hj.free':'مجانًا',
   'hj.perPerson':'للفرد', 'hj.open':'التسجيل مفتوح', 'hj.closed':'التسجيل مغلق', 'hj.noLottery':'لا توجد قرعة هذا الموسم',
-  'hj.enterLottery':'سجّل في القرعة', 'hj.bookDirect':'احجز حج مباشر', 'hj.seatsLeftN':'متبقٍ {n} مكان',
+  'hj.enterLottery':'سجّل في القرعة', 'hj.bookDirect':'احجز حج مباشر', 'hj.seatsLeftN':'متبقٍ مكان واحد|متبقٍ مكانان|متبقٍ {n} أماكن|متبقٍ {n} مكانًا|متبقٍ {n} مكان',
   'hj.loginFirst':'برجاء تسجيل الدخول (أو إنشاء حساب) أولًا ليُحفظ طلبك في حسابك.',
   'hj.noneYet':'لا توجد لديك طلبات حج بعد.', 'hj.noSeason':'لا يوجد موسم حج مفتوح حاليًا.',
   'hj.wonNote':'مبروك، لقد فزت في القرعة! برجاء استكمال دفع قيمة البرنامج.',
@@ -821,11 +821,11 @@ Object.assign(STRINGS.ar, {
   'hj.st.registered':'في انتظار القرعة', 'hj.st.won':'فاز', 'hj.st.lost':'لم يفز', 'hj.st.booked':'محجوز', 'hj.st.cancelled':'ملغي',
   'hj.staffTitle':'الحج: القرعة والحج المباشر', 'hj.staffHint':'كل من سجّل في القرعة أو حجز حجًا مباشرًا. اضغط على صف لرؤية الأشخاص وتحديد الفائزين وتسجيل المدفوعات.',
   'hj.registerBtn':'+ تسجيل شخص', 'hj.editSeasonBtn':'تعديل الموسم', 'hj.newSeasonBtn':'+ موسم جديد', 'hj.hidden':'مخفي', 'hj.noSeasonStaff':'لا يوجد موسم حج بعد. يمكن للمدير إضافته من "+ موسم جديد".',
-  'hj.directOn':'الحج المباشر متاح', 'hj.directOff':'الحج المباشر غير متاح', 'hj.lastDraw':'آخر سحب {d}: فاز {n} شخص', 'hj.allPackages':'كل البرامج',
+  'hj.directOn':'الحج المباشر متاح', 'hj.directOff':'الحج المباشر غير متاح', 'hj.lastDraw':'آخر سحب {d}: فاز شخص واحد|آخر سحب {d}: فاز شخصان|آخر سحب {d}: فاز {n} أشخاص|آخر سحب {d}: فاز {n} شخصًا|آخر سحب {d}: فاز {n} شخص', 'hj.allPackages':'كل البرامج',
   'hj.t.waiting':'في الانتظار (أشخاص)', 'hj.t.won':'فازوا', 'hj.t.lost':'لم يفوزوا', 'hj.t.booked':'حج مباشر',
-  'hj.drawTitle':'سحب القرعة', 'hj.drawHint':'{n} شخص في الانتظار. يُختار الفائزون عشوائيًا؛ والأسرة تُسحب معًا.', 'hj.drawPlaces':'عدد الفائزين (أشخاص)',
+  'hj.drawTitle':'سحب القرعة', 'hj.drawHint':'شخص واحد في الانتظار. يُختار الفائزون عشوائيًا؛ والأسرة تُسحب معًا.|شخصان في الانتظار. يُختار الفائزون عشوائيًا؛ والأسرة تُسحب معًا.|{n} أشخاص في الانتظار. يُختار الفائزون عشوائيًا؛ والأسرة تُسحب معًا.|{n} شخصًا في الانتظار. يُختار الفائزون عشوائيًا؛ والأسرة تُسحب معًا.|{n} شخص في الانتظار. يُختار الفائزون عشوائيًا؛ والأسرة تُسحب معًا.', 'hj.drawPlaces':'عدد الفائزين (أشخاص)',
   'hj.drawOthers':'الباقون', 'hj.others.keep':'يبقون في الانتظار', 'hj.others.lost':'يُعتبرون لم يفوزوا', 'hj.drawRun':'إجراء السحب',
-  'hj.drawNeedPlaces':'اكتب عدد من يمكنهم الفوز.', 'hj.drawConfirm':'إجراء سحب القرعة على {n} مكان الآن؟',
+  'hj.drawNeedPlaces':'اكتب عدد من يمكنهم الفوز.', 'hj.drawConfirm':'إجراء سحب القرعة على مكان واحد الآن؟|إجراء سحب القرعة على مكانين الآن؟|إجراء سحب القرعة على {n} أماكن الآن؟|إجراء سحب القرعة على {n} مكانًا الآن؟|إجراء سحب القرعة على {n} مكان الآن؟',
   'hj.drawDone':'فاز {w} طلب ({p} شخص).', 'hj.searchPh':'الاسم أو الموبايل أو رقم الطلب أو آخر ٤ أرقام من الهوية…',
   'hj.allWays':'القرعة والمباشر', 'hj.allStatuses':'كل الحالات', 'hj.noApps':'لا توجد طلبات مطابقة.',
   'hj.appNo':'رقم', 'hj.applicant':'مقدم الطلب', 'hj.way':'النوع', 'hj.package':'البرنامج', 'hj.date':'تاريخ التقديم', 'hj.online':'من الموقع', 'hj.byDraw':'فاز في السحب',
@@ -856,8 +856,8 @@ Object.assign(STRINGS.en, {
   'hj.doc.idFront':'ID front', 'hj.doc.idBack':'ID back', 'hj.doc.passport':'Passport page', 'hj.doc.photo':'Personal photo',
   'hj.view':'View', 'hj.upload':'Upload', 'hj.replace':'Replace', 'hj.fileTooBig':'The file is too big (6 MB at most).',
   'hj.docDeleteConfirm':'Remove this file?', 'hj.fileNotFound':'File not found.', 'hj.papers':'ID papers', 'hj.chooseFile':'Choose a photo or PDF',
-  'hj.uploading':'Uploading the papers…', 'hj.papersSent':'{n} file(s) uploaded.', 'hj.papersLater':'You can upload the ID papers later from your Hajj card.',
-  'hj.papersMissing':'{n} paper(s) still to upload', 'hj.papersDone':'All ID papers uploaded',
+  'hj.uploading':'Uploading the papers…', 'hj.papersSent':'{n} file uploaded.|{n} files uploaded.', 'hj.papersLater':'You can upload the ID papers later from your Hajj card.',
+  'hj.papersMissing':'{n} paper still to upload|{n} papers still to upload', 'hj.papersDone':'All ID papers uploaded',
   'hj.peopleHint':'Add yourself and anyone travelling with you. Names exactly as on the ID. Birth date and gender are read from the national ID. Upload a photo of both sides of each ID (or the passport page) and a personal photo; you can also do it later.'
 });
 Object.assign(STRINGS.ar, {
@@ -868,8 +868,8 @@ Object.assign(STRINGS.ar, {
   'hj.doc.idFront':'وجه البطاقة', 'hj.doc.idBack':'ظهر البطاقة', 'hj.doc.passport':'صفحة الجواز', 'hj.doc.photo':'صورة شخصية',
   'hj.view':'عرض', 'hj.upload':'رفع', 'hj.replace':'استبدال', 'hj.fileTooBig':'الملف كبير جدًا (٦ ميجابايت كحد أقصى).',
   'hj.docDeleteConfirm':'حذف هذا الملف؟', 'hj.fileNotFound':'الملف غير موجود.', 'hj.papers':'أوراق الهوية', 'hj.chooseFile':'اختر صورة أو ملف PDF',
-  'hj.uploading':'جارٍ رفع الأوراق…', 'hj.papersSent':'تم رفع {n} ملف.', 'hj.papersLater':'يمكنك رفع أوراق الهوية لاحقًا من بطاقة الحج.',
-  'hj.papersMissing':'متبقٍ رفع {n} ورقة', 'hj.papersDone':'تم رفع كل أوراق الهوية',
+  'hj.uploading':'جارٍ رفع الأوراق…', 'hj.papersSent':'تم رفع ملف واحد.|تم رفع ملفين.|تم رفع {n} ملفات.|تم رفع {n} ملفًا.|تم رفع {n} ملف.', 'hj.papersLater':'يمكنك رفع أوراق الهوية لاحقًا من بطاقة الحج.',
+  'hj.papersMissing':'متبقٍ رفع ورقة واحدة|متبقٍ رفع ورقتين|متبقٍ رفع {n} أوراق|متبقٍ رفع {n} ورقة|متبقٍ رفع {n} ورقة', 'hj.papersDone':'تم رفع كل أوراق الهوية',
   'hj.peopleHint':'أضف نفسك ومن سيسافر معك. الأسماء كما في البطاقة. تاريخ الميلاد والنوع يُقرآن من الرقم القومي. ارفع صورة وجه وظهر كل بطاقة (أو صفحة الجواز) وصورة شخصية؛ ويمكنك ذلك لاحقًا أيضًا.'
 });
 
@@ -902,13 +902,13 @@ Object.assign(STRINGS.ar, {
 });
 
 /* Staff alerts */
-Object.assign(STRINGS.en, { 'al.chat':'{n} conversation(s) waiting for an answer', 'al.discounts':'{n} discount request(s) waiting', 'al.bookings':'{n} client booking(s) waiting for approval', 'al.inbox':'{n} new message(s)', 'al.hajj':'{n} new online Hajj application(s)' });
-Object.assign(STRINGS.ar, { 'al.chat':'{n} محادثة في انتظار الرد', 'al.discounts':'{n} طلب خصم في الانتظار', 'al.bookings':'{n} حجز عميل بانتظار الموافقة', 'al.inbox':'{n} رسالة جديدة', 'al.hajj':'{n} طلب حج جديد من الموقع' });
+Object.assign(STRINGS.en, { 'al.chat':'{n} conversation waiting for an answer|{n} conversations waiting for an answer', 'al.discounts':'{n} discount request waiting|{n} discount requests waiting', 'al.bookings':'{n} client booking waiting for approval|{n} client bookings waiting for approval', 'al.inbox':'{n} new message|{n} new messages', 'al.hajj':'{n} new online Hajj application|{n} new online Hajj applications' });
+Object.assign(STRINGS.ar, { 'al.chat':'محادثة واحدة في انتظار الرد|محادثتان في انتظار الرد|{n} محادثات في انتظار الرد|{n} محادثة في انتظار الرد|{n} محادثة في انتظار الرد', 'al.discounts':'طلب خصم واحد في الانتظار|طلبا خصم في الانتظار|{n} طلبات خصم في الانتظار|{n} طلب خصم في الانتظار|{n} طلب خصم في الانتظار', 'al.bookings':'حجز عميل واحد بانتظار الموافقة|حجزان بانتظار الموافقة|{n} حجوزات عملاء بانتظار الموافقة|{n} حجزًا بانتظار الموافقة|{n} حجز بانتظار الموافقة', 'al.inbox':'رسالة جديدة واحدة|رسالتان جديدتان|{n} رسائل جديدة|{n} رسالة جديدة|{n} رسالة جديدة', 'al.hajj':'طلب حج جديد من الموقع|طلبا حج جديدان من الموقع|{n} طلبات حج جديدة من الموقع|{n} طلب حج جديد من الموقع|{n} طلب حج جديد من الموقع' });
 
 /* Trip photos */
-Object.assign(STRINGS.en, { 'ph.title':'Trip photos', 'ph.count':'{n} photos', 'ph.view':'See the trip photos', 'ph.add':'Add photos', 'ph.captionPh':'Caption for the photos (optional)',
+Object.assign(STRINGS.en, { 'ph.title':'Trip photos', 'ph.count':'{n} photo|{n} photos', 'ph.view':'See the trip photos', 'ph.add':'Add photos', 'ph.captionPh':'Caption for the photos (optional)',
   'ph.uploading':'Uploading {i} of {n}…', 'ph.deleteConfirm':'Remove this photo?', 'ph.saveFirst':'Save the trip first, then edit it to add photos (up to 20).' });
-Object.assign(STRINGS.ar, { 'ph.title':'صور الرحلة', 'ph.count':'{n} صور', 'ph.view':'عرض صور الرحلة', 'ph.add':'إضافة صور', 'ph.captionPh':'وصف للصور (اختياري)',
+Object.assign(STRINGS.ar, { 'ph.title':'صور الرحلة', 'ph.count':'صورة واحدة|صورتان|{n} صور|{n} صورة|{n} صورة', 'ph.view':'عرض صور الرحلة', 'ph.add':'إضافة صور', 'ph.captionPh':'وصف للصور (اختياري)',
   'ph.uploading':'جارٍ رفع {i} من {n}…', 'ph.deleteConfirm':'حذف هذه الصورة؟', 'ph.saveFirst':'احفظ الرحلة أولًا ثم عدّلها لإضافة الصور (حتى ٢٠ صورة).' });
 
 /* Backups */
@@ -946,7 +946,7 @@ Object.assign(STRINGS.en, {
   'cb.photos':'Photos', 'cb.doc.photo':'4x6 photo, white background', 'cb.doc.passport':'Passport photo page',
   'cb.photosRequired':'Add the 4x6 photo and the passport page for every traveller.', 'cb.submit':'Book the trip',
   'cb.done':'Booking request sent', 'cb.doneFees':'Extras to pay: {n}. You can pay at any branch.', 'cb.uploadLater':'You can upload these from "My Reservations".',
-  'cb.missingN':'{n} photo(s) still to upload', 'cb.allPhotos':'All photos uploaded'
+  'cb.missingN':'{n} photo still to upload|{n} photos still to upload', 'cb.allPhotos':'All photos uploaded'
 });
 Object.assign(STRINGS.ar, {
   'cl.linkTitle':'اربط عقدك', 'cl.linkHint':'اكتب رقم العقد واسم صاحب العقد ورقم موبايل مكتوب في العقد.',
@@ -958,7 +958,7 @@ Object.assign(STRINGS.ar, {
   'cb.photos':'الصور', 'cb.doc.photo':'صورة ٤×٦ بخلفية بيضاء', 'cb.doc.passport':'صفحة صورة الجواز',
   'cb.photosRequired':'أضف الصورة ٤×٦ وصفحة الجواز لكل مسافر.', 'cb.submit':'احجز الرحلة',
   'cb.done':'تم إرسال طلب الحجز', 'cb.doneFees':'الإضافات المطلوبة: {n}. يمكنك الدفع في أي فرع.', 'cb.uploadLater':'يمكنك رفعها من "حجوزاتي".',
-  'cb.missingN':'متبقٍ رفع {n} صورة', 'cb.allPhotos':'تم رفع كل الصور'
+  'cb.missingN':'متبقٍ رفع صورة واحدة|متبقٍ رفع صورتين|متبقٍ رفع {n} صور|متبقٍ رفع {n} صورة|متبقٍ رفع {n} صورة', 'cb.allPhotos':'تم رفع كل الصور'
 });
 
 /* Contract payments on the website, extensions, receipts */
@@ -1261,13 +1261,13 @@ Object.assign(STRINGS.ar, {
 Object.assign(STRINGS.en, {
   'ct.f.gifts': 'Gifts with the contract', 'ct.f.giftsHint': 'How many gift guests this contract can bring (0 = none).',
   'gift.ofSearch': 'Comes with contract: type the number, name or phone (optional)',
-  'gift.usedOf': '{u} of {n} gifts used', 'gift.afterThis': 'this will be gift {u} of {n}',
+  'gift.usedOf': '{u} of {n} gift used|{u} of {n} gifts used', 'gift.afterThis': 'this will be gift {u} of {n}',
   'gift.allUsed': 'all gifts used', 'gift.none': 'no gifts in this contract', 'gift.noMatch': 'No contract found.'
 });
 Object.assign(STRINGS.ar, {
   'ct.f.gifts': 'عدد الهدايا مع العقد', 'ct.f.giftsHint': 'عدد ضيوف الهدية المسموح بهم مع هذا العقد (٠ = لا يوجد).',
   'gift.ofSearch': 'تابع للعقد: اكتب الرقم أو الاسم أو الهاتف (اختياري)',
-  'gift.usedOf': 'استُخدمت {u} من {n} هدايا', 'gift.afterThis': 'ستكون هذه الهدية {u} من {n}',
+  'gift.usedOf': 'استُخدمت {u} من هدية واحدة|استُخدمت {u} من هديتين|استُخدمت {u} من {n} هدايا|استُخدمت {u} من {n} هدية|استُخدمت {u} من {n} هدية', 'gift.afterThis': 'ستكون هذه الهدية {u} من {n}',
   'gift.allUsed': 'استُخدمت كل الهدايا', 'gift.none': 'لا توجد هدايا في هذا العقد', 'gift.noMatch': 'لا يوجد عقد مطابق.'
 });
 
@@ -1415,13 +1415,13 @@ function loc(field){ if(field && typeof field === 'object') return field[LANG] |
 Object.assign(STRINGS.en, {
   'da.x.bookingAlerts': 'Get a notification when a client asks for a seat on a trip (and see the waiting requests)', 'da.sum.x.bookingAlerts': 'Booking request alerts',
   'aw.viewOnly': 'Only employees with the "Approve or decline" access can answer these requests.',
-  'nb.title': 'New booking request', 'nb.titleMany': '{n} new booking requests', 'nb.seats': '{n} seat(s)',
+  'nb.title': 'New booking request', 'nb.titleMany': '{n} new booking requests', 'nb.seats': '{n} seat|{n} seats',
   'nb.open': 'Open requests', 'nb.close': 'Close', 'nb.desktop': 'Notify me even when the site is in the background'
 });
 Object.assign(STRINGS.ar, {
   'da.x.bookingAlerts': 'استلام إشعار عندما يطلب عميل مقعدًا في رحلة (ورؤية الطلبات المنتظرة)', 'da.sum.x.bookingAlerts': 'إشعارات طلبات الحجز',
   'aw.viewOnly': 'الرد على هذه الطلبات للموظفين الذين لديهم صلاحية "الموافقة أو الرفض" فقط.',
-  'nb.title': 'طلب حجز جديد', 'nb.titleMany': '{n} طلبات حجز جديدة', 'nb.seats': '{n} مقعد',
+  'nb.title': 'طلب حجز جديد', 'nb.titleMany': '{n} طلبات حجز جديدة', 'nb.seats': 'مقعد واحد|مقعدان|{n} مقاعد|{n} مقعدًا|{n} مقعد',
   'nb.open': 'فتح الطلبات', 'nb.close': 'إغلاق', 'nb.desktop': 'أبلغني حتى لو كان الموقع في الخلفية'
 });
 
@@ -1484,7 +1484,7 @@ Object.assign(STRINGS.en, {
   'rm.totalRooms': 'rooms registered', 'rm.privateShort': 'private', 'rm.sharedShort': 'shared',
   'rm.privateTitle': 'Private rooms', 'rm.privateHint': '(booked on a contract, the room is theirs alone)',
   'rm.sharedTitle': 'Shared rooms', 'rm.noPrivate': 'No private rooms booked on this trip yet.',
-  'rm.privateLabel': 'Private', 'rm.roomsN': '{n} room(s)', 'rm.travN': '{n} traveller(s)', 'rm.noPlan': 'Room sizes not chosen',
+  'rm.privateLabel': 'Private', 'rm.roomsN': '{n} room|{n} rooms', 'rm.travN': '{n} traveller|{n} travellers', 'rm.noPlan': 'Room sizes not chosen',
   'rm.planLine': '{n} × {b} beds',
   'rm.move': 'Move to another room / swap', 'rm.moveTitle': 'Move {name} to:', 'rm.moveTo': 'Room {n} — {f} free bed(s)',
   'rm.swapGroup': 'Swap with someone in a full room', 'rm.swapWith': 'Swap with {name} (room {n})', 'rm.noOther': 'No other room for {g} on this trip.',
@@ -1496,7 +1496,7 @@ Object.assign(STRINGS.ar, {
   'rm.totalRooms': 'غرفة مسجلة', 'rm.privateShort': 'خاصة', 'rm.sharedShort': 'مشتركة',
   'rm.privateTitle': 'الغرف الخاصة', 'rm.privateHint': '(محجوزة على عقد، والغرفة لهم وحدهم)',
   'rm.sharedTitle': 'الغرف المشتركة', 'rm.noPrivate': 'لا توجد غرف خاصة محجوزة على هذه الرحلة بعد.',
-  'rm.privateLabel': 'خاصة', 'rm.roomsN': '{n} غرفة', 'rm.travN': '{n} مسافر', 'rm.noPlan': 'لم يتم اختيار أحجام الغرف',
+  'rm.privateLabel': 'خاصة', 'rm.roomsN': 'غرفة واحدة|غرفتان|{n} غرف|{n} غرفة|{n} غرفة', 'rm.travN': 'مسافر واحد|مسافران|{n} مسافرين|{n} مسافرًا|{n} مسافر', 'rm.noPlan': 'لم يتم اختيار أحجام الغرف',
   'rm.planLine': '{n} × {b} سرير',
   'rm.move': 'نقل لغرفة أخرى / تبديل', 'rm.moveTitle': 'نقل {name} إلى:', 'rm.moveTo': 'غرفة {n} — {f} سرير فارغ',
   'rm.swapGroup': 'تبديل مع شخص في غرفة ممتلئة', 'rm.swapWith': 'تبديل مع {name} (غرفة {n})', 'rm.noOther': 'لا توجد غرفة أخرى لـ{g} على هذه الرحلة.',
@@ -1505,11 +1505,11 @@ Object.assign(STRINGS.ar, {
 
 Object.assign(STRINGS.en, {
   'preq.ask': 'Ask the Admin for more places', 'preq.title': 'Ask for more places', 'preq.hint': 'This trip is full or doesn\'t have enough seats. The Admin gets your request and can add seats or open a new room.',
-  'preq.leftN': '{n} seat(s) left', 'preq.kind.seats': 'More seats', 'preq.kind.room': 'A new shared room', 'preq.gender': 'Room for',
+  'preq.leftN': '{n} seat left|{n} seats left', 'preq.kind.seats': 'More seats', 'preq.kind.room': 'A new shared room', 'preq.gender': 'Room for',
   'preq.places': 'How many places', 'preq.contract': 'For contract no. (optional)', 'preq.note': 'Note to the Admin (optional)', 'preq.send': 'Send the request',
   'preq.sentTitle': 'Request sent', 'preq.sent': 'The Admin was notified. You will get a notification with the answer, and it shows under "My requests" in the Reservations tab.',
   'preq.mineTitle': 'My requests for more places', 'preq.st.open': 'Waiting', 'preq.st.done': 'Approved', 'preq.st.declined': 'Declined',
-  'preq.whatSeats': '{n} more seat(s)', 'preq.whatRoom': 'New room for {g} · {n} bed(s)',
+  'preq.whatSeats': '{n} more seat|{n} more seats', 'preq.whatRoom': 'New room for {g} · {n} bed(s)',
   'preq.adminTitle': 'Requests for more places', 'preq.adminHint': 'Employees ask when a trip is full. Approving adds the seats to the trip (and makes the new shared room).',
   'preq.by': 'Asked by {u}', 'preq.addSeats': 'Seats to add', 'preq.approve': 'Add the seats', 'preq.approveRoom': 'Add seats & open the room',
   'preq.declineAsk': 'Why is this request declined? The employee will see it. (optional)', 'preq.none': 'No requests waiting.',
@@ -1517,11 +1517,11 @@ Object.assign(STRINGS.en, {
 });
 Object.assign(STRINGS.ar, {
   'preq.ask': 'اطلب من الأدمن أماكن إضافية', 'preq.title': 'طلب أماكن إضافية', 'preq.hint': 'هذه الرحلة ممتلئة أو لا يوجد بها مقاعد كافية. سيصل طلبك للأدمن ويمكنه إضافة مقاعد أو فتح غرفة جديدة.',
-  'preq.leftN': 'متبقي {n} مقعد', 'preq.kind.seats': 'مقاعد إضافية', 'preq.kind.room': 'غرفة مشتركة جديدة', 'preq.gender': 'الغرفة لـ',
+  'preq.leftN': 'متبقٍ مقعد واحد|متبقٍ مقعدان|متبقٍ {n} مقاعد|متبقٍ {n} مقعدًا|متبقٍ {n} مقعد', 'preq.kind.seats': 'مقاعد إضافية', 'preq.kind.room': 'غرفة مشتركة جديدة', 'preq.gender': 'الغرفة لـ',
   'preq.places': 'عدد الأماكن', 'preq.contract': 'لعقد رقم (اختياري)', 'preq.note': 'ملاحظة للأدمن (اختياري)', 'preq.send': 'إرسال الطلب',
   'preq.sentTitle': 'تم إرسال الطلب', 'preq.sent': 'تم إبلاغ الأدمن. سيصلك إشعار بالرد، ويظهر في "طلباتي" في تبويب الحجوزات.',
   'preq.mineTitle': 'طلباتي للأماكن الإضافية', 'preq.st.open': 'قيد الانتظار', 'preq.st.done': 'تمت الموافقة', 'preq.st.declined': 'مرفوض',
-  'preq.whatSeats': '{n} مقعد إضافي', 'preq.whatRoom': 'غرفة جديدة لـ{g}، {n} سرير',
+  'preq.whatSeats': 'مقعد إضافي واحد|مقعدان إضافيان|{n} مقاعد إضافية|{n} مقعدًا إضافيًا|{n} مقعد إضافي', 'preq.whatRoom': 'غرفة جديدة لـ{g}، سرير واحد|غرفة جديدة لـ{g}، سريران|غرفة جديدة لـ{g}، {n} أسرّة|غرفة جديدة لـ{g}، {n} سريرًا|غرفة جديدة لـ{g}، {n} سرير',
   'preq.adminTitle': 'طلبات الأماكن الإضافية', 'preq.adminHint': 'يطلب الموظفون عندما تمتلئ الرحلة. الموافقة تضيف المقاعد للرحلة (وتفتح الغرفة المشتركة الجديدة).',
   'preq.by': 'طلب من {u}', 'preq.addSeats': 'مقاعد للإضافة', 'preq.approve': 'إضافة المقاعد', 'preq.approveRoom': 'إضافة المقاعد وفتح الغرفة',
   'preq.declineAsk': 'سبب رفض الطلب؟ سيظهر للموظف. (اختياري)', 'preq.none': 'لا توجد طلبات منتظرة.',
@@ -1638,7 +1638,7 @@ Object.assign(STRINGS.en, {
   'ns.linkHint': 'The client will see the new contract in their account. Only link if it is really the same person.'
 });
 Object.assign(STRINGS.ar, {
-  'ns.title': 'هذا العميل لديه عقد بالفعل', 'ns.titleMany': 'هذا العميل لديه {n} عقود بالفعل',
+  'ns.title': 'هذا العميل لديه عقد بالفعل', 'ns.titleMany': 'هذا العميل لديه عقد واحد بالفعل|هذا العميل لديه عقدان بالفعل|هذا العميل لديه {n} عقود بالفعل|هذا العميل لديه {n} عقدًا بالفعل|هذا العميل لديه {n} عقد بالفعل',
   'ns.byId': 'نفس الرقم القومي', 'ns.byPhone': 'نفس الموبايل', 'ns.noAccount': 'بدون حساب على الموقع',
   'ns.useDetails': 'استخدم هذه البيانات', 'ns.linkQ': 'حساب الموقع للعقد الجديد:',
   'ns.linkTo': 'اربطه بـ', 'ns.noLink': 'بدون ربط (يمكن ربطه لاحقًا)',
@@ -1660,15 +1660,15 @@ Object.assign(STRINGS.en, {
   'da.x.assignCollector': 'Collection supervisor: choose the collector of contracts (one by one or many at once)', 'da.sum.x.assignCollector': 'Assigns collectors',
   'cs.allCollectors': 'All collectors', 'cs.noCollector': 'Without a collector', 'cs.title': 'Assign a collector',
   'cs.selected': '{n} selected', 'cs.selectAll': 'Select all {n} results', 'cs.clear': 'Clear', 'cs.selectPage': 'Select this page',
-  'cs.assign': 'Assign', 'cs.confirm': 'Give {n} contract(s) to {c}?', 'cs.confirmClear': 'Remove the collector from {n} contract(s)?',
-  'cs.done': '{n} contract(s) now with {c}.', 'cs.nobody': 'no collector'
+  'cs.assign': 'Assign', 'cs.confirm': 'Give {n} contract to {c}?|Give {n} contracts to {c}?', 'cs.confirmClear': 'Remove the collector from {n} contract?|Remove the collector from {n} contracts?',
+  'cs.done': '{n} contract now with {c}.|{n} contracts now with {c}.', 'cs.nobody': 'no collector'
 });
 Object.assign(STRINGS.ar, {
   'da.x.assignCollector': 'مشرف تحصيل: اختيار المحصّل للعقود (عقد عقد أو عدة عقود مرة واحدة)', 'da.sum.x.assignCollector': 'يوزّع المحصلين',
   'cs.allCollectors': 'كل المحصلين', 'cs.noCollector': 'بدون محصّل', 'cs.title': 'تعيين محصّل',
   'cs.selected': '{n} محدد', 'cs.selectAll': 'تحديد كل النتائج ({n})', 'cs.clear': 'إلغاء التحديد', 'cs.selectPage': 'تحديد هذه الصفحة',
-  'cs.assign': 'تعيين', 'cs.confirm': 'تسليم {n} عقد إلى {c}؟', 'cs.confirmClear': 'إزالة المحصّل من {n} عقد؟',
-  'cs.done': '{n} عقد أصبحت مع {c}.', 'cs.nobody': 'بدون محصّل'
+  'cs.assign': 'تعيين', 'cs.confirm': 'تسليم عقد واحد إلى {c}؟|تسليم عقدين إلى {c}؟|تسليم {n} عقود إلى {c}؟|تسليم {n} عقدًا إلى {c}؟|تسليم {n} عقد إلى {c}؟', 'cs.confirmClear': 'إزالة المحصّل من عقد واحد؟|إزالة المحصّل من عقدين؟|إزالة المحصّل من {n} عقود؟|إزالة المحصّل من {n} عقدًا؟|إزالة المحصّل من {n} عقد؟',
+  'cs.done': 'عقد واحد أصبح مع {c}.|عقدان أصبحا مع {c}.|{n} عقود أصبحت مع {c}.|{n} عقدًا أصبحت مع {c}.|{n} عقد أصبحت مع {c}.', 'cs.nobody': 'بدون محصّل'
 });
 
 Object.assign(STRINGS.en, {
@@ -1747,13 +1747,13 @@ Object.assign(STRINGS.en, {
   'ts.arrivedHome': 'Arrived home safely',
   'tl.tab': 'Trip follow-up', 'tl.title': 'Trip follow-up',
   'tl.hint': "Send the trip's status or a message to every client on it, now or at a time you choose (it is sent automatically). Clients see it on their page with the tour guides' numbers.",
-  'tl.noTrips': 'No current or coming trips.', 'tl.people': '{n} travellers', 'tl.bookings': '{n} bookings', 'tl.accounts': '{n} with a website account',
+  'tl.noTrips': 'No current or coming trips.', 'tl.people': '{n} traveller|{n} travellers', 'tl.bookings': '{n} booking|{n} bookings', 'tl.accounts': '{n} with a website account',
   'tl.withNotif': '{n} get notifications', 'tl.sendTitle': 'Send to everyone on the trip', 'tl.kStatus': 'Trip status', 'tl.kMessage': 'Message',
   'tl.status': 'Status', 'tl.chooseStatus': '— Choose the status (or write it below) —', 'tl.note': 'Note (optional)', 'tl.notePh': 'e.g. The bus leaves from the hotel gate at 9:00',
   'tl.message': 'Message', 'tl.messagePh': 'Write the message to the travellers…', 'tl.now': 'Send now', 'tl.later': 'At a time',
   'tl.tz': "Times are this device's time.", 'tl.sendNow': 'Send now', 'tl.schedule': 'Schedule',
   'tl.pickTime': 'Choose the date and time.', 'tl.pastTime': 'Choose a time that has not passed yet.',
-  'tl.confirmNow': 'Send "{w}" now to the {n} client account(s) on this trip?', 'tl.doneNow': 'Sent to {a} client account(s) ({d} device(s) notified).',
+  'tl.confirmNow': 'Send "{w}" now to the {n} client account on this trip?|Send "{w}" now to the {n} client accounts on this trip?', 'tl.doneNow': 'Sent to {a} client account(s) ({d} device(s) notified).',
   'tl.doneLater': 'Scheduled for {t}. It will be sent automatically.', 'tl.guides': 'Tour guides', 'tl.guidesHint': 'Clients on the trip see these numbers with Call and WhatsApp buttons.',
   'tl.addGuide': 'Add a guide', 'tl.gName': 'Name', 'tl.gRole': 'Role (e.g. Trip leader)', 'tl.gPhone': 'Mobile (+966… or 01…)',
   'tl.waiting': 'Scheduled', 'tl.noWaiting': 'Nothing scheduled.', 'tl.sent': 'Sent', 'tl.noSent': 'Nothing sent yet.', 'tl.sending': 'sending…',
@@ -1788,13 +1788,13 @@ Object.assign(STRINGS.ar, {
   'ts.arrivedHome': 'الوصول بحمد الله',
   'tl.tab': 'متابعة الرحلات', 'tl.title': 'متابعة الرحلات',
   'tl.hint': 'أرسل حالة الرحلة أو رسالة لكل العملاء على الرحلة، الآن أو في موعد تختاره (تُرسل تلقائيًا). يراها العملاء في صفحتهم مع أرقام المشرفين.',
-  'tl.noTrips': 'لا توجد رحلات حالية أو قادمة.', 'tl.people': '{n} مسافر', 'tl.bookings': '{n} حجز', 'tl.accounts': '{n} لديهم حساب على الموقع',
+  'tl.noTrips': 'لا توجد رحلات حالية أو قادمة.', 'tl.people': 'مسافر واحد|مسافران|{n} مسافرين|{n} مسافرًا|{n} مسافر', 'tl.bookings': 'حجز واحد|حجزان|{n} حجوزات|{n} حجزًا|{n} حجز', 'tl.accounts': '{n} لديهم حساب على الموقع',
   'tl.withNotif': '{n} تصلهم الإشعارات', 'tl.sendTitle': 'إرسال لكل من على الرحلة', 'tl.kStatus': 'حالة الرحلة', 'tl.kMessage': 'رسالة',
   'tl.status': 'الحالة', 'tl.chooseStatus': '— اختر الحالة (أو اكتبها بالأسفل) —', 'tl.note': 'ملاحظة (اختياري)', 'tl.notePh': 'مثال: الباص يتحرك من باب الفندق الساعة ٩:٠٠',
   'tl.message': 'الرسالة', 'tl.messagePh': 'اكتب الرسالة للمسافرين…', 'tl.now': 'إرسال الآن', 'tl.later': 'في موعد',
   'tl.tz': 'المواعيد بتوقيت هذا الجهاز.', 'tl.sendNow': 'إرسال الآن', 'tl.schedule': 'جدولة',
   'tl.pickTime': 'اختر التاريخ والوقت.', 'tl.pastTime': 'اختر وقتًا لم يمر بعد.',
-  'tl.confirmNow': 'إرسال "{w}" الآن إلى {n} حساب عميل على هذه الرحلة؟', 'tl.doneNow': 'تم الإرسال إلى {a} حساب عميل ({d} جهاز وصله الإشعار).',
+  'tl.confirmNow': 'إرسال "{w}" الآن إلى حساب عميل واحد على هذه الرحلة؟|إرسال "{w}" الآن إلى حسابَي عميلين على هذه الرحلة؟|إرسال "{w}" الآن إلى {n} حسابات عملاء على هذه الرحلة؟|إرسال "{w}" الآن إلى {n} حسابًا على هذه الرحلة؟|إرسال "{w}" الآن إلى {n} حساب على هذه الرحلة؟', 'tl.doneNow': 'تم الإرسال إلى {a} حساب عميل ({d} جهاز وصله الإشعار).',
   'tl.doneLater': 'تمت الجدولة في {t}. سيُرسل تلقائيًا.', 'tl.guides': 'مشرفو الرحلة', 'tl.guidesHint': 'يرى العملاء على الرحلة هذه الأرقام مع زر اتصال وزر واتساب.',
   'tl.addGuide': 'إضافة مشرف', 'tl.gName': 'الاسم', 'tl.gRole': 'الدور (مثال: مشرف الرحلة)', 'tl.gPhone': 'الموبايل (+966… أو 01…)',
   'tl.waiting': 'مجدولة', 'tl.noWaiting': 'لا يوجد شيء مجدول.', 'tl.sent': 'تم إرسالها', 'tl.noSent': 'لم يُرسل شيء بعد.', 'tl.sending': 'جارٍ الإرسال…',
@@ -1829,11 +1829,11 @@ Object.assign(STRINGS.ar, {
 
 Object.assign(STRINGS.en, {
   'gd.branches': 'Branches', 'gd.branchesHint': 'For a chain with several branches: each branch with its own city, phone and map link.',
-  'gd.addBranch': 'Add a branch', 'gd.branchesN': '{n} branch(es)', 'gd.brAr': 'Branch name (Arabic), e.g. فرع العزيزية', 'gd.brEn': 'Branch name (English)'
+  'gd.addBranch': 'Add a branch', 'gd.branchesN': '{n} branch|{n} branches', 'gd.brAr': 'Branch name (Arabic), e.g. فرع العزيزية', 'gd.brEn': 'Branch name (English)'
 });
 Object.assign(STRINGS.ar, {
   'gd.branches': 'الفروع', 'gd.branchesHint': 'لسلسلة لها عدة فروع: لكل فرع مدينته وهاتفه ورابط الخريطة.',
-  'gd.addBranch': 'إضافة فرع', 'gd.branchesN': '{n} فرع', 'gd.brAr': 'اسم الفرع (عربي)، مثال: فرع العزيزية', 'gd.brEn': 'اسم الفرع (إنجليزي)'
+  'gd.addBranch': 'إضافة فرع', 'gd.branchesN': 'فرع واحد|فرعان|{n} فروع|{n} فرعًا|{n} فرع', 'gd.brAr': 'اسم الفرع (عربي)، مثال: فرع العزيزية', 'gd.brEn': 'اسم الفرع (إنجليزي)'
 });
 
 Object.assign(STRINGS.en, {

@@ -2475,3 +2475,44 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{outline:2px so
 input::placeholder, textarea::placeholder{color:#736b60; opacity:1;}
 /* Contact form sits on the dark section: its labels are light (the general grey label rule is for light pages) */
 #contact .field label{color:rgba(255,255,255,0.72);}
+
+/* ================= Motion system (one curve, few durations; see js/animations.js) =================
+   Hover = a quick colour/surface change; press = a tiny scale down; things that enter fade and rise
+   a few pixels. Nothing bounces, floats or loops unless it is "live" (loading, new alerts, live trip). */
+:root{--ease:cubic-bezier(.22,1,.36,1); --t-fast:.15s; --t-menu:.2s; --t-enter:.45s;}
+.btn, .small-btn, .cd-btn, .admin-tab, .nav-cta, .avatar-btn, .lang-toggle button{
+  transition:background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+             box-shadow var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease);
+}
+.sched-card, .offer-card, .loc-card, .testi-card{transition:box-shadow var(--t-menu) var(--ease), border-color var(--t-menu) var(--ease);}
+@media (hover:hover){
+  .sched-card:hover, .offer-card:hover{box-shadow:0 10px 24px -16px rgba(24,20,16,0.35);}
+}
+.chat-widget-bubble:hover, .wa-fab:hover{transform:none;}
+.wa-fab:hover{background:#1fb85a;}
+@media (prefers-reduced-motion: no-preference){
+  .btn:active:not(:disabled), .small-btn:active:not(:disabled), .cd-btn:active, .nb-bell:active, .avatar-btn:active,
+  .admin-tab:active, .nav-cta:active{transform:scale(.98);}
+  .btn-primary::after{display:none !important;}            /* no light sweeping over buttons */
+  .dash-card:hover{box-shadow:var(--shadow-sm);}           /* big panels don't react to the mouse */
+  .cd-tab.is-active{animation:none;}
+  .app-tabbar button.active svg{animation:ffTabSettle .3s var(--ease);}
+  .ff-in{animation:ffIn var(--t-enter) var(--ease) both;}
+  .ff-pop{animation:ffFadeIn .3s var(--ease);}
+}
+@keyframes ffIn{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:none;}}
+@keyframes ffFadeIn{from{opacity:0;} to{opacity:1;}}
+@keyframes ffTabSettle{0%{transform:scale(.92);} 100%{transform:scale(1);}}
+
+/* Staff dashboard: one highlight glides to the chosen section (instead of jumping) */
+.admin-tabs{position:relative;}
+.admin-tabs .admin-tab{position:relative; z-index:1;}
+.admin-tab-ind{position:absolute; top:0; left:0; z-index:0; border-radius:var(--r-sm); background:var(--ink); pointer-events:none; opacity:0;}
+.admin-tabs.has-ind .admin-tab.active{background:transparent;}
+@media (prefers-reduced-motion: no-preference){
+  .admin-tab-ind.is-ready{transition:transform .35s var(--ease), width .35s var(--ease), height .35s var(--ease);}
+}
+/* the chosen item's text turns light as the highlight arrives under it, not before */
+@media (prefers-reduced-motion: no-preference){
+  .admin-tabs.has-ind .admin-tab.active, .admin-tabs.has-ind .admin-tab.active .ff-ico{transition:color .2s var(--ease) .14s;}
+}

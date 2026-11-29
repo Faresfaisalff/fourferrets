@@ -10,6 +10,14 @@
 
   gsap.registerPlugin(ScrollTrigger);
 
+  // One motion system for the whole site: one easing curve, a few durations, small distances.
+  // Short for feedback, a little longer for things that enter. Nothing loops unless it is "live".
+  const EASE = 'power3.out';                       // close to cubic-bezier(0.22, 1, 0.36, 1)
+  const T = { fast: 0.16, menu: 0.2, enter: 0.45 }; // seconds
+  const RISE = 10;                                 // px an element rises when it enters
+  const STAGGER = 0.05;                            // s between items (only the first few)
+  gsap.defaults({ ease: EASE, duration: T.enter });
+
   // Respect users who turned off motion in their OS settings.
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduceMotion) return;
@@ -79,14 +87,12 @@
   // Soft fade when switching between the public site and the portal.
   function fadeInView(view) {
     if (!view) return;
-    gsap.fromTo(view, { autoAlpha: 0, y: 16 }, {
-      autoAlpha: 1, y: 0, duration: 0.5, ease: 'power2.out', clearProps: 'opacity,visibility,transform',
-    });
+    gsap.fromTo(view, { autoAlpha: 0 }, { autoAlpha: 1, duration: T.enter, clearProps: 'opacity,visibility' });
     if (view.id === 'view-portal') {
       requestAnimationFrame(() => {
-        const cards = gsap.utils.toArray(view.querySelectorAll('.auth-box, .dash-card, .admin-tabs'))
-          .filter((el) => el.offsetParent !== null);
-        gsap.from(cards, { y: 26, autoAlpha: 0, duration: 0.55, stagger: 0.08, ease: 'power3.out', clearProps: 'transform' });
+        const cards = gsap.utils.toArray(view.querySelectorAll('.auth-box, .dash-card'))
+          .filter((el) => el.offsetParent !== null).slice(0, 6);
+        gsap.from(cards, { y: RISE, autoAlpha: 0, stagger: STAGGER, clearProps: 'transform' });
       });
     }
   }
@@ -120,38 +126,15 @@
   if (hero) {
     const heroTitle = hero.querySelector('h1');
     const words = heroTitle ? splitWords(heroTitle) : [];
-    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } })
-      .from('.nav', { y: -30, autoAlpha: 0, duration: 0.6 })
-      .from('.hero .eyebrow', { y: 20, autoAlpha: 0, duration: 0.6 }, '-=0.2');
-    if (words.length) tl.from(words, { yPercent: 110, duration: 0.8, stagger: 0.05, ease: 'power4.out' }, '-=0.35');
-    else tl.from('.hero h1', { y: 40, autoAlpha: 0, duration: 0.9 }, '-=0.35');
+    // One entrance: the headline's words rise from behind a mask, then the text, buttons and globe settle in.
+    const tl = gsap.timeline({ defaults: { ease: EASE } })
+      .from('.hero .eyebrow', { y: 8, autoAlpha: 0, duration: T.enter });
+    if (words.length) tl.from(words, { yPercent: 105, duration: 0.6, stagger: 0.035 }, '-=0.25');
+    else tl.from('.hero h1', { y: RISE, autoAlpha: 0 }, '-=0.25');
     tl
-      .from('.hero .lede', { y: 24, autoAlpha: 0, duration: 0.7 }, '-=0.55')
-      .from('.hero .hero-ctas > *', { y: 18, autoAlpha: 0, duration: 0.5, stagger: 0.1 }, '-=0.45')
-      .from('.globe-wrap', { scale: 0.85, autoAlpha: 0, duration: 1.1, ease: 'power2.out' }, '-=0.9');
-
-    // Gentle parallax: globe drifts as you scroll past the hero.
-    gsap.to('.globe-wrap', {
-      yPercent: 18,
-      rotate: 8,
-      ease: 'none',
-      scrollTrigger: { trigger: hero, start: 'top top', end: 'bottom top', scrub: true },
-    });
-
-    // The logo floats gently and leans toward the mouse.
-    const core = hero.querySelector('.globe-core');
-    const logo = core && core.querySelector('img');
-    if (logo) gsap.to(logo, { y: -10, duration: 2.6, ease: 'sine.inOut', yoyo: true, repeat: -1 });
-    if (core && window.matchMedia('(pointer: fine)').matches) {
-      const moveX = gsap.quickTo(core, 'x', { duration: 0.8, ease: 'power3.out' });
-      const moveY = gsap.quickTo(core, 'y', { duration: 0.8, ease: 'power3.out' });
-      hero.addEventListener('mousemove', (e) => {
-        const r = hero.getBoundingClientRect();
-        moveX(((e.clientX - r.left) / r.width - 0.5) * 28);
-        moveY(((e.clientY - r.top) / r.height - 0.5) * 28);
-      });
-      hero.addEventListener('mouseleave', () => { moveX(0); moveY(0); });
-    }
+      .from('.hero .lede', { y: RISE, autoAlpha: 0 }, '-=0.35')
+      .from('.hero .hero-ctas > *', { y: 8, autoAlpha: 0, stagger: STAGGER }, '-=0.3')
+      .from('.globe-wrap', { scale: 0.97, autoAlpha: 0, duration: 0.6 }, '-=0.5');
   }
 
   /* ---------------- 2b. Scroll progress bar + nav shadow ---------------- */
@@ -169,25 +152,11 @@
     },
   });
 
-  /* ---------------- 2c. Magnetic hero buttons ---------------- */
-  if (window.matchMedia('(pointer: fine)').matches) {
-    document.querySelectorAll('.hero-ctas .btn').forEach((btn) => {
-      const mx = gsap.quickTo(btn, 'x', { duration: 0.4, ease: 'power3.out' });
-      const my = gsap.quickTo(btn, 'y', { duration: 0.4, ease: 'power3.out' });
-      btn.addEventListener('mousemove', (e) => {
-        const r = btn.getBoundingClientRect();
-        mx((e.clientX - r.left - r.width / 2) * 0.25);
-        my((e.clientY - r.top - r.height / 2) * 0.35);
-      });
-      btn.addEventListener('mouseleave', () => { mx(0); my(0); });
-    });
-  }
-
   /* ---------------- 3. Stats count-up ---------------- */
   document.querySelectorAll('.stats .stat').forEach((stat, i) => {
     const b = stat.querySelector('b');
     gsap.from(stat, {
-      y: 24, autoAlpha: 0, duration: 0.6, delay: i * 0.08, ease: 'power2.out',
+      y: RISE, autoAlpha: 0, delay: i * STAGGER,
       scrollTrigger: { trigger: '.stats', start: 'top 90%', once: true },
     });
     if (!b) return;
@@ -199,7 +168,7 @@
     const start = end >= 1000 ? end - 40 : 0; // years count up a little, not from 0
     const counter = { v: start };
     gsap.to(counter, {
-      v: end, duration: 1.4, ease: 'power2.out',
+      v: end, duration: 1.2,
       scrollTrigger: { trigger: '.stats', start: 'top 90%', once: true },
       onUpdate: () => { const n = counter.v.toFixed(decimals); b.textContent = (typeof localizeNumber === 'function' ? localizeNumber(n) : n) + suffix; },
     });
@@ -208,20 +177,16 @@
   /* ---------------- 4. Section reveals ---------------- */
   gsap.utils.toArray('#view-site .section-head, .about-copy, .contact-grid > *').forEach((el) => {
     gsap.from(el, {
-      y: 40, autoAlpha: 0, duration: 0.8, ease: 'power3.out',
+      y: RISE, autoAlpha: 0,
       scrollTrigger: { trigger: el, start: 'top 85%', once: true },
     });
   });
 
-  // The About stamp comes down like a passport stamp: big and tilted, then a hard landing.
+  // The About stamp settles onto the page with a small turn, like a stamp being set down.
   const stamp = document.querySelector('.stamp');
   if (stamp) {
-    gsap.timeline({ scrollTrigger: { trigger: stamp, start: 'top 80%', once: true } })
-      .fromTo(stamp,
-        { scale: 2.4, rotation: -30, autoAlpha: 0 },
-        { scale: 1, rotation: -8, autoAlpha: 1, duration: 0.45, ease: 'power4.in' })
-      .to(stamp, { scale: 0.94, duration: 0.08, ease: 'power1.out' })
-      .to(stamp, { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.4)' });
+    gsap.fromTo(stamp, { scale: 1.08, rotation: -14, autoAlpha: 0 },
+      { scale: 1, rotation: -8, autoAlpha: 1, duration: 0.5, scrollTrigger: { trigger: stamp, start: 'top 85%', once: true } });
   }
 
   /* ---------------- 5. Cards (rendered by app.js, re-rendered on language switch) ---------------- */
@@ -236,16 +201,16 @@
     const vh = window.innerHeight;
     const later = fresh.filter((el) => el.getBoundingClientRect().top > vh * 0.92);
     fresh.filter((el) => !later.includes(el)).forEach((el) =>
-      gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.35 })
+      gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: T.menu })
     );
     if (!later.length) return;
 
-    gsap.set(later, { y: 50, autoAlpha: 0 });
+    gsap.set(later, { y: RISE, autoAlpha: 0 });
     ScrollTrigger.batch(later, {
       start: 'top 92%',
       once: true,
       onEnter: (batch) =>
-        gsap.to(batch, { y: 0, autoAlpha: 1, duration: 0.7, stagger: 0.1, ease: 'power3.out', overwrite: true }),
+        gsap.to(batch, { y: 0, autoAlpha: 1, stagger: STAGGER, overwrite: true }),
     });
   }
 
@@ -264,9 +229,9 @@
     const card = e.target.closest && e.target.closest('.loc-card, .testi-card, .sched-card, .offer-card');
     if (card && !card.dataset.ffHover) {
       card.dataset.ffHover = '1';
-      card.addEventListener('mouseenter', () => gsap.to(card, { y: -6, duration: 0.25, ease: 'power2.out' }));
-      card.addEventListener('mouseleave', () => gsap.to(card, { y: 0, duration: 0.3, ease: 'power2.out' }));
-      gsap.to(card, { y: -6, duration: 0.25, ease: 'power2.out' });
+      card.addEventListener('mouseenter', () => gsap.to(card, { y: -2, duration: T.fast }));
+      card.addEventListener('mouseleave', () => gsap.to(card, { y: 0, duration: T.fast }));
+      gsap.to(card, { y: -2, duration: T.fast });
     }
   });
 
@@ -287,13 +252,13 @@
     };
     if (item.open) {
       gsap.to(answer, {
-        height: 0, marginTop: 0, autoAlpha: 0, overflow: 'hidden', duration: 0.3, ease: 'power2.in',
+        height: 0, marginTop: 0, autoAlpha: 0, overflow: 'hidden', duration: T.menu, ease: 'power2.in',
         onComplete: () => { item.open = false; done(); },
       });
     } else {
       item.open = true;
       gsap.from(answer, {
-        height: 0, marginTop: 0, autoAlpha: 0, overflow: 'hidden', duration: 0.45, ease: 'power3.out',
+        height: 0, marginTop: 0, autoAlpha: 0, overflow: 'hidden', duration: 0.32,
         onComplete: done,
       });
     }
@@ -314,35 +279,34 @@
   MODAL_IDS.forEach((id) => {
     const overlay = document.getElementById(id);
     onShow(overlay, () => {
-      gsap.fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power1.out', clearProps: 'opacity' });
+      gsap.fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: T.menu, clearProps: 'opacity' });
       // In the phone app windows slide up from the bottom (a "sheet"); on the website they pop in.
       const sheet = document.documentElement.classList.contains('is-native') ||
         (document.documentElement.classList.contains('is-app') && window.innerWidth <= 820);
       gsap.fromTo(overlay.querySelector('.modal-box'),
-        sheet ? { yPercent: 100, opacity: 1 } : { y: 24, scale: 0.96, opacity: 0 },
-        sheet ? { yPercent: 0, duration: 0.42, ease: 'power3.out', clearProps: 'transform' }
-          : { y: 0, scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
+        sheet ? { yPercent: 100, opacity: 1 } : { y: 12, scale: 0.985, opacity: 0 },
+        sheet ? { yPercent: 0, duration: 0.38, clearProps: 'transform' }
+          : { y: 0, scale: 1, opacity: 1, duration: 0.3, clearProps: 'transform,opacity' });
     });
   });
 
   const dropdown = document.getElementById('userDropdown');
   onShow(dropdown, () => {
-    gsap.fromTo(dropdown, { y: -8, opacity: 0, transformOrigin: 'top right' },
-      { y: 0, opacity: 1, duration: 0.22, ease: 'power2.out', clearProps: 'transform,opacity' });
+    gsap.fromTo(dropdown, { y: -6, opacity: 0 }, { y: 0, opacity: 1, duration: T.menu, clearProps: 'transform,opacity' });
   });
 
   const chatPanel = document.getElementById('chatWidgetPanel');
   onShow(chatPanel, () => {
     const rtl = document.documentElement.dir === 'rtl';
     gsap.fromTo(chatPanel,
-      { scale: 0.85, y: 20, opacity: 0, transformOrigin: rtl ? 'bottom left' : 'bottom right' },
-      { scale: 1, y: 0, opacity: 1, duration: 0.4, ease: 'back.out(1.5)', clearProps: 'transform,opacity' });
+      { scale: 0.98, y: 8, opacity: 0, transformOrigin: rtl ? 'bottom left' : 'bottom right' },
+      { scale: 1, y: 0, opacity: 1, duration: 0.24, clearProps: 'transform,opacity' });
   });
 
-  // The chat bubble bounces in when it first appears for a logged-in client.
+  // The chat button fades in when it first appears for a logged-in client.
   const chatWidget = document.getElementById('chatWidget');
   onShow(chatWidget, () => {
-    gsap.from('#chatWidgetBubble', { scale: 0, rotation: -90, duration: 0.6, ease: 'back.out(2)', delay: 0.4, clearProps: 'transform' });
+    gsap.from('#chatWidgetBubble', { scale: 0.9, autoAlpha: 0, duration: 0.3, delay: 0.3, clearProps: 'transform,opacity,visibility' });
   });
 
   // New chat messages slide in. The threads are re-rendered every few seconds,
@@ -356,7 +320,7 @@
       const added = bubbles.length - lastCount;
       if (lastCount > 0 && added > 0 && added <= 3) {
         const fresh = Array.from(bubbles).slice(-added);
-        gsap.from(fresh, { y: 14, scale: 0.92, opacity: 0, duration: 0.35, stagger: 0.08, ease: 'back.out(1.7)', clearProps: 'transform,opacity' });
+        gsap.from(fresh, { y: 8, opacity: 0, duration: 0.28, stagger: STAGGER, clearProps: 'transform,opacity' });
       }
       lastCount = bubbles.length;
     }).observe(thread, { childList: true });
@@ -367,7 +331,7 @@
   if (ctSummary) {
     new MutationObserver(() => {
       if (ctSummary.offsetParent === null) return; // tab not visible
-      gsap.from(ctSummary.children, { y: 18, opacity: 0, duration: 0.45, stagger: 0.06, ease: 'power3.out', clearProps: 'transform,opacity' });
+      gsap.from([...ctSummary.children].slice(0, 6), { y: 8, opacity: 0, duration: 0.35, stagger: STAGGER, clearProps: 'transform,opacity' });
     }).observe(ctSummary, { childList: true });
   }
 
@@ -378,7 +342,7 @@
     window[name] = function () {
       const r = orig.apply(this, arguments);
       const panel = document.querySelector(sel);
-      if (panel) gsap.fromTo(panel, { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: 'power2.out', clearProps: 'transform,opacity' });
+      if (panel) gsap.fromTo(panel, { y: 6, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, clearProps: 'transform,opacity' });
       return r;
     };
   });
