@@ -1326,7 +1326,7 @@ async function renderSupportConversations(){
   } else {
     box.innerHTML = conversations.map(c => `
       <div class="mini-row ${selectedSupportChatUser === c.username ? 'selected' : ''}" onclick="selectSupportConversation(${jsArg(c.username)})">
-        <span>${escapeHtml(c.clientName)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${escapeHtml((c.lastSender === 'client' ? '' : '↩ ') + (c.lastText.length > 28 ? c.lastText.slice(0,28) + '…' : c.lastText))}</span></span>
+        <span>${escapeHtml(c.clientName)} <span style="color:#6b6257; font-family:var(--mono); font-size:0.75rem;">${escapeHtml((c.lastSender === 'client' ? '' : '↩ ') + (c.lastText.length > 28 ? c.lastText.slice(0,28) + '…' : c.lastText))}</span></span>
         <span style="font-family:var(--mono); font-size:0.72rem; color:var(--red);">→</span>
       </div>`).join('');
   }
@@ -1517,7 +1517,7 @@ async function renderAdminClients(){
   }
   listBox.innerHTML = clients.map(c => `
     <div class="mini-row ${adminActiveClient===c.username ? 'selected':''}" onclick="selectAdminClient(${jsArg(c.username)})">
-      <span>${escapeHtml(c.name)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${atUser(c.username)}</span></span>
+      <span>${escapeHtml(c.name)} <span style="color:#6b6257; font-family:var(--mono); font-size:0.75rem;">${atUser(c.username)}</span></span>
       <span style="font-family:var(--mono); font-size:0.72rem; color:var(--red);">→</span>
     </div>`).join('');
 
@@ -1545,7 +1545,7 @@ async function renderAdminClientDetail(username){
     <div class="mini-row">
       <span>
         <b style="font-family:var(--mono);">${escapeHtml(localizeNumber(c.contractNo))}</b>
-        <span style="color:#8a8175; font-size:0.8rem;">${escapeHtml(c.clientName || '')}${sep()}${escapeHtml(c.office || '—')}${sep()}${fmtMoney(c.balance)}</span>
+        <span style="color:#6b6257; font-size:0.8rem;">${escapeHtml(c.clientName || '')}${sep()}${escapeHtml(c.office || '—')}${sep()}${fmtMoney(c.balance)}</span>
         ${contractStatusBadge(c.status)}
       </span>
       <span style="display:flex; gap:10px;">
@@ -1561,7 +1561,7 @@ async function renderAdminClientDetail(username){
   const detail = document.getElementById('adminClientDetail');
   detail.innerHTML = `
     ${client ? ffPhotoBox(client.username, client.name) : ''}
-    <p style="font-size:0.85rem; color:#8a8175; margin-top:-8px;">${escapeHtml(client?.email||'—')}${sep()}${escapeHtml(client?.phone||'—')}${sep()}${escapeHtml(client?.address||'—')}</p>
+    <p style="font-size:0.85rem; color:#6b6257; margin-top:-8px;">${escapeHtml(client?.email||'—')}${sep()}${escapeHtml(client?.phone||'—')}${sep()}${escapeHtml(client?.address||'—')}</p>
 
     ${payload.contracts === undefined ? '' /* Managers: contracts are Admin / Customer Service only */ : `
     <h4 style="font-family:var(--serif); margin:18px 0 10px;">${escapeHtml(t('admin.linkedContracts'))}</h4>
@@ -1595,7 +1595,7 @@ async function renderAdminClientDetail(username){
     <div class="mini-list" id="adminTripsList">
       ${trips.length ? trips.map(tr => `
         <div class="mini-row">
-          <span>${escapeHtml(tr.destination)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${fmtDate(tr.start)} ${rarr()} ${fmtDate(tr.end)}</span></span>
+          <span>${escapeHtml(tr.destination)} <span style="color:#6b6257; font-family:var(--mono); font-size:0.75rem;">${fmtDate(tr.start)} ${rarr()} ${fmtDate(tr.end)}</span></span>
           <button onclick="deleteTrip(${jsArg(username)},${jsArg(tr._id)})">${escapeHtml(t('admin.remove'))}</button>
         </div>`).join('') : `<p class="empty-state">${escapeHtml(t('admin.noTrips'))}</p>`}
     </div>
@@ -5026,7 +5026,7 @@ async function renderAdminSchedule(){
         ${tripFactsHtml(s)}
         ${s.start < today ? ` <span class="departed-tag">${escapeHtml(t('admin.departed'))}</span>` : ''}</span>
       <span style="display:flex; gap:8px;">
-        <button onclick="editScheduleEntryById('${s._id}')" style="color:var(--gold);">${escapeHtml(t('admin.edit'))}</button>
+        <button onclick="editScheduleEntryById('${s._id}')" style="color:var(--gold-ink);">${escapeHtml(t('admin.edit'))}</button>
         <button onclick="deleteScheduleEntry('${s._id}')">${escapeHtml(t('admin.remove'))}</button>
       </span>
     </div>`).join('');
@@ -6174,7 +6174,7 @@ async function renderAdminReservations(){
       ? `<button onclick="cancelReservation(${jsArg(r._id)})">${escapeHtml(t('admin.cancelBooking'))}</button>` : '';
     return `
     <div class="mini-row">
-      <span>${escapeHtml(r.clientName)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${[r.contractNo ? escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(r.contractNo) : '', r.username ? '@' + escapeHtml(r.username) : ''].filter(Boolean).join((sep()))}${sep()}${escapeHtml(r.destination)}${sep()}${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span>
+      <span>${escapeHtml(r.clientName)} <span style="color:#6b6257; font-family:var(--mono); font-size:0.75rem;">${[r.contractNo ? escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(r.contractNo) : '', r.username ? '@' + escapeHtml(r.username) : ''].filter(Boolean).join((sep()))}${sep()}${escapeHtml(r.destination)}${sep()}${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span>
         ${r.createdBy ? `<span class="bk-by">${escapeHtml(t('bk.bookedBy').replace('{u}', '@' + r.createdBy))}</span>` : ''}
         ${r.notes ? `<span class="bk-note" dir="auto">${escapeHtml(r.notes)}</span>` : ''}
         ${travelersSummaryHtml(r)}</span>
@@ -7062,6 +7062,104 @@ function escapeHtml(str){
 function escapeAttr(str){ return escapeHtml(str); }
 // "@username" kept in one piece, with the @ in front, also inside Arabic text.
 function atUser(u){ return `<bdi dir="ltr">@${escapeHtml(u)}</bdi>`; }
+
+/* ============================================================
+   ACCESSIBILITY (WCAG 2.1 AA) — applied to every screen, also the ones drawn later:
+   - each form label is tied to its box, so screen readers read "Username, edit text";
+   - boxes and dropdowns without a visible label get a spoken name;
+   - clickable rows and cards work with the keyboard (Tab, then Enter or Space);
+   - pop-up windows: focus moves inside, Tab stays inside, Escape closes, focus goes back.
+   ============================================================ */
+let a11yIds = 0;
+const A11Y_CONTROL = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea';
+function a11yLabels(root){
+  root.querySelectorAll('.field').forEach(f => {
+    const label = f.querySelector(':scope > label');
+    if(!label || label.htmlFor || label.querySelector('input, select, textarea')) return;
+    const control = f.querySelector(A11Y_CONTROL);
+    if(!control) return;
+    if(!control.id) control.id = 'ff-f' + (++a11yIds);
+    label.htmlFor = control.id;
+  });
+  root.querySelectorAll('input:not([type=hidden]), select, textarea').forEach(c => {
+    if((c.labels && c.labels.length) || c.hasAttribute('aria-label') || c.hasAttribute('aria-labelledby')) return;
+    // A box inside a table: named after its column heading.
+    const cell = c.closest('td'), table = cell && cell.closest('table');
+    const th = table && table.tHead && table.tHead.rows[0] && table.tHead.rows[0].cells[cell.cellIndex];
+    const name = c.getAttribute('placeholder') || c.getAttribute('title') || (th && th.textContent.trim()) ||
+      (c.tagName === 'SELECT' && c.options[0] ? c.options[0].textContent.replace(/^[—\-\s]+|[—\-\s]+$/g, '') : '');
+    if(name) c.setAttribute('aria-label', name.trim());
+  });
+  root.querySelectorAll('.modal-close:not([aria-label]), .tg-close:not([aria-label])').forEach(b => b.setAttribute('aria-label', t('ct.close')));
+}
+// Rows and cards that open something when clicked: reachable with Tab, opened with Enter or Space.
+const A11Y_CLICKABLE = '[onclick]:not(button):not(a):not(input):not(select):not(textarea):not(label):not(td):not(.modal-overlay):not(.ff-intro):not(.hj-detail)';
+function a11yClickables(root){
+  root.querySelectorAll(A11Y_CLICKABLE).forEach(el => {
+    if(el.hasAttribute('tabindex')) return;
+    el.setAttribute('tabindex', '0');
+    if(el.tagName !== 'TR') el.setAttribute('role', el.classList.contains('brand') ? 'link' : 'button');
+  });
+  const sc = document.getElementById('publicScheduleList'); // the trips scroller: arrow keys scroll it
+  if(sc && !sc.hasAttribute('tabindex')){ sc.setAttribute('tabindex', '0'); sc.setAttribute('role', 'region'); }
+  if(sc) sc.setAttribute('aria-label', t('schedule.heading'));
+}
+document.addEventListener('keydown', (e) => {
+  if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches(A11Y_CLICKABLE) && e.target.getAttribute('tabindex') === '0'){
+    e.preventDefault(); e.target.click();
+  }
+});
+
+// Pop-up windows (.modal-overlay): the newest one shown is "on top".
+const a11yOpeners = new WeakMap();
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const openModals = () => [...document.querySelectorAll('.modal-overlay:not(.hidden)')];
+function focusablesIn(el){ return [...el.querySelectorAll(FOCUSABLE)].filter(x => x.offsetParent !== null); }
+function a11yModalShown(ov){
+  a11yOpeners.set(ov, document.activeElement);
+  const box = ov.querySelector('.modal-box') || ov;
+  box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  const h = box.querySelector('h2, h3');
+  if(h){ if(!h.id) h.id = 'ff-h' + (++a11yIds); box.setAttribute('aria-labelledby', h.id); }
+  setTimeout(() => {
+    if(ov.classList.contains('hidden') || ov.contains(document.activeElement)) return;
+    const first = focusablesIn(box).find(x => !x.classList.contains('modal-close')) || box.querySelector('.modal-close');
+    if(first) first.focus({ preventScroll: true });
+  }, 60);
+}
+function a11yModalHidden(ov){
+  const back = a11yOpeners.get(ov);
+  a11yOpeners.delete(ov);
+  if(back && document.contains(back) && back.focus && !openModals().length) back.focus({ preventScroll: true });
+}
+new MutationObserver((list) => list.forEach(m => {
+  const ov = m.target;
+  if(!ov.classList || !ov.classList.contains('modal-overlay')) return;
+  const was = (m.oldValue || '').split(/\s+/).includes('hidden'), now = ov.classList.contains('hidden');
+  if(was && !now) a11yModalShown(ov);
+  if(!was && now) a11yModalHidden(ov);
+})).observe(document.body, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true });
+document.addEventListener('keydown', (e) => {
+  const top = openModals().pop();
+  if(!top || document.querySelector('.ff-dialog-overlay')) return; // the site's own message boxes handle their keys
+  if(e.key === 'Escape'){
+    const x = top.querySelector('.modal-close');
+    if(x) x.click(); else top.classList.add('hidden');
+    e.preventDefault();
+  } else if(e.key === 'Tab'){
+    const f = focusablesIn(top);
+    if(!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if(e.shiftKey && (document.activeElement === first || !top.contains(document.activeElement))){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && (document.activeElement === last || !top.contains(document.activeElement))){ e.preventDefault(); first.focus(); }
+  }
+});
+// Run on the page now and on whatever is drawn later (once per frame at most).
+let a11yQueued = false;
+function a11yRun(){ a11yQueued = false; a11yLabels(document); a11yClickables(document); }
+new MutationObserver(() => { if(!a11yQueued){ a11yQueued = true; requestAnimationFrame(a11yRun); } })
+  .observe(document.body, { childList: true, subtree: true });
+a11yRun();
 
 /* ============================================================
    REFRESH KEEPS THE PLACE — the open page (website or dashboard), the staff tab and the scroll
