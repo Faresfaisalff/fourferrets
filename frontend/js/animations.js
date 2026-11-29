@@ -201,7 +201,7 @@
     gsap.to(counter, {
       v: end, duration: 1.4, ease: 'power2.out',
       scrollTrigger: { trigger: '.stats', start: 'top 90%', once: true },
-      onUpdate: () => { b.textContent = counter.v.toFixed(decimals) + suffix; },
+      onUpdate: () => { const n = counter.v.toFixed(decimals); b.textContent = (typeof localizeNumber === 'function' ? localizeNumber(n) : n) + suffix; },
     });
   });
 
@@ -315,9 +315,13 @@
     const overlay = document.getElementById(id);
     onShow(overlay, () => {
       gsap.fromTo(overlay, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power1.out', clearProps: 'opacity' });
+      // In the phone app windows slide up from the bottom (a "sheet"); on the website they pop in.
+      const sheet = document.documentElement.classList.contains('is-native') ||
+        (document.documentElement.classList.contains('is-app') && window.innerWidth <= 820);
       gsap.fromTo(overlay.querySelector('.modal-box'),
-        { y: 24, scale: 0.96, opacity: 0 },
-        { y: 0, scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
+        sheet ? { yPercent: 100, opacity: 1 } : { y: 24, scale: 0.96, opacity: 0 },
+        sheet ? { yPercent: 0, duration: 0.42, ease: 'power3.out', clearProps: 'transform' }
+          : { y: 0, scale: 1, opacity: 1, duration: 0.4, ease: 'back.out(1.6)', clearProps: 'transform,opacity' });
     });
   });
 

@@ -37,9 +37,24 @@ systemctl enable --now mongod
 sleep 5
 
 DB_PASS=$(openssl rand -hex 24)
-mongosh --quiet --eval "db.getSiblingDB('four_ferrets').createUser({ user: 'fourferrets', pwd: '$DB_PASS', roles: [{ role: 'readWrite', db: 'four_ferrets' }] })"
 ADMIN_PASS=$(openssl rand -hex 24)
-mongosh --quiet --eval "db.getSiblingDB('admin').createUser({ user: 'dbadmin', pwd: '$ADMIN_PASS', roles: ['root'] })" 
+# The passwords go to mongosh through stdin, never on the command line (other programs can read
+# command lines in the process list).
+mongosh --quiet >/dev/null <<MONGO
+db.getSiblingDB('four_ferrets').createUser({ user: 'fourferrets', pwd: '$DB_PASS', roles: [{ role: 'readWrite', db: 'four_ferrets' }] })
+db.getSiblingDB('admin').createUser({ user: 'dbadmin', pwd: '$ADMIN_PASS', roles: ['root'] })
+MONGO
+# Saved in a file only root can read; never printed on the screen.
+SECRETS=/root/four-ferrets-db.env
+( umask 077
+  printf 'MONGODB_URI=mongodb://fourferrets:%s@127.0.0.1:27017/four_ferrets?authSource=four_ferrets
+' "$DB_PASS" > "$SECRETS"
+  printf '# Database owner login, for emergencies only (keep it in a password manager too)
+DBADMIN_USER=dbadmin
+DBADMIN_PASSWORD=%s
+' "$ADMIN_PASS" >> "$SECRETS" )
+chmod 600 "$SECRETS"
+unset DB_PASS ADMIN_PASS
 # from now on the database asks for a password
 grep -q '^security:' /etc/mongod.conf || printf '\nsecurity:\n  authorization: enabled\n' >> /etc/mongod.conf
 systemctl restart mongod
@@ -50,7 +65,8 @@ mkdir -p /opt/four-ferrets /var/www/certbot
 chown -R fourferrets:fourferrets /opt/four-ferrets
 
 echo
-echo "Done. Database password for MONGODB_URI in backend/.env (write it there now, it is not saved anywhere else):"
-echo "  mongodb://fourferrets:${DB_PASS}@127.0.0.1:27017/four_ferrets?authSource=four_ferrets"
-echo "Database owner login (for emergencies only; keep it in a password manager):  dbadmin / ${ADMIN_PASS}"
+echo "Done. The database passwords were saved in $SECRETS (only root can read it; they are not shown here)."
+echo "Put its MONGODB_URI line into /opt/four-ferrets/backend/.env without displaying it, e.g.:"
+echo "  sudo sh -c 'grep ^MONGODB_URI= $SECRETS >> /opt/four-ferrets/backend/.env'"
+echo "Then protect the settings file:  sudo chown fourferrets:fourferrets /opt/four-ferrets/backend/.env && sudo chmod 600 /opt/four-ferrets/backend/.env"
 echo "Next: copy the project to /opt/four-ferrets and follow deploy/README.md from step 4."

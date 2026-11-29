@@ -23,3 +23,22 @@ backend/secrets/
 
 # Server keys - never commit
 *.pem
+
+# Filled-in settings files of any kind (the *.example files stay)
+.env.*
+!.env.example
+*.env
+!*.env.example
+deploy/.env.production
+
+# Android / iPhone app signing keys and their passwords - never commit; keep backed up offline
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+keystore.properties
+key.properties
+
+# Tool folders (Claude Code working copies, editor settings)
+.claude/worktrees/
+.idea/

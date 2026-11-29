@@ -16,7 +16,7 @@ E-mail stays at Hyperois: **only the A records** of `fourferrets.net` and `www` 
 sudo bash deploy/setup-server.sh
 ```
 It installs Node 20, MongoDB 8 (local only + password), Nginx, certbot, the firewall, automatic security
-updates and fail2ban. It prints the database address with its password: put it in `.env` in step 4.
+updates and fail2ban. It saves the database address with its password in `/root/four-ferrets-db.env` (only root can read it; it is never shown on the screen): copy its `MONGODB_URI` line into `.env` in step 4 with the command the script prints.
 
 ## 3. Copy the project
 Copy the project folder to `/opt/four-ferrets` (without `node_modules`, `backups`, `data-import`). Then:

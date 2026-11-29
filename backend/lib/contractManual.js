@@ -94,6 +94,7 @@ function buildManualContract(body, createdBy) {
     const rows = Array.isArray(b.installmentPlan) ? b.installmentPlan.slice(0, 10) : [];
     rows.forEach((row, i) => {
       const count = number(`installmentPlan.${i}.count`, { required: true, min: 1, max: 600, integer: true });
+      if (errors[`installmentPlan.${i}.count`] && Number(row && row.count) > 600) errors[`installmentPlan.${i}.count`] = 'This box is the number of installments (e.g. 12 or 36), not the money. Write the amount of each installment in the next box.';
       const amount = number(`installmentPlan.${i}.amount`, { required: true, min: 1, max: 1e8 });
       if (count && amount) installmentPlan.push({ count, amount });
     });

@@ -25,7 +25,7 @@ function isStrongPassword(pw) {
 
 function signToken(user) {
   return jwt.sign(
-    { username: user.username, role: user.role, name: user.name, position: user.jobTitle || undefined },
+    { username: user.username, role: user.role, name: user.name, position: user.jobTitle || undefined, department: user.department || undefined, level: user.level || undefined },
     process.env.JWT_SECRET,
     { expiresIn: '30d' }
   );
@@ -37,6 +37,7 @@ function publicUser(user) {
     name: user.name,
     role: user.role,
     position: user.jobTitle || undefined, // an employee's position, set by the Admin
+    department: user.department || undefined, level: user.level || undefined,
     email: user.email,
     phone: user.phone,
     address: user.address,

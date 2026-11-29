@@ -29,7 +29,9 @@ const DEFS = {
   roomGender: { kind: 'fixed', builtIn: ['men', 'women'] },
   hajjIdType: { kind: 'fixed', builtIn: ['national', 'passport'] },
   hajjGender: { kind: 'fixed', builtIn: ['male', 'female'] },
-  hajjRelation: { kind: 'fixed', builtIn: ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'] }
+  hajjRelation: { kind: 'fixed', builtIn: ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'] },
+  // Statuses sent to travellers during a trip (Trip follow-up tab). The Admin renames and adds more.
+  tripStatus: { kind: 'coded', allowNew: true, builtIn: require('./tripUpdates').STATUS_KEYS }
 };
 const KEY = 'dropdowns';
 const MAX_OPTIONS = 60;

@@ -27,6 +27,59 @@ function isStrongPassword(pw) {
 // below further restrict by role where needed (contract/trips = clients only).
 router.use(requireAuth);
 
+/* ---------- my trip now (clients): status, timeline and tour guides of their trips ---------- */
+
+// GET /api/me/trip-now → the client's confirmed trips from 14 days before they start until 3 days after
+// they end: the trip's tour guides, the latest status and every update sent so far.
+router.get('/trip-now', requireRole('client'), wrap(async (req, res) => {
+  const TripUpdate = require('../models/TripUpdate');
+  const { statusLabel } = require('../lib/tripUpdates');
+  const mine = await Contract.find({ username: req.user.username }).select('contractNo').lean();
+  const nos = mine.map((c) => c.contractNo);
+  const bookings = await Reservation.find({ status: 'confirmed', scheduleId: { $ne: null }, $or: [{ username: req.user.username }, ...(nos.length ? [{ contractNo: { $in: nos } }] : [])] })
+    .select('scheduleId').lean();
+  const ids = [...new Set(bookings.map((b) => String(b.scheduleId)))];
+  if (!ids.length) return res.json([]);
+  const day = (ms) => new Date(ms).toLocaleDateString('en-CA');
+  const from = day(Date.now() + 14 * 86400000), to = day(Date.now() - 3 * 86400000);
+  const trips = await Schedule.find({ _id: { $in: ids }, start: { $lte: from }, end: { $gte: to } }).sort({ start: 1 }).select('destination start end tripNo guides').lean();
+  const out = [];
+  for (const t of trips) {
+    const ups = await TripUpdate.find({ scheduleId: t._id, state: 'sent' }).sort({ sentAt: -1 }).limit(60).lean();
+    const timeline = await Promise.all(ups.map(async (u) => ({ _id: u._id, kind: u.kind, text: u.text || '', at: u.sentAt,
+      label: u.kind === 'status' && u.statusKey ? await statusLabel(u.statusKey) : null })));
+    out.push({ _id: t._id, destination: t.destination, start: t.start, end: t.end, tripNo: t.tripNo, guides: t.guides || [],
+      status: timeline.find((x) => x.kind === 'status') || null, timeline });
+  }
+  res.json(out);
+}));
+
+/* ---------- delete my account (clients; required by the App Store and Google Play) ---------- */
+
+// DELETE /api/me { password } - the client's login and website data are deleted: the account, chat,
+// notification devices and "My Trips". Contracts, bookings and Hajj applications are company records:
+// they stay, no longer tied to the deleted login.
+router.delete('/', requireRole('client'), wrap(async (req, res) => {
+  const password = req.body && req.body.password;
+  if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'Enter your password to confirm.' });
+  const user = await User.findOne({ username: req.user.username, role: 'client' });
+  if (!user) return res.status(404).json({ error: 'Account not found.' });
+  if (!(await bcrypt.compare(password, user.passwordHash))) return res.status(401).json({ error: 'The password is not correct.' });
+  const u = user.username;
+  await Promise.all([
+    Contract.updateMany({ username: u }, { $unset: { username: 1 } }),
+    Reservation.updateMany({ username: u }, { $unset: { username: 1 } }),
+    require('../models/HajjApplication').updateMany({ username: u }, { $unset: { username: 1 } }),
+    ChatMessage.deleteMany({ clientUsername: u }),
+    Trip.deleteMany({ username: u }),
+    require('../models/PushSubscription').deleteMany({ username: u })
+  ]);
+  await User.deleteOne({ _id: user._id });
+  await require('./photos').removePhotosOf(user._id);
+  require('../lib/security').clearSessionCookie(res);
+  res.json({ ok: true });
+}));
+
 /* ---------- first login with a temporary username/password (made from a contract) ---------- */
 
 // POST /api/me/first-login { username, password } - the client chooses their own username and
@@ -76,7 +129,7 @@ router.get('/profile', wrap(async (req, res) => {
   if (isBuiltInAdmin(req)) {
     return res.json({ username: req.user.username, name: req.user.name, role: 'admin', email: '', phone: '', address: '', builtIn: true });
   }
-  const user = await User.findOne({ username: req.user.username }).select('username name email phone address role');
+  const user = await User.findOne({ username: req.user.username }).select('username name email phone address role photo.at');
   if (!user) return res.status(404).json({ error: 'Account not found.' });
   res.json(user);
 }));

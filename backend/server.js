@@ -33,8 +33,11 @@ const corsOrigins = (process.env.CORS_ORIGIN || '*').split(',').map(s => s.trim(
 // so phones on the same Wi-Fi or hotspot work even when the PC's address changes.
 const LOCAL_SITE = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
 // The login cookie needs a named origin (not "*"); with "*" every origin is answered by name.
+// The phone app (Capacitor) shows the site from inside the app at these addresses. It logs in with a
+// token (never the cookie), so letting these talk to the server gives nothing to other websites.
+const APP_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://localhost'];
 const corsOrigin = corsOrigins.includes('*') ? true
-  : (origin, cb) => cb(null, !origin || corsOrigins.includes(origin) || (process.env.NODE_ENV !== 'production' && LOCAL_SITE.test(origin)));
+  : (origin, cb) => cb(null, !origin || corsOrigins.includes(origin) || APP_ORIGINS.includes(origin) || (process.env.NODE_ENV !== 'production' && LOCAL_SITE.test(origin)));
 app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use('/api', apiLimit);
 app.use(express.json());
@@ -61,6 +64,9 @@ app.use('/api/alerts', require('./routes/alerts'));
 app.use('/api/lists', require('./routes/lists'));
 app.use('/api/push', require('./routes/push'));
 app.use('/api/place-requests', require('./routes/placeRequests'));
+app.use('/api/trip-live', require('./routes/tripLive'));
+app.use('/api/guide', require('./routes/guide'));
+app.use('/api/photos', require('./routes/photos'));
 
 // Uploaded pictures (offers). nosniff so a file is never treated as anything but its image type.
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
@@ -125,6 +131,7 @@ Promise.resolve()
   .then(() => Contract.ensureIndexesUpToDate())
   .then(() => require('./lib/bookingCore').syncBookingData())
   .then(() => require('./routes/staff').migrateOldRoles())
+  .then(() => require('./lib/guideSeed').seedGuideIfEmpty())
   // DEMO_SEED=1: fill an empty DEMO database with made-up examples (never a database without "demo" in its name).
   .then(() => (process.env.DEMO_SEED === '1' ? require('./scripts/seed-demo').seedIfEmpty() : null))
   .then(() => {
@@ -132,6 +139,7 @@ Promise.resolve()
     // Work out all contracts once now, so the first person to open the list doesn't wait.
     require('./lib/contractCache').allContracts().catch((e) => console.error('Contract cache:', e.message));
     require('./lib/backup').startAutoBackups();
+    require('./lib/tripUpdates').startTripUpdates();
   })
   .catch((err) => {
     console.error('Failed to start server:', err);

@@ -6,7 +6,15 @@
 // Where the server is. On the live site (https://fourferrets.net) it's the same address + /api
 // (Nginx passes /api to the server). While developing (site on port 3000) it's port 5000 of the same
 // computer, so it also works from a phone on the same Wi-Fi.
-const API_BASE = (window.location.port === '3000' || window.location.protocol === 'file:' || !window.location.hostname)
+// The phone app (App Store / Google Play, built with Capacitor) has the site's files inside it and talks to
+// the live server (app/build-www.js sets FF_APP_SERVER; default https://fourferrets.net).
+const IS_NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+const NATIVE_PLATFORM = IS_NATIVE && typeof window.Capacitor.getPlatform === 'function' ? window.Capacitor.getPlatform() : '';
+if(IS_NATIVE) document.documentElement.classList.add('is-app', 'is-native', 'is-' + NATIVE_PLATFORM);
+// On this computer or the office network (any port: npm start, Live Server...) the server is port 5000.
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)$/.test(window.location.hostname || '');
+const API_BASE = IS_NATIVE ? String(window.FF_APP_SERVER || 'https://fourferrets.net').replace(/\/+$/, '') + '/api'
+  : (LOCAL_HOST || window.location.port === '3000' || window.location.protocol === 'file:' || !window.location.hostname)
   ? 'http://' + (window.location.hostname || 'localhost') + ':5000/api'
   : window.location.origin + '/api';
 
@@ -45,8 +53,10 @@ function getStoredUser(){
   catch(e){ return null; }
 }
 function setStoredAuth(token, user){
-  // The login itself is in the secure cookie the server just set; only the profile is kept here.
-  localStorage.removeItem('ff_token');
+  // Website: the login itself is in the secure cookie the server just set; only the profile is kept here.
+  // Phone app: cookies don't travel between the app and the server, so the app keeps the token.
+  if(IS_NATIVE && token) localStorage.setItem('ff_token', token);
+  else localStorage.removeItem('ff_token');
   localStorage.setItem('ff_user', JSON.stringify(user));
 }
 function clearStoredAuth(){
@@ -119,6 +129,7 @@ function setLang(lang){
   renderOffers();
   renderPublicHajj();
   updateNavAuthUI();
+  try{ fillStaffPositionSelects(); }catch(e){ /* page still starting: filled on load */ }
   if(session) renderPortal();
 }
 
@@ -152,7 +163,7 @@ function renderFaq(){
 /* ============================================================
    APP MODE (opened from the home screen): bottom tab bar, install banner
    ============================================================ */
-const isAppMode = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isAppMode = () => IS_NATIVE || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 if(isAppMode()) document.documentElement.classList.add('is-app');
 function appTabActive(tab){
   document.querySelectorAll('#appTabbar [data-apptab]').forEach(b => b.classList.toggle('active', b.dataset.apptab === tab));
@@ -197,7 +208,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 window.addEventListener('appinstalled', () => { deferredInstall = null; const b = document.getElementById('installBanner'); if(b) b.classList.add('hidden'); });
 window.addEventListener('load', () => {
   // Saved copy for opening offline + needed by phones to install (works on https or localhost).
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if('serviceWorker' in navigator && !IS_NATIVE) navigator.serviceWorker.register('sw.js').catch(() => {});
   appTabActive(document.getElementById('view-portal').classList.contains('active-view') ? 'account' : 'home');
   setTimeout(showInstallBanner, 2500);
 });
@@ -221,7 +232,8 @@ const DD_INFO = {
   roomGender:       { kind: 'fixed', def: ['men', 'women'], tkey: v => 'rm.g.' + v },
   hajjIdType:       { kind: 'fixed', def: ['national', 'passport'], tkey: v => v === 'passport' ? 'hj.passport' : 'hj.nationalId' },
   hajjGender:       { kind: 'fixed', def: ['male', 'female'], tkey: v => 'hj.' + v },
-  hajjRelation:     { kind: 'fixed', def: ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'], tkey: v => 'hj.rel.' + v }
+  hajjRelation:     { kind: 'fixed', def: ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'], tkey: v => 'hj.rel.' + v },
+  tripStatus:       { kind: 'coded', def: ['office', 'airport', 'flight', 'arrivedJeddah', 'arrivedMadinahAirport', 'busMakkah', 'hotelMakkah', 'umrah', 'haram', 'ziyaratMakkah', 'rest', 'busMadinah', 'hotelMadinah', 'rawdah', 'uhud', 'quba', 'ziyaratMadinah', 'checkout', 'busAirport', 'flightHome', 'arrivedHome'], tkey: v => 'ts.' + v }
 };
 // The site's own wording for an option (before any renaming), in a language.
 function ddDefaultLabel(key, v, lang){
@@ -409,7 +421,7 @@ function printLoginSlip(){
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>Four Ferrets</title>
     <style>body{font-family:Arial,sans-serif;padding:24px;color:#181410}h2{margin:0 0 4px}.box{border:1px dashed #999;border-radius:8px;padding:16px;margin:16px 0}
     .row{display:flex;justify-content:space-between;margin:8px 0;font-size:16px}code{font-size:20px;font-weight:bold;letter-spacing:1px}</style></head><body>
-    <h2>Four Ferrets</h2><div>${escapeHtml(name)} · عقد ${escapeHtml(r.contractNo)}</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><img src="${escapeAttr(new URL(PR_LOGO, location.href).href)}" alt="" style="height:56px;width:auto"><h2 style="margin:0">Four Ferrets</h2></div><div>${escapeHtml(name)} · عقد ${escapeHtml(r.contractNo)}</div>
     <div class="box"><div class="row"><span>الموقع</span><span dir="ltr">${escapeHtml(location.origin)}</span></div>
     <div class="row"><span>اسم المستخدم</span><code dir="ltr">${escapeHtml(r.username)}</code></div>
     <div class="row"><span>كلمة المرور المؤقتة</span><code dir="ltr">${escapeHtml(r.password)}</code></div></div>
@@ -439,6 +451,7 @@ function loadTab(tab){
       if(canPower('approveDiscount')) renderDiscountRequests();
     },
     schedule: () => { renderAdminSchedule(); renderPlaceRequests(); },
+    triplive: () => { loadDropdowns().then(renderTripLive); renderGuideAdmin(); },
     inbox: () => renderAdminInbox(),
     offers: () => renderAdminOffers(),
     hajj: () => loadHajjSeasons(),
@@ -463,7 +476,7 @@ async function setupStaffPortal(){
   const tabs = {
     clients: canPower('clients'), contracts: canSeeContracts(), chat: canPower('chat'),
     reservations: admin || ['reserve', 'payment', 'bookings', 'approve', 'bookingAlerts', 'approveDiscount', 'prices'].some(canPower),
-    schedule: canPower('schedule'), inbox: canPower('inbox'), offers: canPower('offers'),
+    schedule: canPower('schedule'), triplive: canPower('schedule') || canPower('tripUpdates'), inbox: canPower('inbox'), offers: canPower('offers'),
     hajj: canPower('hajj') || canPower('payment') || canPower('hajjSeasons'), reports: canPower('reports'), staff: admin || canPower('backups')
   };
   Object.entries(tabs).forEach(([tab, on]) => { const btn = document.getElementById('tabBtn-' + tab); if(btn) btn.classList.toggle('hidden', !on); });
@@ -490,6 +503,7 @@ function doLogout(){
   Promise.resolve(bye).catch(() => {}).then(() => fetch(API_BASE + '/auth/logout', { method: 'POST', credentials: 'include', headers: apiAuthHeaders({}, 'POST') }).catch(() => {}));
   clearStoredAuth();
   session = null;
+  ffForgetPhotos();
   adminActiveClient = null;
   editingScheduleId = null;
   ['contractModal', 'importModal', 'newContractModal'].forEach(closeModal);
@@ -510,6 +524,83 @@ function doLogout(){
 }
 
 /* ============================================================
+   PROFILE PHOTOS (private: loaded with the login, never a public link)
+   ============================================================ */
+let ffPhotoCache = {}; // username → picture address in memory, or null (no photo)
+async function ffPhotoUrl(username, fresh){
+  const k = String(username || '').toLowerCase();
+  if(!k) return null;
+  if(!fresh && k in ffPhotoCache) return ffPhotoCache[k];
+  try{
+    const res = await fetch(`${API_BASE}/photos/${encodeURIComponent(k)}`, { credentials: 'include', headers: apiAuthHeaders() });
+    const url = res.status === 200 ? URL.createObjectURL(await res.blob()) : null;
+    if(ffPhotoCache[k]) URL.revokeObjectURL(ffPhotoCache[k]);
+    return (ffPhotoCache[k] = url);
+  }catch(e){ return null; }
+}
+function ffForgetPhotos(){ Object.values(ffPhotoCache).forEach(u => { if(u) URL.revokeObjectURL(u); }); ffPhotoCache = {}; }
+// Show the photo in every [data-photo-of] circle (the first letter stays when there is none).
+function ffFillPhotos(root = document){
+  root.querySelectorAll('[data-photo-of]').forEach(async el => {
+    const url = el.dataset.photoOf ? await ffPhotoUrl(el.dataset.photoOf) : null;
+    el.style.backgroundImage = url ? `url("${url}")` : '';
+    el.classList.toggle('has-photo', !!url);
+    const box = el.closest('.ph-box'); if(box) box.classList.toggle('has-photo', !!url);
+  });
+}
+// A photo + "Add / Change photo" and "Remove" buttons.
+function ffPhotoBox(username, name){
+  return `<div class="ph-box">
+    <div class="ph-avatar" data-photo-of="${escapeAttr(username)}">${escapeHtml(String(name || username || '?').trim().charAt(0).toUpperCase())}</div>
+    <div class="ph-actions">
+      <button type="button" class="small-btn" onclick="ffPickPhoto(${jsArg(username)})">📷 <span class="ph-l-add">${escapeHtml(t('pf.add'))}</span><span class="ph-l-change">${escapeHtml(t('pf.change'))}</span></button>
+      <button type="button" class="small-btn ph-remove" onclick="ffRemovePhoto(${jsArg(username)})">${escapeHtml(t('pf.remove'))}</button>
+    </div></div>`;
+}
+// Square, at most 512 px, saved as JPG (small to upload; the phone's location data is left out).
+function ffSquarePhoto(file, size = 512){
+  return new Promise((ok, bad) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas');
+      c.width = c.height = Math.min(size, s);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u);
+      c.toBlob(b => b ? ok(b) : bad(new Error(t('pf.bad'))), 'image/jpeg', 0.88);
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); bad(new Error(t('pf.bad'))); };
+    img.src = u;
+  });
+}
+function ffPickPhoto(username){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0]; if(!f) return;
+    document.querySelectorAll('.ph-box').forEach(b => b.classList.add('is-busy'));
+    try{
+      const fd = new FormData(); fd.append('file', await ffSquarePhoto(f), 'photo.jpg');
+      await apiFetch('/photos/' + encodeURIComponent(username), { method: 'PUT', body: fd });
+      await ffPhotoUrl(username, true);
+      ffFillPhotos();
+    }catch(err){ alert(err.message); }
+    document.querySelectorAll('.ph-box').forEach(b => b.classList.remove('is-busy'));
+  };
+  inp.click();
+}
+async function ffRemovePhoto(username){
+  if(!await ffConfirm(t('pf.removeConfirm'))) return;
+  try{
+    await apiFetch('/photos/' + encodeURIComponent(username), { method: 'DELETE' });
+    const k = String(username).toLowerCase();
+    if(ffPhotoCache[k]) URL.revokeObjectURL(ffPhotoCache[k]);
+    ffPhotoCache[k] = null;
+    ffFillPhotos();
+  }catch(err){ alert(err.message); }
+}
+
+/* ============================================================
    NAV: avatar + dropdown (Account Settings / Privacy / Log out)
    ============================================================ */
 function updateNavAuthUI(){
@@ -520,6 +611,8 @@ function updateNavAuthUI(){
   const roleBox = document.getElementById('userDropdownRole');
 
   if(!session){
+    ffForgetPhotos();
+    avatarBtn.removeAttribute('data-photo-of'); avatarBtn.style.backgroundImage = ''; avatarBtn.classList.remove('has-photo');
     authBtns.classList.remove('hidden');
     userMenu.classList.add('hidden');
     updateChatWidgetVisibility();
@@ -532,10 +625,13 @@ function updateNavAuthUI(){
 
   const label = session.displayName || session.username;
   avatarBtn.textContent = label.trim().charAt(0).toUpperCase();
+  avatarBtn.dataset.photoOf = session.username || '';
+  ffFillPhotos(userMenu);
   nameBox.textContent = label;
   const roleKey = { admin:'menu.roleAdmin', client:'menu.roleClient' }[session.type] || 'menu.roleStaff';
   // Employees see their position (set by the Admin), e.g. "Accountant".
-  roleBox.textContent = session.type !== 'admin' && session.type !== 'client' && session.position ? session.position : t(roleKey);
+  const pos = session.type !== 'admin' && session.type !== 'client' ? (staffPosition(session) || session.position) : '';
+  roleBox.textContent = pos || t(roleKey);
 }
 
 function toggleUserMenu(e){
@@ -662,6 +758,9 @@ document.addEventListener('invalid', (e) => {
 function openPrivacyModal(){ openModal('privacyModal'); }
 
 async function openAccountSettings(){
+  syncDeleteAccountBox();
+  const delPw = document.getElementById('del-password'); if(delPw) delPw.value = '';
+  const delMsg = document.getElementById('deleteAccountMsg'); if(delMsg) delMsg.textContent = '';
   document.getElementById('settingsProfileMsg').textContent = '';
   document.getElementById('settingsPasswordMsg').textContent = '';
   document.getElementById('settingsProfileMsg').classList.remove('is-success');
@@ -669,6 +768,8 @@ async function openAccountSettings(){
 
   try{
     const profile = await apiFetch('/me/profile');
+    const phBox = document.getElementById('setPhotoBox');
+    if(phBox){ phBox.innerHTML = profile.builtIn ? '' : `<label>${escapeHtml(t('pf.title'))}</label>${ffPhotoBox(profile.username, profile.name)}`; ffFillPhotos(phBox); }
     if(profile.builtIn){
       document.getElementById('set-name').value = profile.name || '';
       document.getElementById('set-email').value = '';
@@ -769,7 +870,7 @@ async function handleLogin(e){
       body: JSON.stringify({ username, password })
     });
     setStoredAuth(data.token, data.user);
-    session = { type: data.user.role, username: data.user.username, displayName: data.user.name, position: data.user.position || '' };
+    session = { type: data.user.role, username: data.user.username, displayName: data.user.name, position: data.user.position || '', department: data.user.department || '', level: data.user.level || '' };
     renderPortal();
   }catch(err){
     errBox.textContent = err.message || t('err.loginFailed');
@@ -807,7 +908,7 @@ async function handleSignup(e){
     });
 
     setStoredAuth(data.token, data.user);
-    session = { type: data.user.role, username: data.user.username, displayName: data.user.name, position: data.user.position || '' };
+    session = { type: data.user.role, username: data.user.username, displayName: data.user.name, position: data.user.position || '', department: data.user.department || '', level: data.user.level || '' };
     renderPortal();
   }catch(err){
     errBox.textContent = err.message || t('err.usernameRequired');
@@ -926,6 +1027,7 @@ function clientReservationHtml(r){
 }
 
 async function renderClientDashboard(){
+  renderClientTripNow();
   document.getElementById('portalTitle').textContent = t('portal.welcome') + ', ' + (session.displayName ? session.displayName.split(' ')[0] : session.username);
 
   let contract = null, trips = [], schedule = [], reservations = [];
@@ -1313,8 +1415,8 @@ function renderScheduleCards(schedule, allowReserve){
       ${photos.length ? `<button type="button" class="sched-cover" onclick="openTripGallery('${s._id}', 0)" aria-label="${escapeAttr(t('ph.view'))}">
         <img src="${escapeAttr(tripPhotoUrl(photos[0].file))}" alt="" loading="lazy"><span class="sched-cover-count">📷 ${escapeHtml(t('ph.count').replace('{n}', localizeNumber(photos.length)))}</span></button>` : ''}
       <div class="dest">${escapeHtml(loc(s.destination))}</div>
-      <div class="dates">${fmtDate(s.start)} ${rarr()} ${fmtDate(s.end)}</div>
-      <div class="desc">${escapeHtml(loc(s.description) || '')}</div>
+      <div class="dates"><span>${fmtDate(s.start)}</span><span class="route" aria-hidden="true"></span><span>${fmtDate(s.end)}</span></div>
+      ${loc(s.description) ? `<div class="desc">${escapeHtml(loc(s.description))}</div>` : ''}
       <div class="footline"><span>${localizeNumber(s.seats)} ${escapeHtml(t('admin.seatsLeftLabel'))}</span></div>
       ${reserveBtn}
     </div>`;
@@ -1384,6 +1486,7 @@ async function renderAdminClientDetail(username){
 
   const detail = document.getElementById('adminClientDetail');
   detail.innerHTML = `
+    ${client ? ffPhotoBox(client.username, client.name) : ''}
     <p style="font-size:0.85rem; color:#8a8175; margin-top:-8px;">${escapeHtml(client?.email||'—')} · ${escapeHtml(client?.phone||'—')} · ${escapeHtml(client?.address||'—')}</p>
 
     ${payload.contracts === undefined ? '' /* Managers: contracts are Admin / Customer Service only */ : `
@@ -1422,7 +1525,7 @@ async function renderAdminClientDetail(username){
           <button onclick="deleteTrip(${jsArg(username)},${jsArg(tr._id)})">${escapeHtml(t('admin.remove'))}</button>
         </div>`).join('') : `<p class="empty-state">${escapeHtml(t('admin.noTrips'))}</p>`}
     </div>
-  `;
+  `;  ffFillPhotos(detail);
 }
 
 async function linkContractToClient(username, contractNo){
@@ -3314,7 +3417,8 @@ async function renderContractModal(){
           <span class="role-note">${escapeHtml(t('lg.createHint'))}</span></div>`) : '';
     panels.account = loginResultHtml(c) + (cdLoginResult && cdLoginResult.contractNo === c.contractNo ? '' : loginBtns) + (c.linkedAccount ? `
       <div class="cd-account">
-        <div class="cd-avatar">${escapeHtml((c.linkedAccount.name || '?').trim().charAt(0).toUpperCase())}</div>
+        ${canPower('clients') || canPower('link') || canPower('logins') ? ffPhotoBox(c.linkedAccount.username, c.linkedAccount.name)
+          : `<div class="cd-avatar" data-photo-of="${escapeAttr(c.linkedAccount.username)}">${escapeHtml((c.linkedAccount.name || '?').trim().charAt(0).toUpperCase())}</div>`}
         <div class="cd-account-info"><b>${escapeHtml(c.linkedAccount.name)}</b><span class="mono">@${escapeHtml(c.linkedAccount.username)}</span>
           <span class="cd-muted">${escapeHtml(c.linkedAccount.phone || '')} ${c.linkedAccount.email ? '· ' + escapeHtml(c.linkedAccount.email) : ''}</span></div>
         ${canLink ? `<button class="small-btn" onclick="setContractLink(${jsArg(c.contractNo)}, '')">${escapeHtml(t('admin.unlink'))}</button>` : ''}
@@ -3404,6 +3508,7 @@ async function renderContractModal(){
       </div>
     </div>`;
 
+  ffFillPhotos(document.getElementById('contractModal') || document);
   cdAnimateIn();
   if(tabs.some(x => x.id === 'bookings')) loadContractBookings(c.contractNo);
   if(cdCancelOpen && tabs.some(x => x.id === 'cancel')) loadCancelInfo(c.contractNo);
@@ -3741,6 +3846,19 @@ async function decideDiscount(reservationId, requestId, decision){
 }
 
 /* ---------- Print a contract (Admin) ---------- */
+/* ---------- Printing: the company logo on every printed page ---------- */
+const PR_LOGO = 'assets/logo.webp';
+const prBrand = (sub) => `<div class="pr-brandbox"><img class="pr-logo" src="${PR_LOGO}" alt="Four Ferrets"><div><div class="pr-brand">Four Ferrets</div><div class="pr-sub">${escapeHtml(sub)}</div></div></div>`;
+// Print the sheet once its logo has loaded (at most 3 s), so the logo is never missing on paper.
+async function prPrintSheet(sheet){
+  const imgs = [...sheet.querySelectorAll('img')].filter(i => !i.complete);
+  if(imgs.length) await Promise.race([Promise.all(imgs.map(i => new Promise(ok => { i.onload = i.onerror = ok; }))), new Promise(ok => setTimeout(ok, 3000))]);
+  document.body.classList.add('is-printing');
+  const done = () => { document.body.classList.remove('is-printing'); sheet.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+
 async function printContract(){
   const c = cdCurrent;
   if(!c || !isAdminUser()) return;
@@ -3810,7 +3928,7 @@ async function printContract(){
   const sheet = document.getElementById('printSheet');
   sheet.innerHTML = `
     <header class="pr-head">
-      <div><div class="pr-brand">Four Ferrets</div><div class="pr-sub">${escapeHtml(t('pr.subtitle'))}</div></div>
+      ${prBrand(t('pr.subtitle'))}
       <div class="pr-ids">
         <div>${escapeHtml(t('ct.col.no'))}: <b>${escapeHtml(c.contractNo)}</b></div>
         ${c.ref ? `<div>${escapeHtml(t('ct.refShort'))}: <b>${escapeHtml(c.ref)}</b></div>` : ''}
@@ -3820,10 +3938,7 @@ async function printContract(){
     <h1 class="pr-name"><bdi>${escapeHtml(cl.name || '—')}</bdi></h1>
     ${parts.join('')}
     <div class="pr-foot">${escapeHtml(t('pr.printedOn').replace('{d}', new Date().toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB')).replace('{u}', '@' + (session.username || 'admin')))}</div>`;
-  document.body.classList.add('is-printing');
-  const done = () => { document.body.classList.remove('is-printing'); sheet.innerHTML = ''; window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  window.print();
+  return prPrintSheet(sheet);
 }
 
 /* ---------- Contract payments on the website (deposit, installments) and extensions ----------
@@ -3950,7 +4065,7 @@ function printReceipt(r){
   sheet.innerHTML = `
     <div class="rc">
       <header class="pr-head">
-        <div><div class="pr-brand">Four Ferrets</div><div class="pr-sub">${escapeHtml(t('rc.title'))}</div></div>
+        ${prBrand(t('rc.title'))}
         <div class="pr-ids"><div>${escapeHtml(t('pay.receipt'))}: <b>${escapeHtml(r.receiptNo || '—')}</b></div><div>${escapeHtml(t('pay.date'))}: <b>${fmtDate(r.date)}</b></div></div>
       </header>
       <div class="rc-amount">${fmtMoney(r.amount)}</div>
@@ -3965,10 +4080,7 @@ function printReceipt(r){
       <div class="rc-sign"><span>${escapeHtml(t('rc.signReceiver'))}</span><span>${escapeHtml(t('rc.signClient'))}</span></div>
       <div class="pr-foot">${escapeHtml(t('pr.printedOn').replace('{d}', new Date().toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB')).replace('{u}', '@' + (session.username || '')))}</div>
     </div>`;
-  document.body.classList.add('is-printing');
-  const done = () => { document.body.classList.remove('is-printing'); sheet.innerHTML = ''; window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  window.print();
+  return prPrintSheet(sheet);
 }
 
 function printContractReceipt(contractNo, paymentId){
@@ -4541,9 +4653,9 @@ function renderNewContractForm(editing){
 function ncPlanRowHtml(count = '', amount = ''){
   return `
     <div class="nc-plan-row">
-      <div class="field" data-field="__plan_count"><input type="number" class="nc-plan-count" min="1" step="1" inputmode="numeric" placeholder="${escapeAttr(t('ct.form.planCount'))}" value="${escapeAttr(count)}"><div class="nc-err"></div></div>
+      <div class="field" data-field="__plan_count"><small class="nc-plan-cap">${escapeHtml(t('ct.form.planCount'))}</small><input type="number" class="nc-plan-count" min="1" max="600" step="1" inputmode="numeric" placeholder="${escapeAttr(t('ct.form.planCount'))}" value="${escapeAttr(count)}"><div class="nc-err"></div></div>
       <span class="nc-times">×</span>
-      <div class="field" data-field="__plan_amount"><input type="number" class="nc-plan-amount" min="1" step="any" inputmode="decimal" placeholder="${escapeAttr(t('ct.form.planAmount'))}" value="${escapeAttr(amount)}"><div class="nc-err"></div></div>
+      <div class="field" data-field="__plan_amount"><small class="nc-plan-cap">${escapeHtml(t('ct.form.planAmount'))}</small><input type="number" class="nc-plan-amount" min="1" step="any" inputmode="decimal" placeholder="${escapeAttr(t('ct.form.planAmount'))}" value="${escapeAttr(amount)}"><div class="nc-err"></div></div>
       <button type="button" class="nc-remove" onclick="ncRemovePlanRow(this)" title="${escapeAttr(t('ct.form.removeRow'))}">&times;</button>
     </div>`;
 }
@@ -4608,6 +4720,10 @@ function ncRecalc(e){
   document.querySelectorAll('#ncPlanRows .nc-plan-row').forEach(row => {
     const c = Number(row.querySelector('.nc-plan-count').value) || 0;
     const a = Number(row.querySelector('.nc-plan-amount').value) || 0;
+    const box = row.querySelector('[data-field="__plan_count"]');
+    const tooMany = c > 600;
+    box.classList.toggle('has-error', tooMany);
+    box.querySelector('.nc-err').textContent = tooMany ? t('ct.form.planCountBig') : '';
     total += c * a; count += c;
   });
   document.getElementById('ncAddRow').disabled = document.getElementById('ncPlanRows').children.length >= 10;
@@ -4676,6 +4792,9 @@ async function submitNewContract(e){
       ncShowError(el.dataset.path, t('ct.form.required'));
       firstBad = firstBad || el;
     }
+  });
+  if(!form.classList.contains('is-cash')) form.querySelectorAll('#ncPlanRows .nc-plan-count').forEach((el, i) => {
+    if(Number(el.value) > 600){ ncShowError(`installmentPlan.${i}.count`, t('ct.form.planCountBig')); firstBad = firstBad || el; }
   });
   if(firstBad){
     document.getElementById('ncError').textContent = t('ct.form.fix');
@@ -5056,15 +5175,12 @@ function printReport(){
   const sheet = document.getElementById('printSheet');
   sheet.innerHTML = `
     <header class="pr-head">
-      <div><div class="pr-brand">Four Ferrets</div><div class="pr-sub">${escapeHtml(t('rp.r.' + data.id))}</div></div>
+      ${prBrand(t('rp.r.' + data.id))}
       <div class="pr-ids"><div>${escapeHtml(rpFilterText())}</div></div>
     </header>
     <div class="rp-print">${reportHtml(data)}</div>
     <div class="pr-foot">${escapeHtml(t('pr.printedOn').replace('{d}', new Date().toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB')).replace('{u}', '@' + (session.username || '')))}</div>`;
-  document.body.classList.add('is-printing');
-  const done = () => { document.body.classList.remove('is-printing'); sheet.innerHTML = ''; window.removeEventListener('afterprint', done); };
-  window.addEventListener('afterprint', done);
-  window.print();
+  return prPrintSheet(sheet);
 }
 
 // Download as a CSV file that opens in Excel (with Arabic text kept).
@@ -6040,7 +6156,7 @@ function offerCardHtml(o){
   return `
     <article class="offer-card">
       <div class="offer-media ${img ? '' : 'is-plain'}">
-        ${img ? `<img src="${escapeAttr(img)}" alt="${escapeAttr(title)}" loading="lazy">` : `<span class="offer-mark">✦</span>`}
+        ${img ? `<img src="${escapeAttr(img)}" alt="${escapeAttr(title)}" loading="lazy">` : `<svg class="offer-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 13.5 21 6l-3.5 13-5-4-2.5 4v-5.5L21 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`}
         ${badge ? `<span class="offer-badge">${escapeHtml(badge)}</span>` : ''}
       </div>
       <div class="offer-body">
@@ -6325,7 +6441,7 @@ let staffOpen = { access: null, details: null };
 const POWER_GROUPS = [
   ['contracts', ['installments', 'import', 'export', 'link', 'summary', 'collector', 'assignCollector']],
   ['bookings', ['reserve', 'discount', 'payment', 'bookings']],
-  ['work', ['chat', 'clients', 'schedule', 'inbox', 'hajj', 'reports']],
+  ['work', ['chat', 'clients', 'schedule', 'tripUpdates', 'inbox', 'hajj', 'reports']],
   ['manage', ['approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'deletePayments', 'prices', 'offers', 'hajjSeasons', 'backups']]
 ];
 
@@ -6353,7 +6469,7 @@ async function renderAdminStaff(){
   if(newBox && !newBox.querySelector('.acc-editor')){ newBox.innerHTML = accessEditorHtml(NEW_STAFF_KEY, {}); accSync(NEW_STAFF_KEY, false); }
   box.innerHTML = `
     <div class="st-row st-admin"><div class="st-who"><b>${escapeHtml(t('admin.bootstrapAccount'))}</b><span class="role-badge">${escapeHtml(t('menu.roleAdmin'))}</span></div><div class="st-sum ct-muted">${escapeHtml(t('st.adminAll'))}</div></div>
-    ${staffList.length ? staffList.map(staffRowHtml).join('') : `<p class="empty-state">${escapeHtml(t('admin.noStaff'))}</p>`}`;
+    ${staffList.length ? [...staffList].sort(staffOrder).map(staffRowHtml).join('') : `<p class="empty-state">${escapeHtml(t('admin.noStaff'))}</p>`}`;
   if(staffOpen.access) accSync(staffOpen.access, false);
 }
 
@@ -6364,7 +6480,7 @@ function staffRowHtml(s){
     <div class="st-row ${s.active ? '' : 'is-stopped'}" data-user="${escapeAttr(key)}">
       <div class="st-who">
         <b>${escapeHtml(s.name || key)}</b> <span class="ct-muted mono">@${escapeHtml(key)}</span>
-        <span class="role-badge st-position">${escapeHtml(s.jobTitle || t('st.noPosition'))}</span>
+        <span class="role-badge st-position ${s.level === 'manager' ? 'is-manager' : ''}">${escapeHtml(staffPosition(s) || t('st.noPosition'))}</span>
         ${s.builtIn ? `<span class="role-badge">${escapeHtml(t('st.builtIn'))}</span>` : ''}
         ${s.active ? '' : `<span class="role-badge st-stopped">${escapeHtml(t('st.stopped'))}</span>`}
       </div>
@@ -6471,7 +6587,9 @@ function staffDetailsHtml(s){
     <form class="st-details" onsubmit="return saveStaffDetails(event, ${jsArg(s.username)})">
       <div class="form-grid">
         <div class="field"><label>${escapeHtml(t('portal.fullname'))}</label><input name="name" value="${escapeAttr(s.name || '')}" required></div>
-        <div class="field"><label>${escapeHtml(t('st.jobTitle'))}</label><input name="jobTitle" maxlength="60" value="${escapeAttr(s.jobTitle || '')}"></div>
+        <div class="field"><label>${escapeHtml(t('st.department'))}</label><select name="department" required>${deptOptionsHtml(s.department || guessPosition(s.jobTitle).department)}</select>
+          ${!s.department && s.jobTitle ? `<div class="role-note">${escapeHtml(t('st.oldTitle').replace('{t}', s.jobTitle))}</div>` : ''}</div>
+        <div class="field"><label>${escapeHtml(t('st.level'))}</label><select name="level" required>${levelOptionsHtml(s.level || guessPosition(s.jobTitle).level)}</select></div>
         <div class="field"><label>${escapeHtml(t('portal.email'))}</label><input name="email" type="email" value="${escapeAttr(s.email || '')}" required></div>
         <div class="field"><label>${escapeHtml(t('portal.phone'))}</label><input name="phone" value="${escapeAttr(s.phone || '')}" required></div>
         <div class="field"><label>${escapeHtml(t('portal.address'))}</label><input name="address" value="${escapeAttr(s.address || '')}"></div>
@@ -6485,7 +6603,8 @@ async function saveStaffDetails(e, username){
   e.preventDefault();
   const f = e.target;
   const msg = f.querySelector('.da-msg');
-  const body = { name: f.name.value.trim(), jobTitle: f.jobTitle.value.trim(), email: f.email.value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim() };
+  if(!f.department.value || !f.level.value){ msg.textContent = t('st.positionNeeded'); msg.className = 'da-msg is-error'; return false; }
+  const body = { name: f.name.value.trim(), department: f.department.value, level: f.level.value, email: f.email.value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim() };
   if(f.password.value){
     if(!isStrongPassword(f.password.value)){ msg.textContent = t('err.weakPassword'); msg.className = 'da-msg is-error'; return false; }
     body.password = f.password.value;
@@ -6514,14 +6633,14 @@ async function createStaffAccount(e){
   msg.textContent = '';
   const password = document.getElementById('hr-password').value;
   if(!isStrongPassword(password)){ msg.textContent = t('err.weakPassword'); return false; }
-  if(!v('hr-job')){ msg.textContent = t('st.positionNeeded'); return false; }
+  if(!v('hr-dept') || !v('hr-level')){ msg.textContent = t('st.positionNeeded'); return false; }
   const card = accBox(NEW_STAFF_KEY);
   const access = card ? readAccess(card) : {};
   const anything = access.read || access.add || access.edit !== 'none' || Object.entries(access).some(([k, val]) => val === true);
   if(!anything && !await ffConfirm(t('st.noAccessConfirm'))) return false;
   try{
     const made = await apiFetch('/staff', { method:'POST', body: JSON.stringify({
-      name: v('hr-name'), username: v('hr-username'), password, jobTitle: v('hr-job'),
+      name: v('hr-name'), username: v('hr-username'), password, department: v('hr-dept'), level: v('hr-level'),
       email: v('hr-email'), phone: v('hr-phone'),
       access
     }) });
@@ -6573,9 +6692,12 @@ function waNumber(phone){
   let d = String(phone || '').replace(/\D/g, '');
   if(!d) return '';
   if(d.startsWith('00')) d = d.slice(2);
-  if(d.startsWith('0')) d = '20' + d.slice(1);
-  else if(!d.startsWith('20')) d = '20' + d;
-  return d;
+  // Already with a country code (Egypt 20, Saudi 966, Gulf / Jordan): as is.
+  if(/^(20|966|971|965|974|973|968|962)/.test(d) && d.length >= 11) return d;
+  if(/^05\d{8}$/.test(d)) return '966' + d.slice(1);   // Saudi mobile 05xxxxxxxx
+  if(/^5\d{8}$/.test(d)) return '966' + d;
+  if(d.startsWith('0')) return '20' + d.slice(1);      // Egyptian 01xxxxxxxxx
+  return '20' + d;
 }
 const waLink = (phone, text) => `https://wa.me/${waNumber(phone)}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 function waBtn(phone, text){
@@ -6802,10 +6924,10 @@ function escapeAttr(str){ return escapeHtml(str); }
   const token = getToken();
   const user = getStoredUser();
   if(user){
-    session = { type: user.role, username: user.username, displayName: user.name, position: user.position || '' };
+    session = { type: user.role, username: user.username, displayName: user.name, position: user.position || '', department: user.department || '', level: user.level || '' };
   }
-  // A login saved by the older site: move it to the secure cookie, then forget it here.
-  if(token){
+  // A login saved by the older site: move it to the secure cookie, then forget it here (not in the app).
+  if(token && !IS_NATIVE){
     fetch(API_BASE + '/auth/session', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'text/plain' }, body: token })
       .then(r => { if(r.ok || r.status === 401){ try{ localStorage.removeItem('ff_token'); }catch(e){} } if(r.status === 401){ clearStoredAuth(); session = null; renderPortal(); updateNavAuthUI(); } })
       .catch(() => {});
@@ -6920,7 +7042,8 @@ async function ddReset(){
    Each person turns them on once per device (Reservations tab). Phones only allow this on a
    secure (https) site; on iPhone the site must first be added to the Home Screen.
    ============================================================ */
-const pushSupported = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+// (Website notifications only; the phone app gets its own notifications later.)
+const pushSupported = () => !IS_NATIVE && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isInstalledApp = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
 function pushDeviceLabel(){
   const ua = navigator.userAgent;
@@ -7011,7 +7134,7 @@ window.addEventListener('hashchange', () => {
 });
 
 // Opened from a client notification: go to the part of the page it is about.
-const CLIENT_HASH = { '#my-bookings': 'clientReservationsBox', '#my-contract': 'clientContractBox', '#my-trips': 'clientTripsBox',
+const CLIENT_HASH = { '#my-trip-now': 'clientTripNow', '#my-bookings': 'clientReservationsBox', '#my-contract': 'clientContractBox', '#my-trips': 'clientTripsBox',
   '#my-hajj': 'clientHajjBox', '#schedule': 'clientScheduleList', '#offers': 'offers', '#chat': 'chat' };
 function openClientHash(){
   const target = CLIENT_HASH[location.hash];
@@ -7429,6 +7552,7 @@ document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeBellPa
    No advertising or tracking. Shown once per browser.
    ============================================================ */
 function showCookieNotice(){
+  if(IS_NATIVE) return; // the phone app uses no cookies
   let seen = false;
   try{ seen = !!localStorage.getItem('ff_cookie_ok'); }catch(e){}
   if(seen || document.getElementById('cookieNotice')) return;
@@ -7628,4 +7752,603 @@ async function cdSaveCollector(contractNo){
     msg.textContent = '✓ ' + t('dd.saved'); msg.className = 'da-msg is-saved';
     renderContractTable();
   }catch(err){ msg.textContent = err.message; msg.className = 'da-msg is-error'; }
+}
+
+/* ============================================================
+   PHONE APP (App Store / Google Play) — native extras through Capacitor's plugins
+   (status bar colour, launch screen, Android back button, no-internet notice).
+   ============================================================ */
+function nativePlugin(name){ return IS_NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins[name] : null; }
+function initNativeApp(){
+  if(!IS_NATIVE) return;
+  const StatusBar = nativePlugin('StatusBar');
+  if(StatusBar){
+    try{ StatusBar.setStyle({ style: 'LIGHT' }); }catch(e){}            // dark text on the cream bar
+    if(NATIVE_PLATFORM === 'android'){ try{ StatusBar.setBackgroundColor({ color: '#f3eee1' }); }catch(e){} }
+  }
+  // The app always opens on Home (also when logged in); the account tab takes people to their dashboard.
+  goSite(); scrollToTop(); appTabActive('home');
+  const Splash = nativePlugin('SplashScreen');
+  if(Splash){ try{ Splash.hide({ fadeOutDuration: 200 }); }catch(e){} } // the opening animation takes over from here
+
+  // Android back button: close what's open first, then go back to Home, then leave the app.
+  const App = nativePlugin('App');
+  if(App) App.addListener('backButton', () => {
+    const dlg = document.querySelector('.ff-dialog-overlay .ff-dialog-no, .ff-dialog-overlay .ff-dialog-yes');
+    if(dlg){ dlg.click(); return; }
+    const modal = [...document.querySelectorAll('.modal-overlay')].reverse().find(m => !m.classList.contains('hidden'));
+    if(modal){ const x = modal.querySelector('.modal-close'); if(x) x.click(); else modal.classList.add('hidden'); return; }
+    const panel = document.getElementById('nbPanel');
+    if(panel && !panel.classList.contains('hidden')){ closeBellPanel(); return; }
+    const chat = document.getElementById('chatWidgetPanel');
+    if(chat && !chat.classList.contains('hidden')){ toggleChatWidget(); return; }
+    if(document.getElementById('view-portal').classList.contains('active-view')){ appTab('home'); return; }
+    if(window.scrollY > 200){ scrollToTop(); return; }
+    App.exitApp();
+  });
+  // Back from the background: refresh the counters straight away.
+  if(App) App.addListener('resume', () => { if(session && session.type !== 'client' && typeof refreshAlerts === 'function') refreshAlerts(); });
+
+  // No internet: a small bar at the top until the connection is back.
+  const bar = document.createElement('div');
+  bar.className = 'app-offline hidden'; bar.id = 'appOffline'; bar.setAttribute('role', 'status');
+  document.body.appendChild(bar);
+  const sync = () => { bar.textContent = t('app.offline'); bar.classList.toggle('hidden', navigator.onLine); };
+  window.addEventListener('online', sync); window.addEventListener('offline', sync); sync();
+}
+window.addEventListener('load', initNativeApp);
+
+// App opening animation (#ffIntro, index.html): plays once the page is ready, then fades out
+// (about 1.9 s; a tap skips it). Never stays longer than 7 s, even if something is slow.
+let ffIntroDone = false;
+function ffIntroEnd(){
+  const el = document.getElementById('ffIntro');
+  if(ffIntroDone || !el) return;
+  ffIntroDone = true;
+  el.classList.add('is-out');
+  document.documentElement.classList.remove('ff-intro-on');
+  el.style.display = 'flex'; // keep it on screen while it fades
+  setTimeout(() => el.remove(), 600);
+}
+(function(){
+  if(!document.documentElement.classList.contains('ff-intro-on')){ const el = document.getElementById('ffIntro'); if(el) el.remove(); return; }
+  const quick = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const go = () => { const el = document.getElementById('ffIntro'); if(!el) return; el.classList.add('is-go'); setTimeout(ffIntroEnd, quick ? 600 : 1900); };
+  if(document.readyState === 'complete') go(); else window.addEventListener('load', go);
+  setTimeout(ffIntroEnd, 7000);
+})();
+
+/* ---------- Clients: delete their own account (App Store / Google Play rule) ---------- */
+function syncDeleteAccountBox(){
+  const box = document.getElementById('deleteAccountBox');
+  if(box) box.classList.toggle('hidden', !(session && session.type === 'client'));
+}
+async function deleteMyAccount(e){
+  e.preventDefault();
+  const msg = document.getElementById('deleteAccountMsg');
+  msg.textContent = '';
+  if(!await ffConfirm(t('del.confirm'))) return false;
+  try{
+    await apiFetch('/me', { method: 'DELETE', body: JSON.stringify({ password: document.getElementById('del-password').value }) });
+  }catch(err){ msg.textContent = err.message; return false; }
+  closeModal('accountSettingsModal');
+  doLogout();
+  await ffAlert(t('del.done'));
+  return false;
+}
+
+/* ---------- Small animations used on the website and in the app ---------- */
+// "Saved" messages pop in.
+// (Only when "is-saved" is newly added, so adding ff-pop here doesn't set it off again.)
+new MutationObserver((list) => {
+  list.forEach((m) => {
+    const el = m.target;
+    if(el.nodeType !== 1 || !el.classList || !el.classList.contains('is-saved') || (m.oldValue || '').split(' ').includes('is-saved')) return;
+    if(!el.textContent.trim()) return;
+    el.classList.remove('ff-pop'); void el.offsetWidth; el.classList.add('ff-pop');
+  });
+}).observe(document.body, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true });
+// A soft ripple where a main button is pressed.
+document.addEventListener('pointerdown', (e) => {
+  const btn = e.target.closest && e.target.closest('.btn-primary, .cd-btn-gold, .app-tabbar button');
+  if(!btn || btn.disabled || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = btn.getBoundingClientRect();
+  const d = Math.max(r.width, r.height) * 1.4;
+  const s = document.createElement('span');
+  s.className = 'ff-ripple';
+  s.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+  btn.appendChild(s);
+  setTimeout(() => s.remove(), 650);
+}, { passive: true });
+// App tab bar: a round highlight that slides behind the chosen tab.
+function appTabIndicator(){
+  const bar = document.getElementById('appTabbar');
+  if(!bar) return;
+  let ind = bar.querySelector('.app-tab-ind');
+  if(!ind){ ind = document.createElement('span'); ind.className = 'app-tab-ind'; bar.appendChild(ind); }
+  const on = bar.querySelector('button.active');
+  if(!on){ ind.style.opacity = '0'; return; }
+  ind.style.opacity = '1';
+  ind.style.width = on.offsetWidth + 'px';
+  ind.style.height = on.offsetHeight + 'px';
+  ind.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+}
+new MutationObserver(appTabIndicator).observe(document.getElementById('appTabbar') || document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+window.addEventListener('resize', appTabIndicator);
+// Lists and cards drawn on the dashboards rise in one after another.
+const FF_STAGGER_ROOTS = ['clientReservationsBox', 'awaitingBox', 'myPlaceReqBox', 'placeReqCard', 'cdBookingsList', 'scheduleList', 'adminScheduleList', 'clientTripsBox', 'clientContractBox', 'hajjList', 'roomsList'];
+function ffStagger(root){
+  const kids = [...root.children].filter(k => !k.dataset.ffIn && k.offsetParent !== null);
+  if(!kids.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  kids.slice(0, 14).forEach((k, i) => { k.dataset.ffIn = '1'; k.style.animationDelay = (i * 45) + 'ms'; k.classList.add('ff-in'); });
+  kids.slice(14).forEach(k => { k.dataset.ffIn = '1'; });
+}
+window.addEventListener('load', () => {
+  FF_STAGGER_ROOTS.map(id => document.getElementById(id)).filter(Boolean).forEach(root => {
+    new MutationObserver(() => ffStagger(root)).observe(root, { childList: true });
+  });
+  // the contracts table: rows fade in when a new page / search is shown
+  const ct = document.getElementById('ctTable');
+  if(ct) new MutationObserver(() => { const b = ct.querySelector('tbody'); if(b && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) b.classList.add('ff-rows'); }).observe(ct, { childList: true });
+  appTabIndicator();
+});
+
+/* ============================================================
+   STAFF POSITION: department (Customer Service, Sales, Accounting, Collector) + level (Manager, Employee)
+   Chosen from lists in the Staff tab; shown in the staff list and the account menu. No effect on access.
+   ============================================================ */
+const STAFF_DEPTS = ['cs', 'sales', 'accounting', 'collector'];
+const STAFF_LEVELS = ['manager', 'employee'];
+// "Sales · Manager" in the site's language; older employees: the title typed before.
+function staffPosition(s){
+  if(!s) return '';
+  if(s.department && s.level) return t('dept.' + s.department) + ' · ' + t('lvl.' + s.level);
+  return s.jobTitle || '';
+}
+// Older typed titles: a best guess to pre-fill the lists (the Admin confirms by saving).
+function guessPosition(title){
+  const x = String(title || '').toLowerCase();
+  const department = /collect|تحصيل|محصل|محصّل/.test(x) ? 'collector' : /account|محاسب|حسابات/.test(x) ? 'accounting'
+    : /sales|مبيع/.test(x) ? 'sales' : /service|support|خدمة|عملاء/.test(x) ? 'cs' : '';
+  const level = /manager|head|supervisor|مدير|مشرف|رئيس/.test(x) ? 'manager' : (department ? 'employee' : '');
+  return { department, level };
+}
+function deptOptionsHtml(cur){
+  return `<option value="">${escapeHtml(t('st.chooseDept'))}</option>` + STAFF_DEPTS.map(d => `<option value="${d}" ${d === cur ? 'selected' : ''}>${escapeHtml(t('dept.' + d))}</option>`).join('');
+}
+function levelOptionsHtml(cur){
+  return `<option value="">${escapeHtml(t('st.chooseLevel'))}</option>` + STAFF_LEVELS.map(l => `<option value="${l}" ${l === cur ? 'selected' : ''}>${escapeHtml(t('lvl.' + l))}</option>`).join('');
+}
+// The "new employee" form's lists (filled again when the language changes, keeping the choice).
+function fillStaffPositionSelects(){
+  const d = document.getElementById('hr-dept'), l = document.getElementById('hr-level');
+  if(d){ const v = d.value; d.innerHTML = deptOptionsHtml(v); }
+  if(l){ const v = l.value || 'employee'; l.innerHTML = levelOptionsHtml(v); }
+}
+window.addEventListener('load', fillStaffPositionSelects);
+// Staff list order: by department, managers first, then by name.
+function staffOrder(a, b){
+  const di = (x) => { const i = STAFF_DEPTS.indexOf(x.department); return i < 0 ? 9 : i; };
+  return di(a) - di(b) || (a.level === 'manager' ? 0 : 1) - (b.level === 'manager' ? 0 : 1) || String(a.name || '').localeCompare(String(b.name || ''), 'ar');
+}
+
+/* ============================================================
+   TRIP FOLLOW-UP (staff tab "Trip follow-up"; Admin, "schedule" or "tripUpdates")
+   Statuses ("On the bus to Makkah") and messages for everyone on a trip — sent now or at a set
+   time (the server sends them automatically) — and the trip's tour guides.
+   ============================================================ */
+let tlTripId = '';
+let tlData = null;
+const tlTime = (d) => d ? new Date(d).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const tlLabel = (u) => (u.label ? (LANG === 'ar' ? u.label.ar : u.label.en) : '') || (u.statusKey ? ddLabel('tripStatus', u.statusKey) : '');
+// A date-time box value ("2026-11-05T14:30") for a time from now.
+const tlLocalInput = (ms) => { const d = new Date(ms); d.setSeconds(0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+async function renderTripLive(){
+  const sel = document.getElementById('tlTrip');
+  if(!sel) return;
+  let trips = [];
+  try{ trips = await apiFetch('/trip-live'); }catch(err){ document.getElementById('tlBody').innerHTML = `<p class="empty-state">${escapeHtml(err.message)}</p>`; return; }
+  const today = new Date().toLocaleDateString('en-CA');
+  const now = trips.filter(x => x.start <= today && x.end >= today);
+  if(!tlTripId || !trips.some(x => x._id === tlTripId)) tlTripId = (now[0] || trips.find(x => x.start >= today) || trips[trips.length - 1] || {})._id || '';
+  const opt = (x) => `<option value="${escapeAttr(x._id)}" ${x._id === tlTripId ? 'selected' : ''}>${x.start <= today && x.end >= today ? '🟢 ' : ''}${escapeHtml(loc(x.destination))}${x.tripNo ? ' #' + escapeHtml(x.tripNo) : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · 👤 ${localizeNumber(x.people)}${x.scheduled ? ' · ⏰ ' + localizeNumber(x.scheduled) : ''}</option>`;
+  sel.innerHTML = trips.length ? trips.map(opt).join('') : `<option value="">${escapeHtml(t('tl.noTrips'))}</option>`;
+  if(tlTripId) tlOpen(tlTripId); else document.getElementById('tlBody').innerHTML = '';
+}
+
+async function tlOpen(id){
+  tlTripId = id;
+  const body = document.getElementById('tlBody');
+  if(!id){ body.innerHTML = ''; return; }
+  try{ tlData = await apiFetch('/trip-live/' + encodeURIComponent(id)); }
+  catch(err){ body.innerHTML = `<p class="empty-state">${escapeHtml(err.message)}</p>`; return; }
+  const d = tlData, tr = d.trip, w = d.travellers;
+  const waiting = d.updates.filter(u => u.state === 'scheduled' || u.state === 'sending').sort((a, b) => new Date(a.sendAt) - new Date(b.sendAt));
+  const done = d.updates.filter(u => u.state === 'sent');
+  const keep = { kind: (document.querySelector('#tlForm [name="kind"]:checked') || {}).value || 'status' };
+  body.innerHTML = `
+    <div class="tl-stats">
+      <span>👥 ${escapeHtml(t('tl.people').replace('{n}', localizeNumber(w.people)))}</span>
+      <span>🧾 ${escapeHtml(t('tl.bookings').replace('{n}', localizeNumber(w.bookings)))}</span>
+      <span>📱 ${escapeHtml(t('tl.accounts').replace('{n}', localizeNumber(w.accounts)))}</span>
+      <span class="${w.withNotifications ? 'is-ok' : 'is-warn'}">🔔 ${escapeHtml(t('tl.withNotif').replace('{n}', localizeNumber(w.withNotifications)))}</span>
+    </div>
+    <div class="tl-cols">
+      <div class="dash-card tl-send">
+        <h3>📣 ${escapeHtml(t('tl.sendTitle'))}</h3>
+        <form id="tlForm" onsubmit="return tlSend(event)">
+          <div class="tl-kinds">
+            <label class="tl-kind"><input type="radio" name="kind" value="status" ${keep.kind === 'status' ? 'checked' : ''} onchange="tlKind()"> 🚌 ${escapeHtml(t('tl.kStatus'))}</label>
+            <label class="tl-kind"><input type="radio" name="kind" value="message" ${keep.kind === 'message' ? 'checked' : ''} onchange="tlKind()"> ✉️ ${escapeHtml(t('tl.kMessage'))}</label>
+          </div>
+          <div class="field tl-status-field"><label>${escapeHtml(t('tl.status'))}</label>
+            <select name="statusKey"><option value="">${escapeHtml(t('tl.chooseStatus'))}</option>${ddOptionsHtml('tripStatus')}</select></div>
+          <div class="field"><label class="tl-text-label">${escapeHtml(t('tl.note'))}</label>
+            <textarea name="text" rows="3" maxlength="500" dir="auto" placeholder="${escapeAttr(t('tl.notePh'))}"></textarea></div>
+          <div class="tl-when">
+            <label><input type="radio" name="when" value="now" checked onchange="tlWhen()"> ${escapeHtml(t('tl.now'))}</label>
+            <label><input type="radio" name="when" value="later" onchange="tlWhen()"> ${escapeHtml(t('tl.later'))}</label>
+            <input type="datetime-local" name="sendAt" class="hidden" value="${tlLocalInput(Date.now() + 3600000)}">
+          </div>
+          <p class="cd-meta tl-tz hidden">${escapeHtml(t('tl.tz'))}</p>
+          <div class="ct-form-actions"><button type="submit" class="btn btn-primary" id="tlSendBtn">📣 ${escapeHtml(t('tl.sendNow'))}</button><span class="da-msg" id="tlMsg"></span></div>
+        </form>
+      </div>
+      <div class="dash-card tl-guides">
+        <h3>🧑‍✈️ ${escapeHtml(t('tl.guides'))}</h3>
+        <p class="role-note" style="margin:-8px 0 12px;">${escapeHtml(t('tl.guidesHint'))}</p>
+        <div id="tlGuideRows">${(tr.guides.length ? tr.guides : [{}]).map(tlGuideRow).join('')}</div>
+        <div class="ct-form-actions"><button type="button" class="small-btn" onclick="tlAddGuide()">+ ${escapeHtml(t('tl.addGuide'))}</button>
+          <button type="button" class="btn btn-primary" onclick="tlSaveGuides()">${escapeHtml(t('da.save'))}</button><span class="da-msg" id="tlGuideMsg"></span></div>
+      </div>
+    </div>
+    <div class="dash-card tl-timeline">
+      <h3>⏰ ${escapeHtml(t('tl.waiting'))} <span class="ct-muted">(${localizeNumber(waiting.length)})</span></h3>
+      ${waiting.length ? `<ul class="tl-list">${waiting.map(u => tlItem(u, true)).join('')}</ul>` : `<p class="cd-meta">${escapeHtml(t('tl.noWaiting'))}</p>`}
+      <h3 style="margin-top:18px;">✅ ${escapeHtml(t('tl.sent'))} <span class="ct-muted">(${localizeNumber(done.length)})</span></h3>
+      ${done.length ? `<ul class="tl-list">${done.map(u => tlItem(u, false)).join('')}</ul>` : `<p class="cd-meta">${escapeHtml(t('tl.noSent'))}</p>`}
+    </div>`;
+  tlKind(); tlWhen();
+}
+function tlItem(u, waiting){
+  const what = u.kind === 'status' ? `<b>🚌 ${escapeHtml(tlLabel(u) || t('tl.kStatus'))}</b>${u.text ? ` <span dir="auto">— ${escapeHtml(u.text)}</span>` : ''}` : `<b>✉️</b> <span dir="auto">${escapeHtml(u.text || '')}</span>`;
+  const meta = waiting
+    ? `⏰ ${escapeHtml(tlTime(u.sendAt))}${u.state === 'sending' ? ' · ' + escapeHtml(t('tl.sending')) : ''}`
+    : `✅ ${escapeHtml(tlTime(u.sentAt))} · ${escapeHtml(t('tl.reached').replace('{a}', localizeNumber(u.sentTo || 0)).replace('{d}', localizeNumber(u.devices || 0)))}`;
+  return `<li class="tl-item ${waiting ? 'is-waiting' : ''}"><div class="tl-what">${what}</div>
+    <div class="tl-meta ct-muted">${meta}${u.byName || u.by ? ' · ' + escapeHtml(u.byName || '@' + u.by) : ''}</div>
+    ${u.state === 'sending' ? '' : `<button type="button" class="tl-del" title="${escapeAttr(t(waiting ? 'tl.cancel' : 'tl.remove'))}" onclick="tlDelete(${jsArg(u._id)}, ${waiting})">${waiting ? escapeHtml(t('tl.cancel')) : '×'}</button>`}</li>`;
+}
+function tlGuideRow(g){
+  return `<div class="tl-guide"><input type="text" class="tlg-name" maxlength="80" dir="auto" placeholder="${escapeAttr(t('tl.gName'))}" value="${escapeAttr(g.name || '')}">
+    <input type="text" class="tlg-role" maxlength="60" dir="auto" placeholder="${escapeAttr(t('tl.gRole'))}" value="${escapeAttr(g.role || '')}">
+    <input type="tel" class="tlg-phone" maxlength="30" dir="ltr" placeholder="${escapeAttr(t('tl.gPhone'))}" value="${escapeAttr(g.phone || '')}">
+    <button type="button" class="tl-del" onclick="this.closest('.tl-guide').remove()" title="${escapeAttr(t('admin.remove'))}">×</button></div>`;
+}
+function tlAddGuide(){ document.getElementById('tlGuideRows').insertAdjacentHTML('beforeend', tlGuideRow({})); }
+async function tlSaveGuides(){
+  const msg = document.getElementById('tlGuideMsg');
+  const guides = [...document.querySelectorAll('#tlGuideRows .tl-guide')].map(r => ({ name: r.querySelector('.tlg-name').value, role: r.querySelector('.tlg-role').value, phone: r.querySelector('.tlg-phone').value }));
+  try{
+    await apiFetch('/trip-live/' + encodeURIComponent(tlTripId) + '/guides', { method: 'PUT', body: JSON.stringify({ guides }) });
+    msg.textContent = '✓ ' + t('dd.saved'); msg.className = 'da-msg is-saved';
+  }catch(err){ msg.textContent = err.message; msg.className = 'da-msg is-error'; }
+}
+function tlKind(){
+  const f = document.getElementById('tlForm'); if(!f) return;
+  const status = f.kind.value === 'status';
+  f.querySelector('.tl-status-field').classList.toggle('hidden', !status);
+  f.querySelector('.tl-text-label').textContent = t(status ? 'tl.note' : 'tl.message');
+  f.text.placeholder = t(status ? 'tl.notePh' : 'tl.messagePh');
+}
+function tlWhen(){
+  const f = document.getElementById('tlForm'); if(!f) return;
+  const later = f.when.value === 'later';
+  f.sendAt.classList.toggle('hidden', !later);
+  f.querySelector('.tl-tz').classList.toggle('hidden', !later);
+  document.getElementById('tlSendBtn').textContent = (later ? '⏰ ' : '📣 ') + t(later ? 'tl.schedule' : 'tl.sendNow');
+}
+async function tlSend(e){
+  e.preventDefault();
+  const f = e.target, msg = document.getElementById('tlMsg');
+  const later = f.when.value === 'later';
+  const body = { kind: f.kind.value, statusKey: f.kind.value === 'status' ? f.statusKey.value : '', text: f.text.value.trim() };
+  if(later){
+    if(!f.sendAt.value){ msg.textContent = t('tl.pickTime'); msg.className = 'da-msg is-error'; return false; }
+    const at = new Date(f.sendAt.value);
+    if(at.getTime() <= Date.now()){ msg.textContent = t('tl.pastTime'); msg.className = 'da-msg is-error'; return false; }
+    body.sendAt = at.toISOString();
+  } else {
+    const what = body.kind === 'status' ? (body.statusKey ? ddLabel('tripStatus', body.statusKey) : body.text) : body.text;
+    if(what && !await ffConfirm(t('tl.confirmNow').replace('{n}', localizeNumber(tlData.travellers.accounts)).replace('{w}', what))) return false;
+  }
+  const btn = document.getElementById('tlSendBtn'); btn.disabled = true;
+  try{
+    const u = await apiFetch('/trip-live/' + encodeURIComponent(tlTripId) + '/updates', { method: 'POST', body: JSON.stringify(body) });
+    const nextAt = later ? new Date(f.sendAt.value).getTime() + 3600000 : null;
+    await tlOpen(tlTripId);
+    const m = document.getElementById('tlMsg');
+    m.textContent = '✓ ' + (u.state === 'sent' ? t('tl.doneNow').replace('{a}', localizeNumber(u.sentTo || 0)).replace('{d}', localizeNumber(u.devices || 0)) : t('tl.doneLater').replace('{t}', tlTime(u.sendAt)));
+    m.className = 'da-msg is-saved';
+    // Planning a day: keep "at a time" on, one hour after the last one.
+    if(later){ const f2 = document.getElementById('tlForm'); f2.when.value = 'later'; f2.querySelector('[name="when"][value="later"]').checked = true; f2.sendAt.value = tlLocalInput(nextAt); tlWhen(); }
+    renderTripLiveList();
+  }catch(err){ msg.textContent = err.message; msg.className = 'da-msg is-error'; btn.disabled = false; }
+  return false;
+}
+// Refresh only the trip list's counts (keeps the open trip).
+async function renderTripLiveList(){
+  try{
+    const trips = await apiFetch('/trip-live');
+    const sel = document.getElementById('tlTrip');
+    const today = new Date().toLocaleDateString('en-CA');
+    [...sel.options].forEach(o => { const x = trips.find(tr => tr._id === o.value); if(x) o.textContent = `${x.start <= today && x.end >= today ? '🟢 ' : ''}${loc(x.destination)}${x.tripNo ? ' #' + x.tripNo : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · 👤 ${localizeNumber(x.people)}${x.scheduled ? ' · ⏰ ' + localizeNumber(x.scheduled) : ''}`; });
+  }catch(e){}
+}
+async function tlDelete(id, waiting){
+  if(!await ffConfirm(t(waiting ? 'tl.cancelConfirm' : 'tl.removeConfirm'))) return;
+  try{ await apiFetch(`/trip-live/${encodeURIComponent(tlTripId)}/updates/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  catch(err){ alert(err.message); return; }
+  await tlOpen(tlTripId);
+  renderTripLiveList();
+}
+
+/* ---------- Client: "My trip now" (status, timeline, tour guides) ---------- */
+let tripNowTimer = null;
+async function renderClientTripNow(){
+  const card = document.getElementById('clientTripNowCard'), box = document.getElementById('clientTripNow');
+  if(!card || !session || session.type !== 'client') return;
+  let trips = [];
+  try{ trips = await apiFetch('/me/trip-now'); }catch(e){ trips = []; }
+  card.classList.toggle('hidden', !trips.length);
+  clearInterval(tripNowTimer);
+  if(!trips.length){ box.innerHTML = ''; return; }
+  if(!guidePlaces) await loadGuide(false);
+  const ago = (d) => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m < 1 ? t('tn.justNow') : m < 60 ? t('tn.minAgo').replace('{n}', localizeNumber(m)) : m < 1440 ? t('tn.hAgo').replace('{n}', localizeNumber(Math.round(m / 60))) : tlTime(d); };
+  const lbl = (u) => u.label ? (LANG === 'ar' ? u.label.ar : u.label.en) : '';
+  box.innerHTML = trips.map(tr => `
+    <div class="tn-trip">
+      <div class="tn-head"><b>${escapeHtml(loc(tr.destination))}</b><span class="ct-muted">${fmtDate(tr.start)} ${rarr()} ${fmtDate(tr.end)}</span></div>
+      ${tr.status ? `<div class="tn-now"><span class="tn-dot" aria-hidden="true"></span><div><span class="tn-now-l">${escapeHtml(t('tn.now'))}</span>
+          <b>${escapeHtml(lbl(tr.status) || t('tl.kStatus'))}</b>${tr.status.text ? `<span class="tn-note" dir="auto">${escapeHtml(tr.status.text)}</span>` : ''}
+          <span class="tn-ago">${escapeHtml(ago(tr.status.at))}</span></div></div>`
+        : `<p class="cd-meta">${escapeHtml(t('tn.noStatus'))}</p>`}
+      ${tr.guides.length ? `<div class="tn-guides"><h4>${escapeHtml(t('tl.guides'))}</h4>${tr.guides.map(g => `
+        <div class="tn-guide"><div><b dir="auto">${escapeHtml(g.name)}</b>${g.role ? `<span class="ct-muted" dir="auto">${escapeHtml(g.role)}</span>` : ''}<span class="mono ct-muted" dir="ltr">${escapeHtml(g.phone)}</span></div>
+          <div class="tn-guide-acts"><a class="btn btn-ghost tn-call" href="tel:${escapeAttr(g.phone)}">📞 ${escapeHtml(t('tn.call'))}</a>
+            <a class="btn tn-wa" href="${escapeAttr(waLink(g.phone, t('tn.waHello').replace('{t}', loc(tr.destination))))}" target="_blank" rel="noopener">${escapeHtml(t('tn.wa'))}</a></div></div>`).join('')}</div>` : ''}
+      ${tr.timeline.length ? `<details class="tn-timeline" ${tr.timeline.length <= 4 ? 'open' : ''}><summary>${escapeHtml(t('tn.timeline'))} (${localizeNumber(tr.timeline.length)})</summary>
+        <ol>${tr.timeline.map(u => `<li><span class="tn-t">${escapeHtml(tlTime(u.at))}</span><span>${u.kind === 'status' ? '🚌 <b>' + escapeHtml(lbl(u)) + '</b>' + (u.text ? ' — ' : '') : '✉️ '}<span dir="auto">${escapeHtml(u.text || '')}</span></span></li>`).join('')}</ol></details>` : ''}
+    </div>`).join('') + guideClientHtml();
+  // Keep it fresh while the page is open.
+  tripNowTimer = setInterval(() => { if(!document.hidden && document.getElementById('portal-client') && !document.getElementById('portal-client').classList.contains('hidden')) renderClientTripNow(); }, 60000);
+}
+
+/* ============================================================
+   MAKKAH & MADINAH GUIDE — places to visit, restaurants, hospitals, emergency numbers.
+   Clients on a trip: in "My trip now". Editors (Admin, "schedule", "tripUpdates"): Trip follow-up tab.
+   ============================================================ */
+const GUIDE_CATS = ['visit', 'restaurant', 'hospital'];
+const GUIDE_ICON = { visit: '🕌', restaurant: '🍽', hospital: '🏥', emergency: '🚨' };
+let guidePlaces = null, guideCity = 'makkah', guideCat = 'visit';
+const gName = (p) => (LANG === 'ar' ? (p.name.ar || p.name.en) : (p.name.en || p.name.ar)) || '';
+const gAbout = (p) => (p.about ? (LANG === 'ar' ? (p.about.ar || p.about.en) : (p.about.en || p.about.ar)) : '') || '';
+function guideMapUrl(p, city){
+  if(p.mapUrl) return p.mapUrl;
+  const c = (p.city === 'both' ? city : p.city) === 'madinah' ? 'المدينة المنورة' : 'مكة المكرمة';
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((p.name.ar || p.name.en) + ' ' + c);
+}
+async function loadGuide(all){
+  try{ guidePlaces = await apiFetch('/guide' + (all ? '?all=1' : '')); }catch(e){ guidePlaces = guidePlaces || []; }
+  return guidePlaces;
+}
+// Client: city switch, type chips, the places with Map / Call buttons; emergency numbers always on top.
+function guideClientHtml(){
+  const list = guidePlaces || [];
+  if(!list.length) return '';
+  const emergency = list.filter(p => p.category === 'emergency');
+  // A place of both cities that has branches shows only where it has a branch.
+  const branchesHere = (p) => (p.branches || []).filter(b => b.city === guideCity);
+  let here = list.filter(p => p.category === guideCat && (p.city === guideCity || p.city === 'both')
+    && !(p.city === 'both' && (p.branches || []).length && !branchesHere(p).length));
+  // "Nearest to me": the nearest first (a place = its nearest branch in this city); places without a location last.
+  const nearKm = (p) => { const br = branchesHere(p); const ds = (br.length ? br : [p]).map(kmTo).filter(d => d != null); return ds.length ? Math.min(...ds) : null; };
+  if(guideLoc) here = here.map(p => ({ p, d: nearKm(p) })).sort((a, b) => (a.d == null) - (b.d == null) || (a.d || 0) - (b.d || 0)).map(x => x.p);
+  return `
+    <div class="gd" id="clientGuide">
+      <div class="gd-top"><h4 class="gd-title">🗺 ${escapeHtml(t('gd.title'))}</h4>
+        ${guideLoc ? `<span class="gd-near-on">📍 ${escapeHtml(t('gd.sortedNear'))} <button type="button" class="rp-link" onclick="guideNearOff()">${escapeHtml(t('gd.nearOff'))}</button></span>`
+          : `<button type="button" class="btn gd-near" onclick="guideNearMe()">📍 ${escapeHtml(t('gd.near'))}</button>`}</div>
+      ${guideLocMsg ? `<p class="gd-loc-note">${escapeHtml(guideLocMsg)}</p>` : ''}
+      ${emergency.length ? `<div class="gd-emergency">${emergency.map(p => `<a class="gd-sos" href="tel:${escapeAttr(p.phone || '')}"><b class="mono">${escapeHtml(p.phone || '')}</b><span>${escapeHtml(gName(p))}</span></a>`).join('')}</div>` : ''}
+      <div class="gd-cities" role="tablist">${['makkah', 'madinah'].map(c => `<button type="button" role="tab" class="gd-city ${c === guideCity ? 'is-on' : ''}" onclick="guideCity='${c}'; guideRedraw()">${escapeHtml(t('gd.city.' + c))}</button>`).join('')}</div>
+      <div class="gd-cats">${GUIDE_CATS.map(k => `<button type="button" class="gd-cat ${k === guideCat ? 'is-on' : ''}" onclick="guideCat='${k}'; guideRedraw()">${GUIDE_ICON[k]} ${escapeHtml(t('gd.cat.' + k))}</button>`).join('')}</div>
+      ${here.length ? `<ul class="gd-list">${here.map(p => { const br = branchesHere(p); return `<li class="gd-item ${br.length ? 'has-branches' : ''}">
+          <div class="gd-info"><b dir="auto">${escapeHtml(gName(p))}</b>${gAbout(p) ? `<span dir="auto">${escapeHtml(gAbout(p))}</span>` : ''}
+            ${guideLoc && nearKm(p) != null ? `<span class="gd-dist">📍 ${escapeHtml(fmtKm(nearKm(p)))}</span>` : ''}
+            ${br.length ? `<span class="gd-count">${escapeHtml(t('gd.branchesN').replace('{n}', localizeNumber(br.length)))}</span>` : ''}</div>
+          ${br.length ? '' : `<div class="gd-acts"><a class="btn btn-ghost" href="${escapeAttr(guideMapUrl(p, guideCity))}" target="_blank" rel="noopener">📍 ${escapeHtml(t('gd.map'))}</a>
+            ${p.phone ? `<a class="btn btn-ghost" href="tel:${escapeAttr(p.phone)}">📞 ${escapeHtml(t('tn.call'))}</a>` : ''}</div>`}
+          ${br.length ? `<ul class="gd-branches">${(guideLoc ? [...br].sort((a, b) => (kmTo(a) == null) - (kmTo(b) == null) || (kmTo(a) || 0) - (kmTo(b) || 0)) : br).map(b => `<li><span dir="auto">${escapeHtml(gBranchLabel(b))}${kmTo(b) != null ? ` <span class="gd-dist">📍 ${escapeHtml(fmtKm(kmTo(b)))}</span>` : ''}</span>
+            <span class="gd-acts"><a class="btn btn-ghost" href="${escapeAttr(guideBranchMap(p, b))}" target="_blank" rel="noopener">📍 ${escapeHtml(t('gd.map'))}</a>
+              ${b.phone || p.phone ? `<a class="btn btn-ghost" href="tel:${escapeAttr(b.phone || p.phone)}">📞 ${escapeHtml(t('tn.call'))}</a>` : ''}</span></li>`).join('')}</ul>` : ''}
+        </li>`; }).join('')}</ul>`
+        : `<p class="cd-meta">${escapeHtml(t('gd.none'))}</p>`}
+    </div>`;
+}
+const gBranchLabel = (b) => (LANG === 'ar' ? (b.label.ar || b.label.en) : (b.label.en || b.label.ar)) || '';
+// A branch's own map link, else a Google Maps search for "<place> <branch> <city>".
+function guideBranchMap(p, b){
+  if(b.mapUrl) return b.mapUrl;
+  const c = b.city === 'madinah' ? 'المدينة المنورة' : 'مكة المكرمة';
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([(p.name.ar || p.name.en), (b.label.ar || b.label.en), c].join(' '));
+}
+function guideRedraw(){
+  const el = document.getElementById('clientGuide');
+  if(el) el.outerHTML = guideClientHtml();
+}
+
+// ---- editors (Trip follow-up tab) ----
+let guideEditId = null, guideAdminCity = '', guideAdminCat = '';
+async function renderGuideAdmin(){
+  const box = document.getElementById('guideAdmin');
+  if(!box) return;
+  await loadGuide(true);
+  const list = (guidePlaces || []).filter(p => (!guideAdminCity || p.city === guideAdminCity) && (!guideAdminCat || p.category === guideAdminCat));
+  const cityName = (c) => t(c === 'both' ? 'gd.both' : 'gd.city.' + c);
+  box.innerHTML = `
+    <div class="gd-admin-bar">
+      <select onchange="guideAdminCity=this.value; renderGuideAdmin()"><option value="">${escapeHtml(t('gd.allCities'))}</option>${['makkah', 'madinah', 'both'].map(c => `<option value="${c}" ${c === guideAdminCity ? 'selected' : ''}>${escapeHtml(cityName(c))}</option>`).join('')}</select>
+      <select onchange="guideAdminCat=this.value; renderGuideAdmin()"><option value="">${escapeHtml(t('gd.allTypes'))}</option>${[...GUIDE_CATS, 'emergency'].map(k => `<option value="${k}" ${k === guideAdminCat ? 'selected' : ''}>${GUIDE_ICON[k]} ${escapeHtml(t('gd.cat.' + k))}</option>`).join('')}</select>
+      <button type="button" class="btn btn-primary" onclick="guideEditId='new'; renderGuideAdmin()">+ ${escapeHtml(t('gd.add'))}</button>
+    </div>
+    ${guideEditId === 'new' ? guideFormHtml({ city: guideAdminCity || 'makkah', category: guideAdminCat || 'visit', name: {}, about: {} }) : ''}
+    <ul class="gd-admin-list">${list.map(p => guideEditId === p._id ? `<li>${guideFormHtml(p)}</li>` : `
+      <li class="gd-admin-item ${p.hidden ? 'is-hidden' : ''}">
+        <span class="gd-badge">${GUIDE_ICON[p.category]} ${escapeHtml(t('gd.cat.' + p.category))}</span><span class="gd-badge gd-badge-city">${escapeHtml(cityName(p.city))}</span>
+        <div class="gd-info"><b dir="auto">${escapeHtml(p.name.ar || p.name.en)}</b>${p.name.en && p.name.ar ? `<span class="ct-muted">${escapeHtml(p.name.en)}</span>` : ''}${p.phone ? `<span class="mono ct-muted" dir="ltr">${escapeHtml(p.phone)}</span>` : ''}</div>
+        ${p.category === 'emergency' ? '' : hasAt(p) || (p.branches || []).some(hasAt) ? `<span class="gd-badge gd-badge-loc" title="${escapeAttr(coordText(p))}">📍 ${escapeHtml(t('gd.hasLoc'))}</span>` : `<span class="gd-badge gd-badge-off">⚠ ${escapeHtml(t('gd.noLoc'))}</span>`}
+        ${(p.branches || []).length ? `<span class="gd-badge">🏬 ${escapeHtml(t('gd.branchesN').replace('{n}', localizeNumber(p.branches.length)))}</span>` : ''}
+        ${p.hidden ? `<span class="gd-badge gd-badge-off">${escapeHtml(t('gd.hiddenTag'))}</span>` : ''}
+        <span class="gd-admin-acts">
+          <button type="button" class="small-btn" onclick="guideEditId=${jsArg(p._id)}; renderGuideAdmin()">✏️ ${escapeHtml(t('admin.edit'))}</button>
+          <button type="button" class="small-btn" onclick="guideToggleHidden(${jsArg(p._id)})">${escapeHtml(t(p.hidden ? 'gd.show' : 'gd.hide'))}</button>
+          <button type="button" class="tl-del" onclick="guideDelete(${jsArg(p._id)})" title="${escapeAttr(t('admin.remove'))}">×</button>
+        </span></li>`).join('') || `<li class="cd-meta">${escapeHtml(t('gd.none'))}</li>`}</ul>`;
+}
+function guideFormHtml(p){
+  const opt = (v, cur, label) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+  return `<form class="gd-form" onsubmit="return guideSave(event, ${jsArg(p._id || '')})">
+    <div class="form-grid">
+      <div class="field"><label>${escapeHtml(t('gd.city'))}</label><select name="city">${['makkah', 'madinah', 'both'].map(c => opt(c, p.city, t(c === 'both' ? 'gd.both' : 'gd.city.' + c))).join('')}</select></div>
+      <div class="field"><label>${escapeHtml(t('gd.type'))}</label><select name="category">${[...GUIDE_CATS, 'emergency'].map(k => opt(k, p.category, GUIDE_ICON[k] + ' ' + t('gd.cat.' + k))).join('')}</select></div>
+      <div class="field"><label>${escapeHtml(t('gd.nameAr'))}</label><input name="nameAr" dir="rtl" maxlength="120" value="${escapeAttr(p.name.ar || '')}"></div>
+      <div class="field"><label>${escapeHtml(t('gd.nameEn'))}</label><input name="nameEn" dir="ltr" maxlength="120" value="${escapeAttr(p.name.en || '')}"></div>
+      <div class="field"><label>${escapeHtml(t('gd.aboutAr'))}</label><input name="aboutAr" dir="rtl" maxlength="400" value="${escapeAttr((p.about || {}).ar || '')}"></div>
+      <div class="field"><label>${escapeHtml(t('gd.aboutEn'))}</label><input name="aboutEn" dir="ltr" maxlength="400" value="${escapeAttr((p.about || {}).en || '')}"></div>
+      <div class="field"><label>${escapeHtml(t('gd.phone'))}</label><input name="phone" dir="ltr" maxlength="30" value="${escapeAttr(p.phone || '')}"></div>
+      <div class="field"><label>${escapeHtml(t('gd.mapUrl'))}</label><input name="mapUrl" dir="ltr" maxlength="500" placeholder="https://maps.app.goo.gl/…" value="${escapeAttr(p.mapUrl || '')}"><div class="role-note">${escapeHtml(t('gd.mapHint'))}</div></div>
+    </div>
+    <div class="field gd-loc"><label>📍 ${escapeHtml(t('gd.loc'))}</label>
+      <div class="gd-loc-row"><input name="coords" dir="ltr" maxlength="60" placeholder="21.4225, 39.8262" value="${escapeAttr(coordText(p))}">
+        <button type="button" class="small-btn" onclick="guideCoordsHere(this)">📍 ${escapeHtml(t('gd.locHereBtn'))}</button>
+        <button type="button" class="small-btn" onclick="guideCoordsFromLink(this)">🔗 ${escapeHtml(t('gd.locLinkBtn'))}</button></div>
+      <div class="role-note">${escapeHtml(t('gd.locHint'))} <span class="gd-loc-msg"></span></div></div>
+    <div class="gd-br-box">
+      <b>🏬 ${escapeHtml(t('gd.branches'))}</b> <span class="role-note">${escapeHtml(t('gd.branchesHint'))}</span>
+      <div class="gd-br-rows">${(p.branches || []).map(guideBranchRow).join('')}</div>
+      <button type="button" class="small-btn" onclick="this.previousElementSibling.insertAdjacentHTML('beforeend', guideBranchRow({ city: this.closest('form').city.value === 'madinah' ? 'madinah' : 'makkah', label: {} }))">+ ${escapeHtml(t('gd.addBranch'))}</button>
+    </div>
+    <div class="ct-form-actions"><button type="submit" class="btn btn-primary">${escapeHtml(t('da.save'))}</button>
+      <button type="button" class="btn btn-ghost" onclick="guideEditId=null; renderGuideAdmin()">${escapeHtml(t('ct.cancelEdit'))}</button><span class="da-msg"></span></div>
+  </form>`;
+}
+async function guideSave(e, id){
+  e.preventDefault();
+  const f = e.target, msg = f.querySelector('.da-msg');
+  const cur = id ? (guidePlaces || []).find(p => p._id === id) : null;
+  const body = { city: f.city.value, category: f.category.value, name: { ar: f.nameAr.value, en: f.nameEn.value }, about: { ar: f.aboutAr.value, en: f.aboutEn.value },
+    phone: f.phone.value, mapUrl: f.mapUrl.value, hidden: !!(cur && cur.hidden),
+    branches: [...f.querySelectorAll('.gd-br')].map(r => { const at = parseCoordText(r.querySelector('.gb-coords').value);
+      return { label: { ar: r.querySelector('.gb-ar').value, en: r.querySelector('.gb-en').value }, city: r.querySelector('.gb-city').value,
+        phone: r.querySelector('.gb-phone').value, mapUrl: r.querySelector('.gb-map').value, lat: at ? at.lat : '', lng: at ? at.lng : '' }; }) };
+  const at = parseCoordText(f.coords.value);
+  if(f.coords.value.trim() && !at){ msg.textContent = t('gd.badLoc'); msg.className = 'da-msg is-error'; return false; }
+  body.lat = at ? at.lat : ''; body.lng = at ? at.lng : '';
+  try{
+    await apiFetch('/guide' + (id ? '/' + encodeURIComponent(id) : ''), { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+    guideEditId = null;
+    renderGuideAdmin();
+  }catch(err){ msg.textContent = err.message; msg.className = 'da-msg is-error'; }
+  return false;
+}
+async function guideToggleHidden(id){
+  const p = (guidePlaces || []).find(x => x._id === id); if(!p) return;
+  try{ await apiFetch('/guide/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ ...p, hidden: !p.hidden }) }); }catch(err){ alert(err.message); }
+  renderGuideAdmin();
+}
+async function guideDelete(id){
+  if(!await ffConfirm(t('gd.deleteConfirm'))) return;
+  try{ await apiFetch('/guide/' + encodeURIComponent(id), { method: 'DELETE' }); }catch(err){ alert(err.message); }
+  renderGuideAdmin();
+}
+
+// One branch row in the guide editor: name (Arabic / English), city, phone, map link.
+function guideBranchRow(b){
+  b = b || {}; const l = b.label || {};
+  return `<div class="gd-br">
+    <input class="gb-ar" dir="rtl" maxlength="120" placeholder="${escapeAttr(t('gd.brAr'))}" value="${escapeAttr(l.ar || '')}">
+    <input class="gb-en" dir="ltr" maxlength="120" placeholder="${escapeAttr(t('gd.brEn'))}" value="${escapeAttr(l.en || '')}">
+    <select class="gb-city">${['makkah', 'madinah'].map(c => `<option value="${c}" ${c === (b.city || 'makkah') ? 'selected' : ''}>${escapeHtml(t('gd.city.' + c))}</option>`).join('')}</select>
+    <input class="gb-phone" dir="ltr" maxlength="30" placeholder="${escapeAttr(t('gd.phone'))}" value="${escapeAttr(b.phone || '')}">
+    <input class="gb-map" dir="ltr" maxlength="500" placeholder="${escapeAttr(t('gd.mapUrl'))}" value="${escapeAttr(b.mapUrl || '')}">
+    <input class="gb-coords" dir="ltr" maxlength="60" placeholder="${escapeAttr(t('gd.locShort'))}" value="${escapeAttr(coordText(b))}">
+    <button type="button" class="tl-del" onclick="this.closest('.gd-br').remove()" title="${escapeAttr(t('admin.remove'))}">×</button></div>`;
+}
+
+/* ---------- Guide: "Nearest to me" (the client's location) and locations in the editor ---------- */
+let guideLoc = null, guideLocMsg = '';
+const CITY_CENTER = { makkah: { lat: 21.4225, lng: 39.8262 }, madinah: { lat: 24.4672, lng: 39.6111 } };
+// Distance in km between two points on Earth.
+function kmBetween(a, b){
+  const R = 6371, r = (x) => x * Math.PI / 180;
+  const dLat = r(b.lat - a.lat), dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const hasAt = (x) => x && typeof x.lat === 'number' && typeof x.lng === 'number';
+const kmTo = (x) => (guideLoc && hasAt(x) ? kmBetween(guideLoc, x) : null);
+function fmtKm(km){
+  if(km == null) return '';
+  if(km < 1) return t('gd.m').replace('{n}', localizeNumber(Math.max(10, Math.round(km * 1000 / 10) * 10)));
+  return t('gd.km').replace('{n}', (km < 10 ? km.toFixed(1) : String(Math.round(km))).replace(/\d/g, d => localizeNumber(d)).replace('.', LANG === 'ar' ? '٫' : '.'));
+}
+function guideNearMe(){
+  guideLocMsg = '';
+  if(!('geolocation' in navigator)){ guideLocMsg = t('gd.locFail'); guideRedraw(); return; }
+  if(!window.isSecureContext && !IS_NATIVE){ guideLocMsg = t('gd.needHttps'); guideRedraw(); return; }
+  guideLocMsg = t('gd.locating'); guideRedraw();
+  navigator.geolocation.getCurrentPosition((pos) => {
+    guideLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    guideLocMsg = '';
+    // In (or near) Makkah or Madinah: show that city.
+    const dMk = kmBetween(guideLoc, CITY_CENTER.makkah), dMd = kmBetween(guideLoc, CITY_CENTER.madinah);
+    if(Math.min(dMk, dMd) < 100) guideCity = dMk < dMd ? 'makkah' : 'madinah';
+    guideRedraw();
+  }, (err) => {
+    guideLocMsg = t(err && err.code === 1 ? 'gd.locDenied' : 'gd.locFail');
+    guideRedraw();
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+}
+function guideNearOff(){ guideLoc = null; guideLocMsg = ''; guideRedraw(); }
+
+// Editor: "21.4225, 39.8262" (also with Arabic digits or an Arabic comma) → { lat, lng } / null.
+function parseCoordText(v){
+  const s = String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/،/g, ',');
+  const m = s.match(/(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)/);
+  if(!m) return null;
+  const lat = Number(m[1]), lng = Number(m[2]);
+  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+const coordText = (x) => hasAt(x) ? `${x.lat}, ${x.lng}` : '';
+function guideCoordsHere(btn){
+  const input = btn.closest('.gd-loc').querySelector('[name="coords"]'), msg = btn.closest('.gd-loc').querySelector('.gd-loc-msg');
+  if(!('geolocation' in navigator) || (!window.isSecureContext && !IS_NATIVE)){ msg.textContent = t('gd.needHttps'); return; }
+  msg.textContent = t('gd.locating');
+  navigator.geolocation.getCurrentPosition((pos) => {
+    input.value = `${pos.coords.latitude.toFixed(6)}, ${pos.coords.longitude.toFixed(6)}`;
+    msg.textContent = '✓ ' + t('gd.locHere');
+  }, (err) => { msg.textContent = t(err && err.code === 1 ? 'gd.locDenied' : 'gd.locFail'); }, { enableHighAccuracy: true, timeout: 15000 });
+}
+async function guideCoordsFromLink(btn){
+  const form = btn.closest('form'), input = btn.closest('.gd-loc').querySelector('[name="coords"]'), msg = btn.closest('.gd-loc').querySelector('.gd-loc-msg');
+  const url = form.mapUrl.value.trim();
+  if(!url){ msg.textContent = t('gd.pasteLinkFirst'); return; }
+  msg.textContent = '…';
+  try{
+    const at = await apiFetch('/guide/locate', { method: 'POST', body: JSON.stringify({ url }) });
+    input.value = `${at.lat}, ${at.lng}`;
+    msg.textContent = '✓ ' + t('gd.locFromLink');
+  }catch(err){ msg.textContent = err.message; }
 }

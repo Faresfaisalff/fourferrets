@@ -53,7 +53,7 @@ function contractSummary(c) {
 // `contract` (the most recent linked one) is kept for older callers.
 router.get('/:username', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
-  const user = await User.findOne({ username, role: 'client' }).select('username name email phone address');
+  const user = await User.findOne({ username, role: 'client' }).select('username name email phone address photo.at');
   if (!user) return res.status(404).json({ error: 'Client not found.' });
 
   // Contracts are Admin / Customer Service only, so Managers get the client and trips without them.

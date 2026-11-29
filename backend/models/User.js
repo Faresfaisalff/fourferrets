@@ -17,9 +17,15 @@ const UserSchema = new mongoose.Schema(
     // 'staff' = an employee, created only by the Admin (POST /api/staff), with their own access
     // (lib/permissions.js). The old department names are still accepted until migrated at start-up.
     role: { type: String, enum: ['client', 'staff', 'admin', 'manager', 'support', 'hr', 'sales', 'collection', 'accounting'], default: 'client' },
-    jobTitle: { type: String, trim: true }, // shown only, e.g. "Accountant" (no effect on access)
+    jobTitle: { type: String, trim: true }, // shown only, e.g. "Sales Manager" (no effect on access)
+    // Employees: their department and level, chosen from lists in the Staff tab (no effect on access).
+    // (department "collector" also puts them in the Collector list on contracts)
+    department: { type: String, enum: ['cs', 'sales', 'accounting', 'collector'] },
+    level: { type: String, enum: ['manager', 'employee'] },
     // false = the Admin stopped this employee's account; they can't log in.
     isApproved: { type: Boolean, default: true },
+    // Profile photo (private, saved encrypted under private-uploads/profiles/<user id>/; routes/photos.js).
+    photo: { file: String, mime: String, at: Date, by: String },
     // "Forgot password": only a hash of the emailed token is kept, valid for one hour, used once.
     resetTokenHash: String,
     resetExpires: Date

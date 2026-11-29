@@ -17,7 +17,7 @@ const ABOUT_LIST = [
 ];
 
 const LOCATIONS = [
-  {pin:{en:'Head Office',ar:'المركز الرئيسي'}, name:{en:'Mohsen Rashdy',ar:'محسن رشدي'}, addr:{en:'2 Mohsen Rashdy St., 8th District, opposite the Faculty of Al-Alsun, Nasr City, Cairo — 2nd & 3rd floor',ar:'٢ محسن رشدي المنطقه الثامنه امام معهد الالسن مدينة نصر القاهره الدور الثاني والثالث'}, mapUrl:'https://maps.app.goo.gl/wACmD2jTCCacccGS9?g_st=iw'},
+  {pin:{en:'Head office',ar:'المركز الرئيسي'}, name:{en:'Mohsen Rashdy',ar:'محسن رشدي'}, addr:{en:'2 Mohsen Rashdy St., 8th District, opposite the Faculty of Al-Alsun, Nasr City, Cairo — 2nd & 3rd floor',ar:'٢ محسن رشدي المنطقه الثامنه امام معهد الالسن مدينة نصر القاهره الدور الثاني والثالث'}, mapUrl:'https://maps.app.goo.gl/wACmD2jTCCacccGS9?g_st=iw'},
   {pin:{en:'Branch',ar:'فرع'}, name:{en:'Makram',ar:'مكرم'}, addr:{en:'1 Abdel Hamid Lotfy St., off Samir Abdel Raouf, Makram Ebeid Extension, Nasr City, Cairo',ar:'١ عبدالحميد لطفي من سمير عبدالرؤوف امتداد مكرم عبيد مدينة نصر القاهره'}, mapUrl:'https://maps.app.goo.gl/D67UkqPxrjbZG8sK8?g_st=iw'},
   {pin:{en:'Branch',ar:'فرع'}, name:{en:'Al-Alsun',ar:'الالسن'}, addr:{en:'2 Mohsen Rashdy St., 8th District, opposite the Faculty of Al-Alsun, Nasr City, Cairo — 4th floor',ar:'٢ محسن رشدي المنطقه الثامنه امام معهد الالسن مدينة نصر القاهره الدور الرابع'}, mapUrl:'https://maps.app.goo.gl/wACmD2jTCCacccGS9?g_st=iw'},
   {pin:{en:'Branch',ar:'فرع'}, name:{en:'Alexandria',ar:'اسكندرية'}, addr:{en:'650 Abu Qir St., Gianaclis, Alexandria',ar:'٦٥٠ ابوقير جناكليس'}, mapUrl:'https://www.google.com/maps/place/31%C2%B014%2736.3%22N+29%C2%B058%2712.3%22E/@31.2434202,29.9675019,17z/data=!3m1!4b1!4m4!3m3!8m2!3d31.2434202!4d29.9700768?entry=ttu'},
@@ -40,25 +40,25 @@ const FAQS = [
 const STRINGS = {
   en: {
     'nav.about':'About', 'nav.locations':'Locations', 'nav.schedule':'Schedule', 'nav.contact':'Contact', 'nav.portal':'Sign Up / Login',
-    'nav.login':'Log In', 'nav.signup':'Sign Up',
-    'hero.eyebrow':'Est. 2011 · Cairo, Egypt · Licensed Travel Agency',
-    'hero.title':'Four journeys.<br>One <em>promise</em> — <br>we handle the rest.',
+    'nav.login':'Log in', 'nav.signup':'Sign up',
+    'hero.eyebrow':'Est. 2011 · Cairo, Egypt · Licensed travel agency',
+    'hero.title':'Four journeys.<br>One <em>promise</em> — <br>we handle the rest',
     'hero.lede':'Four Ferrets designs and manages every detail of your trip — from Hajj and Umrah programs to leisure travel — with a written contract and a private portal to track it all.',
-    'hero.cta1':'Access My Account →', 'hero.cta2':'View Schedule',
-    'stats.founded':'Founded', 'stats.branches':'Branches in Egypt', 'stats.license':'Ministry of Tourism category', 'stats.licenseValue':'A', 'stats.rating':'Average Rating',
-    'about.tag':'About Us', 'about.heading':'A licensed agency built on trust since 2011.',
+    'hero.cta1':'Access my account →', 'hero.cta2':'View schedule',
+    'stats.founded':'Founded', 'stats.branches':'Branches in Egypt', 'stats.license':'Ministry of Tourism category', 'stats.licenseValue':'A', 'stats.rating':'Rating on Google',
+    'about.tag':'About us', 'about.heading':'A licensed agency built on trust since 2011',
     'about.p1':'Four Ferrets Travel was founded in 2011 in Nasr City, Cairo, and holds Egyptian Ministry of Tourism license No. 2283/2011 (Category A), licensed for religious tourism — Hajj and Umrah — as well as general leisure travel.',
     'about.p2':'Every client gets a dedicated consultant, a written contract with clear terms, and a private portal to track their itinerary, payments and gifts — no surprises, no chasing paperwork.',
     'about.stampLine':'Licensed Since 2011 · Cairo, Egypt',
-    'locations.tag':'Locations', 'locations.heading':'Come see us in person', 'locations.openMap':'Open Location',
+    'locations.tag':'Locations', 'locations.heading':'Come see us in person', 'locations.openMap':'Open location',
     'locations.sub':'Our consultants are available at every branch for walk-in planning sessions, contract signing, and document pickup.',
-    'schedule.tag':'Travel Schedule', 'schedule.heading':'Upcoming departures',
+    'schedule.tag':'Travel schedule', 'schedule.heading':'Upcoming departures',
     'schedule.sub':'Seats are limited on every escorted departure, including Hajj and Umrah groups. Sign in to the portal to check your own itinerary.',
     'testimonials.tag':'Kind Words', 'testimonials.heading':'From recent travelers',
     'faq.tag':'FAQ', 'faq.heading':'Good to know',
     'contact.tag':'Contact', 'contact.heading':"Let's plan something", 'contact.sub':"Tell us where you'd like to go — a consultant replies within one business day.",
-    'contact.phone':'Phone', 'contact.whatsapp':'WhatsApp', 'contact.email':'Email', 'contact.headoffice':'Head Office',
-    'contact.headofficeAddr':'12 El-Nozha St., Ard El-Golf, Nasr City, Cairo',
+    'contact.phone':'Phone', 'contact.whatsapp':'WhatsApp', 'contact.email':'Email', 'contact.headoffice':'Head office',
+    'contact.headofficeAddr':'2 Mohsen Roshdy St., Nasr City, Cairo',
     'contact.formName':'Full name', 'contact.formEmail':'Email', 'contact.formPhone':'Phone', 'contact.formMessage':'Message',
     'contact.formPlaceholder':"Tell us about the trip you're dreaming of...", 'contact.formSend':'Send Message',
     'contact.formSuccess':"Thanks — we've received your message and will reply within one business day.",
@@ -177,7 +177,7 @@ const STRINGS = {
     'ct.f.reportNo':'Report no.', 'ct.f.reportDate':'Report date', 'ct.f.deliveryDate':'Delivery date',
     'ct.f.idType':'ID type', 'ct.f.idNumber':'ID number', 'ct.f.phone1':'Phone 1', 'ct.f.phone2':'Phone 2', 'ct.f.phone3':'Phone 3',
     'ct.form.depColHint':'Leave empty if the whole deposit was paid.', 'ct.form.cashNote':'Cash contracts are paid in full, so the deposit equals the price.',
-    'ct.form.addRow':'+ Add row', 'ct.form.removeRow':'Remove row', 'ct.form.planCount':'No. of installments', 'ct.form.planAmount':'Amount of each',
+    'ct.form.addRow':'+ Add row', 'ct.form.removeRow':'Remove row', 'ct.form.planCount':'No. of installments', 'ct.form.planAmount':'Amount of each', 'intro.l1':'Hajj', 'intro.l2':'Umrah', 'intro.l3':'Travel', 'pf.title':'Profile photo', 'pf.add':'Add photo', 'pf.change':'Change photo', 'pf.remove':'Remove photo', 'pf.removeConfirm':'Remove this photo?', 'pf.bad':'This photo could not be read. Try another one (JPG or PNG).', 'ct.form.planCountBig':'This box is the number of installments (e.g. 12 or 36), not the money. Write the amount of each installment in the next box.',
     'ct.form.planTotal':'Installments total', 'ct.form.planShould':'price − deposit', 'ct.form.planInfo':'{n} installments, last one on {d}',
     'ct.f.umrahFeesTotal':'Umrah fees (total)', 'ct.f.umrahFeesPaid':'Umrah fees (paid)', 'ct.f.hajjUsed':'Hajj used', 'ct.f.hajjBalance':'Hajj balance',
     'ct.form.ownerHint':'Leave empty to use your own username.',
@@ -265,7 +265,7 @@ const STRINGS = {
     'bk.travName':'Traveller name', 'bk.travNamePh':'Name of traveller {n}', 'bk.allOf':'Tick {x} for everyone',
     'bk.x.breakfast':'Breakfast', 'bk.x.lunch':'Lunch', 'bk.x.dinner':'Dinner', 'bk.x.train':'Train', 'bk.x.visa':'Visa, flight & barcode',
     'bk.fees':'Fees', 'bk.totalFees':'Total extra fees', 'cr.extras':'Extras',
-    'offers.tag':'Offers', 'offers.heading':'Special offers', 'offers.sub':'Limited-time deals on Hajj, Umrah and leisure trips.', 'offers.more':'Learn more',
+    'offers.tag':'Offers', 'offers.heading':'Special offers', 'offers.sub':'Limited-time deals on Hajj, Umrah and leisure trips', 'offers.more':'Learn more',
     'admin.tabOffers':'Offers',
     'of.new':'New offer', 'of.edit':'Edit offer', 'of.titleEn':'Title (English)', 'of.titleAr':'Title (Arabic)',
     'of.textEn':'Text (English)', 'of.textAr':'Text (Arabic)', 'of.badgeEn':'Badge (English), e.g. -20%', 'of.badgeAr':'Badge (Arabic)',
@@ -312,11 +312,11 @@ const STRINGS = {
     'nav.about':'من نحن', 'nav.locations':'الفروع', 'nav.schedule':'برنامج الرحلات', 'nav.contact':'تواصل معنا', 'nav.portal':'تسجيل الدخول / حساب جديد',
     'nav.login':'تسجيل الدخول', 'nav.signup':'حساب جديد',
     'hero.eyebrow':'تأسست ٢٠١١ · القاهرة، مصر · وكالة سياحة مرخصة',
-    'hero.title':'أربع رحلات.<br>وعد <em>واحد</em> — <br>نحن نتولى الباقي.',
+    'hero.title':'أربع رحلات.<br>وعد <em>واحد</em> — <br>نحن نتولى الباقي',
     'hero.lede':'فور فيرتس تصمم وتدير كل تفاصيل رحلتك — من برامج الحج والعمرة إلى السياحة الترفيهية — بعقد مكتوب وبوابة خاصة لمتابعة كل شيء.',
     'hero.cta1':'الدخول إلى حسابي ←', 'hero.cta2':'مشاهدة برنامج الرحلات',
-    'stats.founded':'تأسست', 'stats.branches':'فرع في مصر', 'stats.license':'فئة ترخيص وزارة السياحة', 'stats.licenseValue':'أ', 'stats.rating':'متوسط التقييم',
-    'about.tag':'من نحن', 'about.heading':'وكالة مرخصة قائمة على الثقة منذ ٢٠١١.',
+    'stats.founded':'تأسست', 'stats.branches':'فرع في مصر', 'stats.license':'فئة ترخيص وزارة السياحة', 'stats.licenseValue':'أ', 'stats.rating':'التقييم على جوجل',
+    'about.tag':'من نحن', 'about.heading':'وكالة مرخصة قائمة على الثقة منذ ٢٠١١',
     'about.p1':'تأسست شركة فور فيرتس للسياحة عام ٢٠١١ بمدينة نصر، القاهرة، وتحمل ترخيص وزارة السياحة المصرية رقم ٢٢٨٣ لسنة ٢٠١١ (فئة أ)، ومرخصة للسياحة الدينية — الحج والعمرة — بالإضافة إلى السياحة العامة.',
     'about.p2':'كل عميل يحصل على مستشار مخصص، وعقد مكتوب بشروط واضحة، وبوابة خاصة لمتابعة برنامج رحلته ومدفوعاته وهداياه — بلا مفاجآت وبلا جري وراء الأوراق.',
     'about.stampLine':'مرخصة منذ ٢٠١١ · القاهرة، مصر',
@@ -328,7 +328,7 @@ const STRINGS = {
     'faq.tag':'أسئلة شائعة', 'faq.heading':'معلومات مفيدة',
     'contact.tag':'تواصل معنا', 'contact.heading':'لنخطط لشيء مميز', 'contact.sub':'أخبرنا إلى أين تريد الذهاب — سيرد عليك مستشار خلال يوم عمل واحد.',
     'contact.phone':'الهاتف', 'contact.whatsapp':'واتساب', 'contact.email':'البريد الإلكتروني', 'contact.headoffice':'المقر الرئيسي',
-    'contact.headofficeAddr':'١٢ شارع النزهة، أرض الجولف، مدينة نصر، القاهرة',
+    'contact.headofficeAddr':'٢ شارع محسن رشدي، مدينة نصر، القاهرة',
     'contact.formName':'الاسم بالكامل', 'contact.formEmail':'البريد الإلكتروني', 'contact.formPhone':'رقم الهاتف', 'contact.formMessage':'رسالتك',
     'contact.formPlaceholder':'أخبرنا عن الرحلة التي تحلم بها...', 'contact.formSend':'إرسال الرسالة',
     'contact.formSuccess':'شكرًا — تم استلام رسالتك وسنرد عليك خلال يوم عمل واحد.',
@@ -447,7 +447,7 @@ const STRINGS = {
     'ct.f.reportNo':'رقم التقرير', 'ct.f.reportDate':'تاريخ التقرير', 'ct.f.deliveryDate':'تاريخ التسليم',
     'ct.f.idType':'نوع الهوية', 'ct.f.idNumber':'رقم الهوية', 'ct.f.phone1':'هاتف ١', 'ct.f.phone2':'هاتف ٢', 'ct.f.phone3':'هاتف ٣',
     'ct.form.depColHint':'اتركه فارغًا إذا تم دفع المقدم بالكامل.', 'ct.form.cashNote':'عقود الكاش مدفوعة بالكامل، لذلك المقدم يساوي السعر.',
-    'ct.form.addRow':'+ إضافة صف', 'ct.form.removeRow':'حذف الصف', 'ct.form.planCount':'عدد الأقساط', 'ct.form.planAmount':'قيمة القسط',
+    'ct.form.addRow':'+ إضافة صف', 'ct.form.removeRow':'حذف الصف', 'ct.form.planCount':'عدد الأقساط', 'ct.form.planAmount':'قيمة القسط', 'intro.l1':'حج', 'intro.l2':'عمرة', 'intro.l3':'سياحة', 'pf.title':'الصورة الشخصية', 'pf.add':'إضافة صورة', 'pf.change':'تغيير الصورة', 'pf.remove':'حذف الصورة', 'pf.removeConfirm':'حذف هذه الصورة؟', 'pf.bad':'تعذّر قراءة الصورة. جرّب صورة أخرى (JPG أو PNG).', 'ct.form.planCountBig':'هذه الخانة لعدد الأقساط (مثل 12 أو 36) وليست للمبلغ. اكتب قيمة القسط في الخانة التالية.',
     'ct.form.planTotal':'إجمالي الأقساط', 'ct.form.planShould':'السعر − المقدم', 'ct.form.planInfo':'{n} قسط، آخرها في {d}',
     'ct.f.umrahFeesTotal':'رسوم العمرة (الإجمالي)', 'ct.f.umrahFeesPaid':'رسوم العمرة (المدفوع)', 'ct.f.hajjUsed':'الحج المستخدم', 'ct.f.hajjBalance':'رصيد الحج',
     'ct.form.ownerHint':'اتركه فارغًا لاستخدام اسم المستخدم الخاص بك.',
@@ -535,7 +535,7 @@ const STRINGS = {
     'bk.travName':'اسم المسافر', 'bk.travNamePh':'اسم المسافر {n}', 'bk.allOf':'تحديد {x} للجميع',
     'bk.x.breakfast':'إفطار', 'bk.x.lunch':'غداء', 'bk.x.dinner':'عشاء', 'bk.x.train':'قطار', 'bk.x.visa':'تأشيرة وطيران وباركود',
     'bk.fees':'الرسوم', 'bk.totalFees':'إجمالي الرسوم الإضافية', 'cr.extras':'الإضافات',
-    'offers.tag':'العروض', 'offers.heading':'عروض خاصة', 'offers.sub':'عروض لفترة محدودة على الحج والعمرة والرحلات السياحية.', 'offers.more':'اعرف المزيد',
+    'offers.tag':'العروض', 'offers.heading':'عروض خاصة', 'offers.sub':'عروض لفترة محدودة على الحج والعمرة والرحلات السياحية', 'offers.more':'اعرف المزيد',
     'admin.tabOffers':'العروض',
     'of.new':'عرض جديد', 'of.edit':'تعديل العرض', 'of.titleEn':'العنوان (إنجليزي)', 'of.titleAr':'العنوان (عربي)',
     'of.textEn':'النص (إنجليزي)', 'of.textAr':'النص (عربي)', 'of.badgeEn':'الشارة (إنجليزي)، مثل -20%', 'of.badgeAr':'الشارة (عربي)',
@@ -1669,4 +1669,178 @@ Object.assign(STRINGS.ar, {
   'cs.selected': '{n} محدد', 'cs.selectAll': 'تحديد كل النتائج ({n})', 'cs.clear': 'إلغاء التحديد', 'cs.selectPage': 'تحديد هذه الصفحة',
   'cs.assign': 'تعيين', 'cs.confirm': 'تسليم {n} عقد إلى {c}؟', 'cs.confirmClear': 'إزالة المحصّل من {n} عقد؟',
   'cs.done': '{n} عقد أصبحت مع {c}.', 'cs.nobody': 'بدون محصّل'
+});
+
+Object.assign(STRINGS.en, {
+  'del.title': 'Delete my account', 'del.btn': 'Delete my account',
+  'del.hint': 'Your login and website data (chat, notifications, saved trips) are deleted. Your contracts and bookings stay with Four Ferrets as company records.',
+  'del.confirm': 'Delete your account for good? This cannot be undone.', 'del.done': 'Your account was deleted.',
+  'app.offline': 'No internet connection. Check your connection and try again.'
+});
+Object.assign(STRINGS.ar, {
+  'del.title': 'حذف حسابي', 'del.btn': 'حذف حسابي',
+  'del.hint': 'سيتم حذف تسجيل الدخول وبياناتك على الموقع (المحادثات والإشعارات والرحلات المحفوظة). تبقى عقودك وحجوزاتك لدى فور فيريتس كسجلات للشركة.',
+  'del.confirm': 'حذف حسابك نهائيًا؟ لا يمكن التراجع عن ذلك.', 'del.done': 'تم حذف حسابك.',
+  'app.offline': 'لا يوجد اتصال بالإنترنت. تحقق من الاتصال وحاول مرة أخرى.'
+});
+
+Object.assign(STRINGS.en, {
+  'st.department': 'Department', 'st.level': 'Level', 'st.chooseDept': '— Choose the department —', 'st.chooseLevel': '— Choose the level —',
+  'st.positionNeeded': "Choose the employee's department and level.", 'st.oldTitle': 'Before: "{t}". Choose the department and level, then save.',
+  'dept.cs': 'Customer Service', 'dept.sales': 'Sales', 'dept.accounting': 'Accounting', 'dept.collector': 'Collector',
+  'lvl.manager': 'Manager', 'lvl.employee': 'Employee'
+});
+Object.assign(STRINGS.ar, {
+  'st.department': 'القسم', 'st.level': 'المستوى', 'st.chooseDept': '— اختر القسم —', 'st.chooseLevel': '— اختر المستوى —',
+  'st.positionNeeded': 'اختر قسم الموظف ومستواه.', 'st.oldTitle': 'سابقًا: "{t}". اختر القسم والمستوى ثم احفظ.',
+  'dept.cs': 'خدمة العملاء', 'dept.sales': 'المبيعات', 'dept.accounting': 'الحسابات', 'dept.collector': 'التحصيل',
+  'lvl.manager': 'مدير', 'lvl.employee': 'موظف'
+});
+
+Object.assign(STRINGS.en, {
+  'ts.office': 'Meeting at the office',
+  'ts.airport': 'At the airport',
+  'ts.flight': 'Flight took off',
+  'ts.arrivedJeddah': 'Arrived in Jeddah',
+  'ts.arrivedMadinahAirport': 'Arrived at Madinah airport',
+  'ts.busMakkah': 'On the bus to Makkah',
+  'ts.hotelMakkah': 'Arrived at the hotel in Makkah',
+  'ts.umrah': 'Performing Umrah',
+  'ts.haram': 'Prayer at the Grand Mosque',
+  'ts.ziyaratMakkah': 'Visiting the holy sites of Makkah',
+  'ts.rest': 'Free time / rest',
+  'ts.busMadinah': 'On the bus to Madinah',
+  'ts.hotelMadinah': 'Arrived at the hotel in Madinah',
+  'ts.rawdah': 'Visiting the Rawdah',
+  'ts.uhud': 'Going to Mount Uhud',
+  'ts.quba': 'Visiting Quba Mosque',
+  'ts.ziyaratMadinah': 'Visiting the holy sites of Madinah',
+  'ts.checkout': 'Hotel check-out',
+  'ts.busAirport': 'On the bus to the airport',
+  'ts.flightHome': 'Flight home took off',
+  'ts.arrivedHome': 'Arrived home safely',
+  'tl.tab': 'Trip follow-up', 'tl.title': 'Trip follow-up',
+  'tl.hint': "Send the trip's status or a message to every client on it, now or at a time you choose (it is sent automatically). Clients see it on their page with the tour guides' numbers.",
+  'tl.noTrips': 'No current or coming trips.', 'tl.people': '{n} travellers', 'tl.bookings': '{n} bookings', 'tl.accounts': '{n} with a website account',
+  'tl.withNotif': '{n} get notifications', 'tl.sendTitle': 'Send to everyone on the trip', 'tl.kStatus': 'Trip status', 'tl.kMessage': 'Message',
+  'tl.status': 'Status', 'tl.chooseStatus': '— Choose the status (or write it below) —', 'tl.note': 'Note (optional)', 'tl.notePh': 'e.g. The bus leaves from the hotel gate at 9:00',
+  'tl.message': 'Message', 'tl.messagePh': 'Write the message to the travellers…', 'tl.now': 'Send now', 'tl.later': 'At a time',
+  'tl.tz': "Times are this device's time.", 'tl.sendNow': 'Send now', 'tl.schedule': 'Schedule',
+  'tl.pickTime': 'Choose the date and time.', 'tl.pastTime': 'Choose a time that has not passed yet.',
+  'tl.confirmNow': 'Send "{w}" now to the {n} client account(s) on this trip?', 'tl.doneNow': 'Sent to {a} client account(s) ({d} device(s) notified).',
+  'tl.doneLater': 'Scheduled for {t}. It will be sent automatically.', 'tl.guides': 'Tour guides', 'tl.guidesHint': 'Clients on the trip see these numbers with Call and WhatsApp buttons.',
+  'tl.addGuide': 'Add a guide', 'tl.gName': 'Name', 'tl.gRole': 'Role (e.g. Trip leader)', 'tl.gPhone': 'Mobile (+966… or 01…)',
+  'tl.waiting': 'Scheduled', 'tl.noWaiting': 'Nothing scheduled.', 'tl.sent': 'Sent', 'tl.noSent': 'Nothing sent yet.', 'tl.sending': 'sending…',
+  'tl.reached': '{a} account(s), {d} device(s)', 'tl.cancel': 'Cancel', 'tl.remove': 'Remove from the clients\u2019 page',
+  'tl.cancelConfirm': 'Cancel this scheduled update? It will not be sent.', 'tl.removeConfirm': 'Remove this update from the clients\u2019 page? (The notification was already sent.)',
+  'tn.title': 'My trip now', 'tn.now': 'Now', 'tn.noStatus': 'Updates from your tour guide will appear here during the trip.', 'tn.call': 'Call', 'tn.wa': 'WhatsApp',
+  'tn.timeline': 'All updates', 'tn.justNow': 'just now', 'tn.minAgo': '{n} min ago', 'tn.hAgo': '{n} h ago', 'tn.waHello': 'Hello, I am on the {t} trip with Four Ferrets.',
+  'da.x.tripUpdates': 'Trip follow-up: send trip statuses and messages to travellers, and set the tour guides', 'da.sum.x.tripUpdates': 'Trip follow-up',
+  'dd.l.tripStatus': 'Trip statuses', 'dd.w.tripStatus': 'Sent to travellers during a trip (Trip follow-up tab).'
+});
+Object.assign(STRINGS.ar, {
+  'ts.office': 'التجمع في مقر الشركة',
+  'ts.airport': 'في المطار',
+  'ts.flight': 'أقلعت الطائرة',
+  'ts.arrivedJeddah': 'الوصول إلى جدة',
+  'ts.arrivedMadinahAirport': 'الوصول إلى مطار المدينة',
+  'ts.busMakkah': 'في الباص إلى مكة المكرمة',
+  'ts.hotelMakkah': 'الوصول إلى فندق مكة',
+  'ts.umrah': 'أداء مناسك العمرة',
+  'ts.haram': 'الصلاة في المسجد الحرام',
+  'ts.ziyaratMakkah': 'زيارة المزارات في مكة',
+  'ts.rest': 'وقت حر / راحة',
+  'ts.busMadinah': 'في الباص إلى المدينة المنورة',
+  'ts.hotelMadinah': 'الوصول إلى فندق المدينة',
+  'ts.rawdah': 'زيارة الروضة الشريفة',
+  'ts.uhud': 'التوجه إلى جبل أحد',
+  'ts.quba': 'زيارة مسجد قباء',
+  'ts.ziyaratMadinah': 'زيارة المزارات في المدينة',
+  'ts.checkout': 'مغادرة الفندق',
+  'ts.busAirport': 'في الباص إلى المطار',
+  'ts.flightHome': 'إقلاع طائرة العودة',
+  'ts.arrivedHome': 'الوصول بحمد الله',
+  'tl.tab': 'متابعة الرحلات', 'tl.title': 'متابعة الرحلات',
+  'tl.hint': 'أرسل حالة الرحلة أو رسالة لكل العملاء على الرحلة، الآن أو في موعد تختاره (تُرسل تلقائيًا). يراها العملاء في صفحتهم مع أرقام المشرفين.',
+  'tl.noTrips': 'لا توجد رحلات حالية أو قادمة.', 'tl.people': '{n} مسافر', 'tl.bookings': '{n} حجز', 'tl.accounts': '{n} لديهم حساب على الموقع',
+  'tl.withNotif': '{n} تصلهم الإشعارات', 'tl.sendTitle': 'إرسال لكل من على الرحلة', 'tl.kStatus': 'حالة الرحلة', 'tl.kMessage': 'رسالة',
+  'tl.status': 'الحالة', 'tl.chooseStatus': '— اختر الحالة (أو اكتبها بالأسفل) —', 'tl.note': 'ملاحظة (اختياري)', 'tl.notePh': 'مثال: الباص يتحرك من باب الفندق الساعة ٩:٠٠',
+  'tl.message': 'الرسالة', 'tl.messagePh': 'اكتب الرسالة للمسافرين…', 'tl.now': 'إرسال الآن', 'tl.later': 'في موعد',
+  'tl.tz': 'المواعيد بتوقيت هذا الجهاز.', 'tl.sendNow': 'إرسال الآن', 'tl.schedule': 'جدولة',
+  'tl.pickTime': 'اختر التاريخ والوقت.', 'tl.pastTime': 'اختر وقتًا لم يمر بعد.',
+  'tl.confirmNow': 'إرسال "{w}" الآن إلى {n} حساب عميل على هذه الرحلة؟', 'tl.doneNow': 'تم الإرسال إلى {a} حساب عميل ({d} جهاز وصله الإشعار).',
+  'tl.doneLater': 'تمت الجدولة في {t}. سيُرسل تلقائيًا.', 'tl.guides': 'مشرفو الرحلة', 'tl.guidesHint': 'يرى العملاء على الرحلة هذه الأرقام مع زر اتصال وزر واتساب.',
+  'tl.addGuide': 'إضافة مشرف', 'tl.gName': 'الاسم', 'tl.gRole': 'الدور (مثال: مشرف الرحلة)', 'tl.gPhone': 'الموبايل (+966… أو 01…)',
+  'tl.waiting': 'مجدولة', 'tl.noWaiting': 'لا يوجد شيء مجدول.', 'tl.sent': 'تم إرسالها', 'tl.noSent': 'لم يُرسل شيء بعد.', 'tl.sending': 'جارٍ الإرسال…',
+  'tl.reached': '{a} حساب، {d} جهاز', 'tl.cancel': 'إلغاء', 'tl.remove': 'حذف من صفحة العملاء',
+  'tl.cancelConfirm': 'إلغاء هذا التحديث المجدول؟ لن يُرسل.', 'tl.removeConfirm': 'حذف هذا التحديث من صفحة العملاء؟ (الإشعار وصل بالفعل.)',
+  'tn.title': 'رحلتي الآن', 'tn.now': 'الآن', 'tn.noStatus': 'ستظهر هنا تحديثات مشرف الرحلة أثناء الرحلة.', 'tn.call': 'اتصال', 'tn.wa': 'واتساب',
+  'tn.timeline': 'كل التحديثات', 'tn.justNow': 'الآن', 'tn.minAgo': 'منذ {n} د', 'tn.hAgo': 'منذ {n} س', 'tn.waHello': 'السلام عليكم، أنا على رحلة {t} مع فور فيريتس.',
+  'da.x.tripUpdates': 'متابعة الرحلات: إرسال حالة الرحلة ورسائل للمسافرين وتحديد المشرفين', 'da.sum.x.tripUpdates': 'متابعة الرحلات',
+  'dd.l.tripStatus': 'حالات الرحلة', 'dd.w.tripStatus': 'تُرسل للمسافرين أثناء الرحلة (تبويب متابعة الرحلات).'
+});
+
+Object.assign(STRINGS.en, {
+  'gd.title': 'Makkah & Madinah guide', 'gd.city.makkah': 'Makkah', 'gd.city.madinah': 'Madinah', 'gd.both': 'Both cities',
+  'gd.cat.visit': 'Places to visit', 'gd.cat.restaurant': 'Restaurants', 'gd.cat.hospital': 'Hospitals', 'gd.cat.emergency': 'Emergency',
+  'gd.map': 'Map', 'gd.none': 'Nothing here yet.', 'gd.add': 'Add a place', 'gd.allCities': 'All cities', 'gd.allTypes': 'All types',
+  'gd.hide': 'Hide', 'gd.show': 'Show', 'gd.hiddenTag': 'Hidden from clients', 'gd.city': 'City', 'gd.type': 'Type',
+  'gd.nameAr': 'Name (Arabic)', 'gd.nameEn': 'Name (English)', 'gd.aboutAr': 'Short note (Arabic)', 'gd.aboutEn': 'Short note (English)',
+  'gd.phone': 'Phone (optional)', 'gd.mapUrl': 'Google Maps link (optional)', 'gd.mapHint': 'Empty = the Map button searches Google Maps for the name.',
+  'gd.deleteConfirm': 'Delete this place from the guide?',
+  'gd.adminHint': 'Places to visit, restaurants, hospitals and emergency numbers. Clients on a trip see them in "My trip now" with Map and Call buttons. Check the starter list and add your own places near the hotels.'
+});
+Object.assign(STRINGS.ar, {
+  'gd.title': 'دليل مكة والمدينة', 'gd.city.makkah': 'مكة المكرمة', 'gd.city.madinah': 'المدينة المنورة', 'gd.both': 'المدينتان',
+  'gd.cat.visit': 'أماكن للزيارة', 'gd.cat.restaurant': 'مطاعم', 'gd.cat.hospital': 'مستشفيات', 'gd.cat.emergency': 'طوارئ',
+  'gd.map': 'الخريطة', 'gd.none': 'لا يوجد شيء هنا بعد.', 'gd.add': 'إضافة مكان', 'gd.allCities': 'كل المدن', 'gd.allTypes': 'كل الأنواع',
+  'gd.hide': 'إخفاء', 'gd.show': 'إظهار', 'gd.hiddenTag': 'مخفي عن العملاء', 'gd.city': 'المدينة', 'gd.type': 'النوع',
+  'gd.nameAr': 'الاسم (عربي)', 'gd.nameEn': 'الاسم (إنجليزي)', 'gd.aboutAr': 'نبذة قصيرة (عربي)', 'gd.aboutEn': 'نبذة قصيرة (إنجليزي)',
+  'gd.phone': 'الهاتف (اختياري)', 'gd.mapUrl': 'رابط خرائط جوجل (اختياري)', 'gd.mapHint': 'إذا تُرك فارغًا يبحث زر الخريطة عن الاسم في خرائط جوجل.',
+  'gd.deleteConfirm': 'حذف هذا المكان من الدليل؟',
+  'gd.adminHint': 'أماكن للزيارة ومطاعم ومستشفيات وأرقام الطوارئ. يراها العملاء على الرحلة في "رحلتي الآن" مع زر الخريطة وزر الاتصال. راجع القائمة المبدئية وأضف أماكنك القريبة من الفنادق.'
+});
+
+Object.assign(STRINGS.en, {
+  'gd.branches': 'Branches', 'gd.branchesHint': 'For a chain with several branches: each branch with its own city, phone and map link.',
+  'gd.addBranch': 'Add a branch', 'gd.branchesN': '{n} branch(es)', 'gd.brAr': 'Branch name (Arabic), e.g. فرع العزيزية', 'gd.brEn': 'Branch name (English)'
+});
+Object.assign(STRINGS.ar, {
+  'gd.branches': 'الفروع', 'gd.branchesHint': 'لسلسلة لها عدة فروع: لكل فرع مدينته وهاتفه ورابط الخريطة.',
+  'gd.addBranch': 'إضافة فرع', 'gd.branchesN': '{n} فرع', 'gd.brAr': 'اسم الفرع (عربي)، مثال: فرع العزيزية', 'gd.brEn': 'اسم الفرع (إنجليزي)'
+});
+
+Object.assign(STRINGS.en, {
+  'gd.near': 'Nearest to me', 'gd.sortedNear': 'Nearest to you first', 'gd.nearOff': 'Turn off', 'gd.locating': 'Finding your location…',
+  'gd.locDenied': 'Location is off for this site/app. Allow location in your phone settings to see the nearest places.',
+  'gd.locFail': 'Your location could not be found. Try again outside or near a window.',
+  'gd.needHttps': 'Your location works on the secure site (https) and in the app.',
+  'gd.km': '{n} km', 'gd.m': '{n} m', 'gd.hasLoc': 'Location', 'gd.noLoc': 'No location',
+  'gd.loc': 'Location on the map (latitude, longitude)', 'gd.locShort': 'Location (lat, lng)', 'gd.locHereBtn': 'Where I am now', 'gd.locLinkBtn': 'From the map link',
+  'gd.locHint': 'Used for "Nearest to me". Standing at the place? Press "Where I am now". Or paste its Google Maps link above and press "From the map link".',
+  'gd.locHere': 'Your current location was added.', 'gd.locFromLink': 'Location read from the map link.', 'gd.pasteLinkFirst': 'Paste the Google Maps link first.',
+  'gd.badLoc': 'Check the location: two numbers like 21.4225, 39.8262'
+});
+Object.assign(STRINGS.ar, {
+  'gd.near': 'الأقرب إليّ', 'gd.sortedNear': 'الأقرب إليك أولًا', 'gd.nearOff': 'إيقاف', 'gd.locating': 'جارٍ تحديد موقعك…',
+  'gd.locDenied': 'الموقع مغلق لهذا الموقع/التطبيق. اسمح بالوصول للموقع من إعدادات الهاتف لرؤية الأماكن الأقرب.',
+  'gd.locFail': 'تعذّر تحديد موقعك. حاول مرة أخرى في مكان مفتوح أو قرب نافذة.',
+  'gd.needHttps': 'تحديد الموقع يعمل على الموقع الآمن (https) وفي التطبيق.',
+  'gd.km': '{n} كم', 'gd.m': '{n} م', 'gd.hasLoc': 'الموقع', 'gd.noLoc': 'بدون موقع',
+  'gd.loc': 'الموقع على الخريطة (خط العرض، خط الطول)', 'gd.locShort': 'الموقع (عرض، طول)', 'gd.locHereBtn': 'مكاني الآن', 'gd.locLinkBtn': 'من رابط الخريطة',
+  'gd.locHint': 'يُستخدم لزر "الأقرب إليّ". واقف في المكان؟ اضغط "مكاني الآن". أو الصق رابط خرائط جوجل بالأعلى واضغط "من رابط الخريطة".',
+  'gd.locHere': 'تمت إضافة موقعك الحالي.', 'gd.locFromLink': 'تمت قراءة الموقع من رابط الخريطة.', 'gd.pasteLinkFirst': 'الصق رابط خرائط جوجل أولًا.',
+  'gd.badLoc': 'راجع الموقع: رقمان مثل 21.4225, 39.8262'
+});
+
+// Short "nothing here" messages (no extra explanations).
+Object.assign(STRINGS.en, {
+  'dash.noTrips': 'No trips booked yet.', 'dash.chatEmpty': 'No messages yet.', 'ct.noContracts': 'No contracts yet.',
+  'rm.none': 'No shared rooms on this trip yet.', 'up.none': 'Nothing left to collect.', 'of.none': 'No offers yet.',
+  'hj.noSeasonStaff': 'No Hajj season yet.', 'bu.none': 'No backups yet.', 'tn.noStatus': 'No updates yet.'
+});
+Object.assign(STRINGS.ar, {
+  'dash.noTrips': 'لا توجد رحلات محجوزة بعد.', 'dash.chatEmpty': 'لا توجد رسائل بعد.', 'ct.noContracts': 'لا توجد عقود بعد.',
+  'rm.none': 'لا توجد غرف مشتركة على هذه الرحلة بعد.', 'up.none': 'لا يوجد شيء للتحصيل.', 'of.none': 'لا توجد عروض بعد.',
+  'hj.noSeasonStaff': 'لا يوجد موسم حج بعد.', 'bu.none': 'لا توجد نسخ بعد.', 'tn.noStatus': 'لا توجد تحديثات بعد.'
 });

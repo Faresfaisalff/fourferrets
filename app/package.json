@@ -1,0 +1,25 @@
+{
+  "name": "four-ferrets-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Four Ferrets phone app (App Store / Google Play). The website's files inside a Capacitor app; it talks to the live server.",
+  "scripts": {
+    "build": "node build-www.js",
+    "sync": "node build-www.js && npx cap sync",
+    "icons": "npx @capacitor/assets generate --iconBackgroundColor \"#f3eee1\" --splashBackgroundColor \"#f3eee1\"",
+    "android": "node build-www.js && npx cap sync android && npx cap open android",
+    "android:test": "node android-test.js",
+    "ios": "node build-www.js && npx cap sync ios && npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.10",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.10",
+    "@capacitor/ios": "^7.6.10",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.10"
+  }
+}

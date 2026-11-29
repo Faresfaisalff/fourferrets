@@ -22,6 +22,24 @@
 <link rel="stylesheet" href="vendor/lenis.css">
 </head>
 <body>
+<!-- App opening animation (phone app / home-screen app only). Runs once, then removes itself. -->
+<script>
+  (function(){
+    var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    if(native || standalone) document.documentElement.classList.add('ff-intro-on');
+  })();
+</script>
+<div class="ff-intro" id="ffIntro" aria-hidden="true" onclick="ffIntroEnd()">
+  <div class="ff-intro-stage">
+    <span class="ff-intro-ring r1"></span>
+    <span class="ff-intro-ring r2"></span>
+    <span class="ff-intro-dot"></span>
+    <div class="ff-intro-logo"><img src="assets/logo.webp" alt=""></div>
+  </div>
+  <div class="ff-intro-name">Four <b>Ferrets</b></div>
+  <div class="ff-intro-line"><span data-i18n="intro.l1">Hajj</span><i></i><span data-i18n="intro.l2">Umrah</span><i></i><span data-i18n="intro.l3">Travel</span></div>
+</div>
 
 
 <nav class="nav">
@@ -75,6 +93,7 @@
   <div class="modal-box">
     <button class="modal-close" onclick="closeModal('accountSettingsModal')">&times;</button>
     <h3 data-i18n="settings.title">Account Settings</h3>
+    <div class="field" id="setPhotoBox"></div>
     <form onsubmit="return saveMyProfile(event)">
       <div class="field"><label data-i18n="portal.fullname">Full name</label><input type="text" id="set-name" required></div>
       <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="set-email" required></div>
@@ -97,6 +116,18 @@
       <button type="submit" class="btn btn-ghost" style="width:100%; justify-content:center;" data-i18n="settings.changePasswordBtn">Update Password</button>
       <div class="auth-error" id="settingsPasswordMsg"></div>
     </form>
+
+    <!-- Clients: delete their own account (required by the App Store and Google Play) -->
+    <div id="deleteAccountBox" class="hidden">
+      <hr class="section-divider">
+      <h4 style="font-family:var(--serif); margin:0 0 8px; color:var(--red);" data-i18n="del.title">Delete my account</h4>
+      <p class="role-note" data-i18n="del.hint" style="margin:0 0 12px;">Your login and website data (chat, notifications, saved trips) are deleted. Your contracts and bookings stay with Four Ferrets as company records.</p>
+      <form onsubmit="return deleteMyAccount(event)">
+        <div class="field"><label data-i18n="settings.currentPassword">Current password</label><input type="password" id="del-password" required autocomplete="current-password"></div>
+        <button type="submit" class="btn del-btn" style="width:100%; justify-content:center;" data-i18n="del.btn">Delete my account</button>
+        <div class="auth-error" id="deleteAccountMsg"></div>
+      </form>
+    </div>
   </div>
 </div>
 
@@ -187,7 +218,7 @@
     <div class="stat"><b data-num="2011">2011</b><span data-i18n="stats.founded">Founded</span></div>
     <div class="stat"><b data-num="5">5</b><span data-i18n="stats.branches">Branches in Egypt</span></div>
     <div class="stat"><b data-i18n="stats.licenseValue">A</b><span data-i18n="stats.license">Ministry License Cat.</span></div>
-    <div class="stat"><b data-num="4.9★">4.9★</b><span data-i18n="stats.rating">Average Rating</span></div>
+    <div class="stat"><b data-num="4.9">4.9</b><span data-i18n="stats.rating">Average Rating</span></div>
   </div>
 
   <!-- Offers & adverts (managed by the Admin; hidden when there are none) -->
@@ -260,7 +291,8 @@
     </div>
   </section>
 
-  <section class="block" id="testimonials">
+  <!-- Hidden until real client reviews are added -->
+  <section class="block hidden" id="testimonials">
     <div class="block-inner">
       <div class="section-head">
         <div>
@@ -294,7 +326,7 @@
           <li><span><span class="ci-label" data-i18n="contact.phone">Phone</span><a href="tel:+201033221266">+20 103 322 1266</a></span></li>
           <li><span><span class="ci-label" data-i18n="contact.whatsapp">WhatsApp</span><a href="https://wa.me/201033221266" target="_blank" rel="noopener">+20 103 322 1266</a></span></li>
           <li><span><span class="ci-label" data-i18n="contact.email">Email</span><a href="mailto:info@fourferrets.net">info@fourferrets.net</a></span></li>
-          <li><span><span class="ci-label" data-i18n="contact.headoffice">Head Office</span><span data-i18n="contact.headofficeAddr">12 El-Nozha St., Ard El-Golf, Nasr City, Cairo</span></span></li>
+          <li><span><span class="ci-label" data-i18n="contact.headoffice">Head office</span><span data-i18n="contact.headofficeAddr">2 Mohsen Roshdy St., Nasr City, Cairo</span></span></li>
         </ul>
         <div class="social-row">
           <a href="https://www.facebook.com/four.ferrets.travels/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 22v-8h2.7l.4-3.2h-3.1V8.8c0-.9.3-1.6 1.6-1.6h1.7V4.3c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.4V14h2.8v8h3.3z"/></svg> Facebook</a>
@@ -370,6 +402,11 @@
     <!-- CLIENT DASHBOARD -->
     <div id="portal-client" class="hidden">
       <div id="clientCountdown"></div>
+      <!-- During a trip: the latest status, every update and the tour guides -->
+      <div class="dash-card tn-card hidden" id="clientTripNowCard">
+        <h3>🚌 <span data-i18n="tn.title">My trip now</span></h3>
+        <div id="clientTripNow"></div>
+      </div>
       <div class="dash-grid">
         <div class="dash-card">
           <h3>📄 <span data-i18n="dash.myContract">My Contract</span></h3>
@@ -404,6 +441,7 @@
         <button class="admin-tab hidden" id="tabBtn-chat" data-i18n="support.conversations" onclick="switchAdminTab('chat')">Conversations</button>
         <button class="admin-tab hidden" id="tabBtn-reservations" data-i18n="admin.tabReservations" onclick="switchAdminTab('reservations')">Reservations</button>
         <button class="admin-tab hidden" id="tabBtn-schedule" data-i18n="admin.tabSchedule" onclick="switchAdminTab('schedule')">Schedule</button>
+        <button class="admin-tab hidden" id="tabBtn-triplive" data-i18n="tl.tab" onclick="switchAdminTab('triplive')">Trip follow-up</button>
         <button class="admin-tab hidden" id="tabBtn-inbox" data-i18n="admin.tabInbox" onclick="switchAdminTab('inbox')">Inbox</button>
         <button class="admin-tab hidden" id="tabBtn-offers" data-i18n="admin.tabOffers" onclick="switchAdminTab('offers')">Offers</button>
         <button class="admin-tab hidden" id="tabBtn-hajj" data-i18n="hj.tab" onclick="switchAdminTab('hajj')">Hajj</button>
@@ -576,6 +614,22 @@
         <div class="dash-card hidden" id="allBookingsCard">
           <h3 data-i18n="admin.reservationsHeading">Client Reservations</h3>
           <div id="adminReservationsList"></div>
+        </div>
+      </div>
+
+      <!-- Trip follow-up: statuses and messages to everyone on a trip (now or scheduled) + tour guides -->
+      <div class="admin-panel" id="adminPanelTriplive">
+        <div class="dash-card tl-pick">
+          <h3>🚌 <span data-i18n="tl.title">Trip follow-up</span></h3>
+          <p class="role-note" data-i18n="tl.hint" style="margin:-8px 0 12px;">Send the trip's status or a message to every client on it, now or at a time you choose (it is sent automatically). Clients see it on their page with the tour guides' numbers.</p>
+          <select id="tlTrip" onchange="tlOpen(this.value)"></select>
+        </div>
+        <div id="tlBody"></div>
+        <!-- Makkah & Madinah guide that clients on a trip see -->
+        <div class="dash-card" id="guideAdminCard">
+          <h3>🗺 <span data-i18n="gd.title">Makkah &amp; Madinah guide</span></h3>
+          <p class="role-note" data-i18n="gd.adminHint" style="margin:-8px 0 12px;">Places to visit, restaurants, hospitals and emergency numbers. Clients on a trip see them in "My trip now" with Map and Call buttons. Check the starter list and add your own places near the hotels.</p>
+          <div id="guideAdmin"></div>
         </div>
       </div>
 
@@ -753,7 +807,8 @@
           <form id="createHrForm" onsubmit="return createStaffAccount(event)" autocomplete="off">
             <div class="form-grid">
               <div class="field"><label data-i18n="portal.fullname">Full name</label><input type="text" id="hr-name" required></div>
-              <div class="field"><label data-i18n="st.position">Position</label><input type="text" id="hr-job" maxlength="60" required data-i18n-placeholder="st.positionPh" placeholder="e.g. Customer Service, Accountant, Sales"></div>
+              <div class="field"><label data-i18n="st.department">Department</label><select id="hr-dept" class="st-dept-select" required></select></div>
+              <div class="field"><label data-i18n="st.level">Level</label><select id="hr-level" class="st-level-select" required></select></div>
               <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="hr-username" required pattern="[A-Za-z0-9._\-]{3,30}" autocomplete="off"></div>
               <div class="field">
                 <label data-i18n="portal.password">Password</label>

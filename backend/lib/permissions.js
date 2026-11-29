@@ -64,6 +64,7 @@ const ROW_FIELDS = {
 //  Bookings:   reserve (book trips for clients), discount (ask for discounts), payment (record payments),
 //              bookings (see every booking and cancel bookings)
 //  Other:      reports, hajj (Hajj applications), schedule (manage trips), clients (client accounts),
+//              tripUpdates (tour guides: trip follow-up — statuses and messages to everyone on a trip),
 //              chat (answer client conversations), inbox (contact-form messages)
 //  Jobs that used to be Admin-only, now given per employee:
 //              approve (approve/decline client self-bookings),
@@ -73,7 +74,7 @@ const ROW_FIELDS = {
 //              prices (extras prices + shared-room size), offers (website offers), hajjSeasons (Hajj seasons + draw),
 //              deletePayments (remove recorded payments, undo extensions), backups (make/download backups)
 const EXTRAS = ['import', 'export', 'link', 'summary', 'installments', 'collector', 'assignCollector', 'reserve', 'discount', 'payment', 'bookings',
-  'reports', 'hajj', 'schedule', 'clients', 'chat', 'inbox',
+  'reports', 'hajj', 'schedule', 'tripUpdates', 'clients', 'chat', 'inbox',
   'approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'prices', 'offers', 'hajjSeasons', 'deletePayments', 'backups'];
 
 const NONE = { read: false, add: false, edit: 'none', sections: [] };

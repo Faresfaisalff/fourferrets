@@ -30,6 +30,8 @@ const ScheduleSchema = new mongoose.Schema(
     price: { type: Number, default: 0 },
     // Trip details from the old system (TripeNo, EgyptAir / SaudiArabiaAir, MekkaHotel, MadeenaHotel, ...).
     tripNo: { type: String, trim: true },
+    // Tour guides on the trip: clients call them or send a WhatsApp from "My trip now".
+    guides: { type: [{ _id: false, name: { type: String, trim: true }, phone: { type: String, trim: true }, role: { type: String, trim: true } }], default: undefined },
     airline: { type: String, trim: true },   // 'egyptair', 'saudia' or any name
     flight: { type: String, trim: true },    // flight numbers / times, free text
     hotelsLevel: Number,                     // stars

@@ -12,6 +12,11 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 
 // Any account that isn't a client or the Admin is an employee ('staff', or an older role name).
 const EMPLOYEE = { role: { $nin: ['client', 'admin'] } };
+// Departments and levels (the Staff tab lists). jobTitle is kept as the English name for older screens.
+const DEPARTMENTS = { cs: 'Customer Service', sales: 'Sales', accounting: 'Accounting', collector: 'Collector' };
+const LEVELS = { manager: 'Manager', employee: 'Employee' };
+const titleOf = (d, l) => `${DEPARTMENTS[d]} ${LEVELS[l]}`;
+
 // Kept identical to the rule in auth.js.
 const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
 
@@ -19,21 +24,22 @@ router.use(requireAuth, requireRole('admin'));
 
 // GET /api/staff → every employee with their position and access.
 router.get('/', wrap(async (req, res) => {
-  const users = await User.find(EMPLOYEE).select('username name email phone address isApproved jobTitle createdAt').sort({ createdAt: -1 }).lean();
+  const users = await User.find(EMPLOYEE).select('username name email phone address isApproved jobTitle department level createdAt').sort({ createdAt: -1 }).lean();
   const out = [];
   for (const u of users) {
-    out.push({ username: u.username, name: u.name, email: u.email, phone: u.phone, address: u.address, jobTitle: u.jobTitle || '', active: u.isApproved !== false, createdAt: u.createdAt, access: await accessFor(u.username) });
+    out.push({ username: u.username, name: u.name, email: u.email, phone: u.phone, address: u.address, jobTitle: u.jobTitle || '', department: u.department || '', level: u.level || '', active: u.isApproved !== false, createdAt: u.createdAt, access: await accessFor(u.username) });
   }
   res.json(out);
 }));
 
-// POST /api/staff { name, username, password, email, phone, jobTitle, access }
+// POST /api/staff { name, username, password, email, phone, department, level, access }
 router.post('/', wrap(async (req, res) => {
-  let { name, username, password, email, phone, jobTitle, access } = req.body || {};
+  let { name, username, password, email, phone, department, level, access } = req.body || {};
   if (!name || !username || !password || !email || !phone) {
     return res.status(400).json({ error: 'Name, username, password, email and phone are all required.' });
   }
-  if (!String(jobTitle || '').trim()) return res.status(400).json({ error: "Write the employee's position (e.g. Customer Service, Accountant)." });
+  if (!DEPARTMENTS[department]) return res.status(400).json({ error: "Choose the employee's department.", field: 'department' });
+  if (!LEVELS[level]) return res.status(400).json({ error: "Choose the employee's level (Manager or Employee).", field: 'level' });
   if (!STRONG_PASSWORD_REGEX.test(String(password))) {
     return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
   }
@@ -48,7 +54,7 @@ router.post('/', wrap(async (req, res) => {
   const user = await User.create({
     username, passwordHash: await bcrypt.hash(String(password), 10),
     name: String(name).trim(), email: String(email).trim(), phone: String(phone).trim(),
-    jobTitle: String(jobTitle || '').trim().slice(0, 60) || undefined,
+    department, level, jobTitle: titleOf(department, level),
     role: 'staff', isApproved: true
   });
   const saved = await saveAccess(username, access || {}, req.user.username);
@@ -69,7 +75,13 @@ router.patch('/:username', wrap(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'Employee not found.' });
   const b = req.body || {};
   ['name', 'email', 'phone', 'address'].forEach((k) => { if (b[k] !== undefined && String(b[k]).trim()) user[k] = String(b[k]).trim(); });
-  if (b.jobTitle !== undefined) user.jobTitle = String(b.jobTitle || '').trim().slice(0, 60) || undefined;
+  if (b.department !== undefined || b.level !== undefined) {
+    const d = b.department !== undefined ? b.department : user.department;
+    const l = b.level !== undefined ? b.level : user.level;
+    if (!DEPARTMENTS[d]) return res.status(400).json({ error: "Choose the employee's department.", field: 'department' });
+    if (!LEVELS[l]) return res.status(400).json({ error: "Choose the employee's level (Manager or Employee).", field: 'level' });
+    user.department = d; user.level = l; user.jobTitle = titleOf(d, l);
+  }
   if (b.active !== undefined) user.isApproved = !!b.active; // a stopped account can't log in
   if (b.password) {
     if (!STRONG_PASSWORD_REGEX.test(String(b.password))) return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
@@ -84,7 +96,8 @@ router.patch('/:username', wrap(async (req, res) => {
 // DELETE /api/staff/:username - removes the account and its access
 router.delete('/:username', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
-  await User.deleteOne({ username, ...EMPLOYEE });
+  const gone = await User.findOneAndDelete({ username, ...EMPLOYEE }).select('_id').lean();
+  if (gone) await require('./photos').removePhotosOf(gone._id);
   await removeAccess(username);
   forgetEmployee(username);
   res.json({ success: true });

@@ -297,8 +297,9 @@ router.get('/next-ref', canCreate, wrap(async (req, res) => {
 // for the Collector list on contracts. [{ username, name }]
 async function collectorList() {
   const all = await require('../lib/permissions').loadAll();
+  // Ticked "Collector" in their access, or in the Collector department as an employee.
   const names = Object.entries(all).filter(([, a]) => a.collector).map(([u]) => u);
-  const users = await User.find({ username: { $in: names }, role: { $nin: ['client', 'admin'] }, isApproved: { $ne: false } }).select('username name').lean();
+  const users = await User.find({ $or: [{ username: { $in: names } }, { department: 'collector', level: 'employee' }], role: { $nin: ['client', 'admin'] }, isApproved: { $ne: false } }).select('username name').lean();
   return users.map((u) => ({ username: u.username, name: u.name || u.username })).sort((a, b) => COLLATOR.compare(a.name, b.name));
 }
 router.get('/collectors', wrap(async (req, res) => { res.json(await collectorList()); }));
@@ -603,7 +604,7 @@ router.get('/:contractNo', wrap(async (req, res) => {
   const sections = visibleSections(req.perms, req.user, c);
   let linkedAccount = null, suggested = [];
   if (sections.includes('account')) {
-    if (c.username) linkedAccount = await User.findOne({ username: c.username }).select('username name phone email').lean();
+    if (c.username) linkedAccount = await User.findOne({ username: c.username }).select('username name phone email photo.at').lean();
     suggested = await suggestedAccounts(c);
   }
   // Gift guests that came with this contract (each pays only ticket, visa and barcode).
