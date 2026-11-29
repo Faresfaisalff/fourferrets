@@ -368,7 +368,7 @@
         </div>
 
         <div class="auth-panel active" id="panelLogin">
-          <form onsubmit="return handleLogin(event)">
+          <form onsubmit="return handleLogin(event)" data-testid="login-form">
             <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="li-username" dir="ltr" required autocomplete="username"></div>
             <div class="field"><label data-i18n="portal.password">Password</label><input type="password" id="li-password" required autocomplete="current-password"></div>
             <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;" data-i18n="portal.loginBtn">Log In</button>

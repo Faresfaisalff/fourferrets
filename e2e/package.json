@@ -1,0 +1,13 @@
+{
+  "name": "four-ferrets-e2e",
+  "private": true,
+  "description": "End-to-end (click-through) tests for the website, with fake data only. See README.md.",
+  "scripts": {
+    "test": "playwright test",
+    "test:repeat": "playwright test --repeat-each=3",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}

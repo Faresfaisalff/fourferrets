@@ -42,3 +42,8 @@ key.properties
 # Tool folders (Claude Code working copies, editor settings)
 .claude/worktrees/
 .idea/
+
+# End-to-end tests: run passwords, results and reports (never committed)
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/
