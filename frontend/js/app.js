@@ -55,8 +55,11 @@ const FF_ICONS = {
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1"/>',
-  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/>'
 };
+// Static icons in the page: <i data-ico="name"></i> becomes the line icon.
+function fillStaticIcons(){ document.querySelectorAll('i[data-ico]').forEach(el => { el.outerHTML = ico(el.getAttribute('data-ico')); }); }
 function ico(name){ return `<svg class="ff-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${FF_ICONS[name] || ''}</svg>`; }
 const NATIVE_PLATFORM = IS_NATIVE && typeof window.Capacitor.getPlatform === 'function' ? window.Capacitor.getPlatform() : '';
 if(IS_NATIVE) document.documentElement.classList.add('is-app', 'is-native', 'is-' + NATIVE_PLATFORM);
@@ -136,6 +139,8 @@ async function apiFetch(path, options = {}){
     clearStoredAuth();
     session = null;
     renderPortal();
+    // Outside the employee's working hours: say why they were logged out.
+    if(data && data.offHours){ const box = document.getElementById('loginError'); if(box) box.textContent = offHoursText(data.workHours); }
   }
 
   // An account that still has its temporary login goes to the "choose your own login" screen.
@@ -531,6 +536,9 @@ async function setupStaffPortal(){
   Object.entries(tabs).forEach(([tab, on]) => { const btn = document.getElementById('tabBtn-' + tab); if(btn) btn.classList.toggle('hidden', !on); });
   document.getElementById('staffNoAccess').classList.toggle('hidden', Object.values(tabs).some(Boolean));
   document.getElementById('allBookingsCard').classList.toggle('hidden', !canPower('bookings'));
+  // After a page refresh: back to the tab that was open (if still allowed).
+  if(restoreTab && tabs[restoreTab]) switchAdminTab(restoreTab);
+  restoreTab = null;
   // Stay on the open tab if allowed, else go to the first allowed one.
   const open = document.querySelector('#portal-admin .admin-panel.active');
   const openTab = open ? open.id.replace('adminPanel', '').toLowerCase() : '';
@@ -922,7 +930,7 @@ async function handleLogin(e){
     session = { type: data.user.role, username: data.user.username, displayName: data.user.name, position: data.user.position || '', department: data.user.department || '', level: data.user.level || '' };
     renderPortal();
   }catch(err){
-    errBox.textContent = err.message || t('err.loginFailed');
+    errBox.textContent = err.data && err.data.offHours ? offHoursText(err.data.workHours) : (err.message || t('err.loginFailed'));
   }
   return false;
 }
@@ -4754,7 +4762,7 @@ function ncRecalc(e){
   const endEl = ncInput('endOfContract');
   if(!endEl.dataset.touched) endEl.value = (start && years > 0) ? minusOneDayStr(addMonthsStr(start, Math.round(years * 12))) : '';
   const umrahEl = ncInput('umrahCount');
-  if(!umrahEl.dataset.touched) umrahEl.value = nights > 0 ? Math.floor(nights / 10) : '';
+  if(!umrahEl.dataset.touched) umrahEl.value = nights > 0 ? Math.floor(nights / 9) : '';
 
   const price = ncNum('purchasePrice') || 0;
   if(form.classList.contains('is-cash')){ ncInput('deposit').value = price || ''; }
@@ -4944,12 +4952,13 @@ function editScheduleEntry(s){
   scSet('sc-dest', d.en || d.ar); scSet('sc-dest-ar', d.ar && d.ar !== d.en ? d.ar : '');
   scSet('sc-desc', ds.en || ds.ar); scSet('sc-desc-ar', ds.ar && ds.ar !== ds.en ? ds.ar : '');
   scSet('sc-start', s.start); scSet('sc-end', s.end); scSet('sc-seats', s.seats || 0);
+  // Old trips of another length: the length must be picked again (9 or 18).
+  scSet('sc-nights', [9, 18].includes(Number(s.tripNights)) ? s.tripNights : '');
   scSet('sc-tripno', s.tripNo); scSet('sc-airline', s.airline); scSet('sc-flight', s.flight); scSet('sc-level', s.hotelsLevel);
   const mk = s.makkah || {}, md = s.madinah || {};
   scSet('sc-mk-nights', mk.nights); scSet('sc-mk-from', mk.from);
   scSet('sc-md-nights', md.nights); scSet('sc-md-from', md.from);
   drawScPhotos();
-  scSet('sc-nights', s.nights);
   scUpdateNights();
   document.getElementById('scheduleFormTitle').textContent = t('admin.editDeparture');
   document.getElementById('scheduleSubmitBtn').textContent = t('admin.saveDeparture');
@@ -4968,15 +4977,14 @@ function cancelScheduleEdit(){
   document.getElementById('scheduleCancelBtn').classList.add('hidden');
 }
 
-// "Nights of the trip" shows what will be used when left empty: Makkah + Madinah nights, or the days between the dates.
+// Trips are always 9 or 18 nights: the return date is the depart date + the length chosen.
 function scUpdateNights(){
-  const el = document.getElementById('sc-nights');
-  if(!el) return;
-  const hotels = (Number(scVal('sc-mk-nights')) || 0) + (Number(scVal('sc-md-nights')) || 0);
-  const s = scVal('sc-start'), e = scVal('sc-end');
-  const days = s && e ? Math.round((new Date(e) - new Date(s)) / 86400000) : 0;
-  const auto = hotels || (days > 0 ? days : 0);
-  el.placeholder = auto ? t('sc.nightsAuto').replace('{n}', auto) : '';
+  const s = scVal('sc-start'), n = Number(scVal('sc-nights'));
+  if(s && (n === 9 || n === 18)){
+    const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n);
+    scSet('sc-end', d.toISOString().slice(0, 10));
+  } else scSet('sc-end', '');
+  const e = scVal('sc-end');
   const h = document.getElementById('sc-hijri');
   if(h) h.textContent = [fmtHijri(s), fmtHijri(e)].filter(Boolean).join(' ' + rarr() + ' ');
 }
@@ -6512,6 +6520,7 @@ function accessSummary(p){
 async function renderAdminStaff(){
   const box = document.getElementById('adminStaffList');
   if(!box || !isAdminUser()) return;
+  drawNewStaffHours();
   try{ [staffList] = await Promise.all([apiFetch('/staff'), loadStaffOptions()]); }
   catch(err){ box.innerHTML = `<p class="auth-error">${escapeHtml(err.message)}</p>`; return; }
   const newBox = document.getElementById('hr-access');
@@ -6532,6 +6541,7 @@ function staffRowHtml(s){
         <span class="role-badge st-position ${s.level === 'manager' ? 'is-manager' : ''}">${escapeHtml(staffPosition(s) || t('st.noPosition'))}</span>
         ${s.builtIn ? `<span class="role-badge">${escapeHtml(t('st.builtIn'))}</span>` : ''}
         ${s.active ? '' : `<span class="role-badge st-stopped">${escapeHtml(t('st.stopped'))}</span>`}
+        ${s.workHours ? `<span class="st-hours ct-muted">${ico('clock')} ${escapeHtml(workHoursLabel(s.workHours))}</span>` : ''}
       </div>
       <div class="st-sum">${sum.length ? sum.map(x => `<span class="st-chip">${escapeHtml(x)}</span>`).join('') : `<span class="ct-muted">${escapeHtml(t('da.sum.none'))}</span>`}</div>
       <div class="st-actions">
@@ -6631,6 +6641,44 @@ async function saveStaffAccess(key){
   }catch(err){ msg.textContent = err.message; msg.className = 'da-msg is-error'; }
 }
 
+/* ---- Working hours (Admin sets them per employee; the server enforces them, Egypt time) ---- */
+const WH_DAYS = [6, 0, 1, 2, 3, 4, 5]; // Saturday first, as the week runs in Egypt
+function fmtHM(hm){
+  if(!hm) return '';
+  const [h, m] = hm.split(':').map(Number);
+  const d = new Date(2000, 0, 1, h, m);
+  return d.toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : 'en-US', { hour: 'numeric', minute: '2-digit' });
+}
+function workHoursLabel(wh){
+  if(!wh || !wh.from) return '';
+  const days = wh.days && wh.days.length && wh.days.length < 7 ? ' · ' + WH_DAYS.filter(d => wh.days.includes(d)).map(d => t('wh.d' + d)).join(LANG === 'ar' ? '، ' : ', ') : '';
+  return `${fmtHM(wh.from)} ${rarr()} ${fmtHM(wh.to)}${days}`;
+}
+function offHoursText(wh){
+  return wh && wh.from ? t('wh.off').replace('{from}', fmtHM(wh.from)).replace('{to}', fmtHM(wh.to)) : t('wh.offPlain');
+}
+function workHoursHtml(wh){
+  wh = wh || {};
+  const on = (d) => !wh.days || !wh.days.length || wh.days.includes(d);
+  return `
+    <div class="wh-box">
+      <div class="wh-times">
+        <label class="field"><span>${escapeHtml(t('wh.from'))}</span><input type="time" class="wh-from" value="${escapeAttr(wh.from || '')}"></label>
+        <label class="field"><span>${escapeHtml(t('wh.to'))}</span><input type="time" class="wh-to" value="${escapeAttr(wh.to || '')}"></label>
+      </div>
+      <div class="wh-days">${WH_DAYS.map(d => `<label class="ct-check"><input type="checkbox" class="wh-day" value="${d}" ${on(d) ? 'checked' : ''}> ${escapeHtml(t('wh.d' + d))}</label>`).join('')}</div>
+    </div>`;
+}
+function readWorkHours(box){
+  const from = box.querySelector('.wh-from').value, to = box.querySelector('.wh-to').value;
+  const days = [...box.querySelectorAll('.wh-day')].filter(x => x.checked).map(x => Number(x.value));
+  return { from, to, days };
+}
+function drawNewStaffHours(){
+  const box = document.getElementById('hr-hours');
+  if(box && !box.querySelector('.wh-box')) box.innerHTML = workHoursHtml(null);
+}
+
 function staffDetailsHtml(s){
   return `
     <form class="st-details" onsubmit="return saveStaffDetails(event, ${jsArg(s.username)})">
@@ -6644,6 +6692,9 @@ function staffDetailsHtml(s){
         <div class="field"><label>${escapeHtml(t('portal.address'))}</label><input name="address" value="${escapeAttr(s.address || '')}"></div>
         <div class="field"><label>${escapeHtml(t('st.newPassword'))}</label><input name="password" type="password" autocomplete="new-password" placeholder="${escapeAttr(t('st.newPasswordPh'))}"></div>
       </div>
+      <h4 class="st-access-title">${escapeHtml(t('wh.title'))}</h4>
+      <p class="role-note" style="margin:-4px 0 10px;">${escapeHtml(t('wh.hint'))}</p>
+      ${workHoursHtml(s.workHours)}
       <div class="da-actions"><button type="submit" class="btn btn-primary">${escapeHtml(t('da.save'))}</button><span class="da-msg"></span></div>
     </form>`;
 }
@@ -6653,7 +6704,7 @@ async function saveStaffDetails(e, username){
   const f = e.target;
   const msg = f.querySelector('.da-msg');
   if(!f.department.value || !f.level.value){ msg.textContent = t('st.positionNeeded'); msg.className = 'da-msg is-error'; return false; }
-  const body = { name: f.name.value.trim(), department: f.department.value, level: f.level.value, email: f.email.value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim() };
+  const body = { name: f.name.value.trim(), department: f.department.value, level: f.level.value, email: f.email.value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim(), workHours: readWorkHours(f) };
   if(f.password.value){
     if(!isStrongPassword(f.password.value)){ msg.textContent = t('err.weakPassword'); msg.className = 'da-msg is-error'; return false; }
     body.password = f.password.value;
@@ -6691,10 +6742,12 @@ async function createStaffAccount(e){
     const made = await apiFetch('/staff', { method:'POST', body: JSON.stringify({
       name: v('hr-name'), username: v('hr-username'), password, department: v('hr-dept'), level: v('hr-level'),
       email: v('hr-email'), phone: v('hr-phone'),
+      workHours: readWorkHours(document.getElementById('hr-hours')),
       access
     }) });
     document.getElementById('createHrForm').reset();
     document.getElementById('hr-access').innerHTML = ''; // a fresh, empty checklist for the next person
+    document.getElementById('hr-hours').innerHTML = '';
     msg.textContent = t('st.createdWithAccess').replace('{u}', made.username);
     msg.classList.add('is-success');
     staffOpen = { access: null, details: null };
@@ -6967,6 +7020,47 @@ function escapeHtml(str){
 function escapeAttr(str){ return escapeHtml(str); }
 
 /* ============================================================
+   REFRESH KEEPS THE PLACE — the open page (website or dashboard), the staff tab and the scroll
+   position are remembered for this browser tab only (sessionStorage), so pressing refresh
+   comes back to the same place. A new tab, or the phone app, still opens on Home.
+   ============================================================ */
+const VIEW_KEY = 'ff_view';
+let restoreTab = null;
+try{ if('scrollRestoration' in history) history.scrollRestoration = 'manual'; }catch(e){}
+window.addEventListener('pagehide', () => {
+  if(IS_NATIVE) return;
+  const portal = document.getElementById('view-portal');
+  const panel = document.querySelector('#portal-admin .admin-panel.active');
+  const state = {
+    v: portal && portal.classList.contains('active-view') ? 'portal' : 'site',
+    tab: panel ? panel.id.replace('adminPanel', '').toLowerCase() : '',
+    y: Math.round(window.scrollY)
+  };
+  try{ sessionStorage.setItem(VIEW_KEY, JSON.stringify(state)); }catch(e){}
+});
+function restoreView(){
+  if(IS_NATIVE) return;
+  let st = null;
+  try{ st = JSON.parse(sessionStorage.getItem(VIEW_KEY) || 'null'); }catch(e){}
+  if(!st || location.hash) return; // a link to a part of the page wins
+  if(st.v === 'portal'){
+    restoreTab = st.tab || null;
+    goPortal();
+  }
+  // Lists load a moment after the page: keep trying until the page is tall enough (max ~3 s).
+  const y = Number(st.y) || 0;
+  if(y > 0){
+    let tries = 0;
+    const go = () => {
+      tries++;
+      if(document.documentElement.scrollHeight - window.innerHeight >= y || tries > 15){ window.scrollTo(0, y); return; }
+      setTimeout(go, 200);
+    };
+    setTimeout(go, 150);
+  }
+}
+
+/* ============================================================
    INIT — restore a saved session (if any) then render the page
    ============================================================ */
 (function init(){
@@ -6982,10 +7076,12 @@ function escapeAttr(str){ return escapeHtml(str); }
       .catch(() => {});
   }
   showCookieNotice();
+  fillStaticIcons();
   setLang('en');
   loadDropdowns();
   const reset = /^#reset=([a-f0-9]{64})$/.exec(location.hash);
   if(reset) openResetPassword(reset[1]);
+  else restoreView();
 })();
 
 

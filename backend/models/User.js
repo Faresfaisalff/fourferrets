@@ -24,6 +24,8 @@ const UserSchema = new mongoose.Schema(
     level: { type: String, enum: ['manager', 'employee'] },
     // false = the Admin stopped this employee's account; they can't log in.
     isApproved: { type: Boolean, default: true },
+    // Employees: the hours (Egypt time) and days they may use the system. Empty = any time (lib/workHours.js).
+    workHours: { from: String, to: String, days: { type: [Number], default: undefined } },
     // Profile photo (private, saved encrypted under private-uploads/profiles/<user id>/; routes/photos.js).
     photo: { file: String, mime: String, at: Date, by: String },
     // "Forgot password": only a hash of the emailed token is kept, valid for one hour, used once.

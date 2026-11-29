@@ -436,17 +436,17 @@
          (set per employee by the Admin in the Staff tab). -->
     <div id="portal-admin" class="hidden">
       <div class="admin-tabs">
-        <button class="admin-tab hidden" id="tabBtn-clients" data-i18n="admin.tabClients" onclick="switchAdminTab('clients')">Client Users</button>
-        <button class="admin-tab hidden" id="tabBtn-contracts" data-i18n="admin.tabContracts" onclick="switchAdminTab('contracts')">Contracts</button>
-        <button class="admin-tab hidden" id="tabBtn-chat" data-i18n="support.conversations" onclick="switchAdminTab('chat')">Conversations</button>
-        <button class="admin-tab hidden" id="tabBtn-reservations" data-i18n="admin.tabReservations" onclick="switchAdminTab('reservations')">Reservations</button>
-        <button class="admin-tab hidden" id="tabBtn-schedule" data-i18n="admin.tabSchedule" onclick="switchAdminTab('schedule')">Schedule</button>
-        <button class="admin-tab hidden" id="tabBtn-triplive" data-i18n="tl.tab" onclick="switchAdminTab('triplive')">Trip follow-up</button>
-        <button class="admin-tab hidden" id="tabBtn-inbox" data-i18n="admin.tabInbox" onclick="switchAdminTab('inbox')">Inbox</button>
-        <button class="admin-tab hidden" id="tabBtn-offers" data-i18n="admin.tabOffers" onclick="switchAdminTab('offers')">Offers</button>
-        <button class="admin-tab hidden" id="tabBtn-hajj" data-i18n="hj.tab" onclick="switchAdminTab('hajj')">Hajj</button>
-        <button class="admin-tab hidden" id="tabBtn-reports" data-i18n="rp.tab" onclick="switchAdminTab('reports')">Reports</button>
-        <button class="admin-tab hidden" id="tabBtn-staff" data-i18n="admin.tabStaff" onclick="switchAdminTab('staff')">Staff</button>
+        <button class="admin-tab hidden" id="tabBtn-clients" onclick="switchAdminTab('clients')"><i data-ico="users"></i><span class="admin-tab-label" data-i18n="admin.tabClients">Client Users</span></button>
+        <button class="admin-tab hidden" id="tabBtn-contracts" onclick="switchAdminTab('contracts')"><i data-ico="note"></i><span class="admin-tab-label" data-i18n="admin.tabContracts">Contracts</span></button>
+        <button class="admin-tab hidden" id="tabBtn-chat" onclick="switchAdminTab('chat')"><i data-ico="chat"></i><span class="admin-tab-label" data-i18n="support.conversations">Conversations</span></button>
+        <button class="admin-tab hidden" id="tabBtn-reservations" onclick="switchAdminTab('reservations')"><i data-ico="ticket"></i><span class="admin-tab-label" data-i18n="admin.tabReservations">Reservations</span></button>
+        <button class="admin-tab hidden" id="tabBtn-schedule" onclick="switchAdminTab('schedule')"><i data-ico="calendar"></i><span class="admin-tab-label" data-i18n="admin.tabSchedule">Schedule</span></button>
+        <button class="admin-tab hidden" id="tabBtn-triplive" onclick="switchAdminTab('triplive')"><i data-ico="bus"></i><span class="admin-tab-label" data-i18n="tl.tab">Trip follow-up</span></button>
+        <button class="admin-tab hidden" id="tabBtn-inbox" onclick="switchAdminTab('inbox')"><i data-ico="mail"></i><span class="admin-tab-label" data-i18n="admin.tabInbox">Inbox</span></button>
+        <button class="admin-tab hidden" id="tabBtn-offers" onclick="switchAdminTab('offers')"><i data-ico="tag"></i><span class="admin-tab-label" data-i18n="admin.tabOffers">Offers</span></button>
+        <button class="admin-tab hidden" id="tabBtn-hajj" onclick="switchAdminTab('hajj')"><i data-ico="landmark"></i><span class="admin-tab-label" data-i18n="hj.tab">Hajj</span></button>
+        <button class="admin-tab hidden" id="tabBtn-reports" onclick="switchAdminTab('reports')"><i data-ico="chart"></i><span class="admin-tab-label" data-i18n="rp.tab">Reports</span></button>
+        <button class="admin-tab hidden" id="tabBtn-staff" onclick="switchAdminTab('staff')"><i data-ico="idcard"></i><span class="admin-tab-label" data-i18n="admin.tabStaff">Staff</span></button>
       </div>
       <div class="dash-card hidden" id="staffNoAccess">
         <p class="empty-state" data-i18n="st.noAccess">Your account doesn't have any access yet. Ask the Admin to give you access.</p>
@@ -652,7 +652,8 @@
               </div>
               <div class="form-grid">
                 <div class="field"><label data-i18n="admin.departDate">Depart date</label><input type="date" id="sc-start" required oninput="scUpdateNights()"></div>
-                <div class="field"><label data-i18n="admin.returnDate">Return date</label><input type="date" id="sc-end" required oninput="scUpdateNights()"></div>
+                <div class="field"><label data-i18n="sc.tripLength">Trip length</label><select id="sc-nights" required onchange="scUpdateNights()"><option value="" data-i18n="sc.pickLength">Choose…</option><option value="9" data-i18n="sc.nights9">9 nights</option><option value="18" data-i18n="sc.nights18">18 nights</option></select></div>
+                <div class="field"><label data-i18n="admin.returnDate">Return date</label><input type="date" id="sc-end" required readonly tabindex="-1" class="is-auto"></div>
                 <div class="field"><label data-i18n="admin.seatsLeft">Seats left</label><input type="number" id="sc-seats" min="0" value="10"></div>
               </div>
               <p class="sc-hijri hijri" id="sc-hijri"></p>
@@ -680,8 +681,6 @@
                 </div>
               </div>
               <div class="field"><label data-i18n="ph.title">Trip photos</label><div id="sc-photos" class="sc-photos"></div></div>
-              <div class="field"><label data-i18n="sc.tripNights">Nights taken from the contract</label><input type="number" id="sc-nights" min="0" max="90">
-                <div class="role-note" data-i18n="sc.tripNightsHint" style="margin:4px 0 0;">Leave empty to use Makkah + Madinah nights (or the days between the dates).</div></div>
               <button type="submit" class="btn btn-primary" id="scheduleSubmitBtn" style="width:100%; justify-content:center;" data-i18n="admin.addToSchedule">Add to Schedule</button>
               <button type="button" class="btn btn-ghost hidden" id="scheduleCancelBtn" style="width:100%; justify-content:center; margin-top:10px;" onclick="cancelScheduleEdit()" data-i18n="admin.cancelEdit">Cancel Edit</button>
             </form>
@@ -818,6 +817,9 @@
               <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="hr-email" required></div>
               <div class="field"><label data-i18n="portal.phone">Phone number</label><input type="tel" id="hr-phone" required></div>
             </div>
+            <h4 class="st-access-title" data-i18n="wh.title">Working hours</h4>
+            <p class="role-note" data-i18n="wh.hint" style="margin:-4px 0 10px;">Outside these hours this person can't log in or see the system. Leave the times empty for any time.</p>
+            <div id="hr-hours"></div>
             <h4 class="st-access-title" data-i18n="st.accessTitle">What this person can do</h4>
             <p class="role-note" data-i18n="st.accessHint" style="margin:-4px 0 10px;">Tick everything this employee needs. You can change it any time from "Access" in the list above.</p>
             <div id="hr-access"></div>

@@ -75,8 +75,9 @@ function computeContract(c0, today = todayStr()) {
   const totalPaid = n(c.depositCollected) + n(c.installmentsCollected);
   const price = n(c.purchasePrice);
   const paidPercent = price > 0 ? Math.round((totalPaid / price) * 1000) / 10 : 0;
-  // Nights booked on the website count as used straight away.
-  const nightsBalance = n(c.nights) - n(c.nightsUsed) - n(c.websiteNights);
+  // Nights booked on the website count as used straight away. Never below 0 (nights were cut from
+  // 10 to 9 per 10 on 2026-11-29, so some contracts had used more than their new total).
+  const nightsBalance = Math.max(0, n(c.nights) - n(c.nightsUsed) - n(c.websiteNights));
   const every = n(c.installmentEveryMonths);
   const lastDueDate = c.firstDueDate && every && plan.count
     ? addMonths(c.firstDueDate, (plan.count - 1) * every)

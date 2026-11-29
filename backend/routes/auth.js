@@ -107,6 +107,8 @@ router.post('/signup', async (req, res) => {
   }
 });
 
+const { isWorkingNow, offHoursMessage } = require('../lib/workHours');
+
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
@@ -153,6 +155,9 @@ router.post('/login', async (req, res) => {
     if (user.role !== 'client' && user.isApproved === false) {
       return res.status(403).json({ error: 'Your account has been stopped. Please contact the Admin.' });
     }
+    // Employees can log in only inside the working hours the Admin set for them.
+    const wh = user.role !== 'client' && user.workHours && user.workHours.from ? user.workHours : null;
+    if (wh && !isWorkingNow(wh)) return res.status(403).json({ error: offHoursMessage(wh), offHours: true, workHours: wh });
 
     const token = signToken(user);
     setSessionCookie(res, token);

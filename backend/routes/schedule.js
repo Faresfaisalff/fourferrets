@@ -28,6 +28,13 @@ function fieldsFrom(body) {
   if (!destination || !start || !end) return { error: 'Destination, start date and end date are required.' };
   if (!DATE.test(start) || !DATE.test(end)) return { error: 'Enter the dates as dates.' };
   if (end < start) return { error: 'The return date is before the departure date.' };
+  // Trips are always 9 or 18 nights, and the return date is the depart date + those nights.
+  const nights = Number(body.nights);
+  if (nights !== 9 && nights !== 18) return { error: 'Choose the trip length: 9 or 18 nights.' };
+  const back = new Date(start + 'T00:00:00Z'); back.setUTCDate(back.getUTCDate() + nights);
+  if (end !== back.toISOString().slice(0, 10)) return { error: `The return date must be ${nights} nights after the departure date.` };
+  const hotelNights = (Number(body.makkah && body.makkah.nights) || 0) + (Number(body.madinah && body.madinah.nights) || 0);
+  if (hotelNights > nights) return { error: `Makkah + Madinah nights (${hotelNights}) are more than the trip's ${nights} nights.` };
   const str = (v, max = 120) => String(v == null ? '' : v).trim().slice(0, max);
   const num = (v, max) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) || n < 0 ? undefined : Math.min(max, Math.round(n)); };
   // A city: its hotel choices (first = default), nights and check-in. Old forms send one `hotel` name.
@@ -53,7 +60,7 @@ function fieldsFrom(body) {
       hotelsLevel: num(body.hotelsLevel, 7),
       makkah: hotel(body.makkah),
       madinah: hotel(body.madinah),
-      nights: num(body.nights, 90)
+      nights
     }
   };
 }

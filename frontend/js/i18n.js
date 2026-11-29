@@ -608,7 +608,7 @@ Object.assign(STRINGS.en, {
   'arc.confirm':'Archive this contract? It is kept, but only shows in the list when searched for or with the "Archived" filter.',
   'arc.restoreConfirm':'Bring this contract back to the list?',
   'sc.tripNo':'Trip no.', 'sc.airline':'Airline', 'sc.level':'Hotels (stars)', 'sc.flight':'Flights (numbers, times)',
-  'sc.hotel':'Hotel', 'sc.nights':'Nights', 'sc.checkIn':'Check-in', 'sc.tripNights':'Nights taken from the contract',
+  'sc.hotel':'Hotel', 'sc.nights':'Nights', 'sc.checkIn':'Check-in', 'sc.tripNights':'Nights taken from the contract', 'sc.tripLength':'Trip length', 'sc.pickLength':'Choose…', 'sc.nights9':'9 nights', 'sc.nights18':'18 nights',
   'sc.tripNightsHint':'Leave empty to use Makkah + Madinah nights (or the days between the dates).', 'sc.nightsAuto':'{n} (worked out)',
   'rp.tab':'Reports', 'rp.title':'Reports', 'rp.hint':'Pick a report, set the filters, then print it or download it for Excel.',
   'rp.grp.contracts':'Contracts', 'rp.grp.money':'Money', 'rp.grp.trips':'Trips & bookings',
@@ -684,7 +684,7 @@ Object.assign(STRINGS.ar, {
   'arc.confirm':'أرشفة هذا العقد؟ سيبقى محفوظًا، لكنه يظهر في القائمة فقط عند البحث عنه أو بفلتر "مؤرشف".',
   'arc.restoreConfirm':'إرجاع هذا العقد إلى القائمة؟',
   'sc.tripNo':'رقم الرحلة', 'sc.airline':'شركة الطيران', 'sc.level':'الفنادق (نجوم)', 'sc.flight':'الرحلات الجوية (أرقام ومواعيد)',
-  'sc.hotel':'الفندق', 'sc.nights':'الليالي', 'sc.checkIn':'الدخول', 'sc.tripNights':'الليالي المخصومة من العقد',
+  'sc.hotel':'الفندق', 'sc.nights':'الليالي', 'sc.checkIn':'الدخول', 'sc.tripNights':'الليالي المخصومة من العقد', 'sc.tripLength':'مدة الرحلة', 'sc.pickLength':'اختر…', 'sc.nights9':'٩ ليالٍ', 'sc.nights18':'١٨ ليلة',
   'sc.tripNightsHint':'اتركها فارغة لاستخدام ليالي مكة + المدينة (أو الأيام بين التاريخين).', 'sc.nightsAuto':'{n} (محسوبة)',
   'rp.tab':'التقارير', 'rp.title':'التقارير', 'rp.hint':'اختر تقريرًا وحدد الفلاتر، ثم اطبعه أو نزّله لإكسل.',
   'rp.grp.contracts':'العقود', 'rp.grp.money':'الأموال', 'rp.grp.trips':'الرحلات والحجوزات',
@@ -1688,13 +1688,21 @@ Object.assign(STRINGS.en, {
   'st.department': 'Department', 'st.level': 'Level', 'st.chooseDept': '— Choose the department —', 'st.chooseLevel': '— Choose the level —',
   'st.positionNeeded': "Choose the employee's department and level.", 'st.oldTitle': 'Before: "{t}". Choose the department and level, then save.',
   'dept.cs': 'Customer Service', 'dept.sales': 'Sales', 'dept.accounting': 'Accounting', 'dept.collector': 'Collector',
-  'lvl.manager': 'Manager', 'lvl.employee': 'Employee'
+  'lvl.manager': 'Manager', 'lvl.employee': 'Employee',
+  'wh.title': 'Working hours', 'wh.hint': "Outside these hours this person can't log in or see the system (Egypt time). Leave the times empty for any time.",
+  'wh.from': 'From', 'wh.to': 'To',
+  'wh.off': 'Your working hours are {from} to {to}. You can log in again then.', 'wh.offPlain': 'You are outside your working hours. You can log in again then.',
+  'wh.d0': 'Sun', 'wh.d1': 'Mon', 'wh.d2': 'Tue', 'wh.d3': 'Wed', 'wh.d4': 'Thu', 'wh.d5': 'Fri', 'wh.d6': 'Sat'
 });
 Object.assign(STRINGS.ar, {
   'st.department': 'القسم', 'st.level': 'المستوى', 'st.chooseDept': '— اختر القسم —', 'st.chooseLevel': '— اختر المستوى —',
   'st.positionNeeded': 'اختر قسم الموظف ومستواه.', 'st.oldTitle': 'سابقًا: "{t}". اختر القسم والمستوى ثم احفظ.',
   'dept.cs': 'خدمة العملاء', 'dept.sales': 'المبيعات', 'dept.accounting': 'الحسابات', 'dept.collector': 'التحصيل',
-  'lvl.manager': 'مدير', 'lvl.employee': 'موظف'
+  'lvl.manager': 'مدير', 'lvl.employee': 'موظف',
+  'wh.title': 'مواعيد العمل', 'wh.hint': 'خارج هذه المواعيد لا يستطيع الموظف تسجيل الدخول أو رؤية النظام (بتوقيت مصر). اترك الوقت فارغًا ليعمل في أي وقت.',
+  'wh.from': 'من', 'wh.to': 'إلى',
+  'wh.off': 'مواعيد عملك من {from} إلى {to}. يمكنك الدخول مرة أخرى في هذا الوقت.', 'wh.offPlain': 'أنت خارج مواعيد عملك. يمكنك الدخول مرة أخرى في وقت العمل.',
+  'wh.d0': 'الأحد', 'wh.d1': 'الاثنين', 'wh.d2': 'الثلاثاء', 'wh.d3': 'الأربعاء', 'wh.d4': 'الخميس', 'wh.d5': 'الجمعة', 'wh.d6': 'السبت'
 });
 
 Object.assign(STRINGS.en, {

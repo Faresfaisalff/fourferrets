@@ -1,18 +1,21 @@
 const jwt = require('jsonwebtoken');
+const { isWorkingNow, offHoursMessage } = require('../lib/workHours');
 
 // Employees' sessions are checked against their account, so stopping or removing an employee takes
 // effect right away (not only when their 30-day login runs out). Remembered for 15 seconds.
 const ACTIVE_MS = 15000;
 const activeCache = new Map(); // username → { ok, at }
 
-async function employeeIsActive(username) {
+async function employeeState(username) {
   const hit = activeCache.get(username);
-  if (hit && Date.now() - hit.at < ACTIVE_MS) return hit.ok;
+  if (hit && Date.now() - hit.at < ACTIVE_MS) return hit;
   const User = require('../models/User');
-  const u = await User.findOne({ username }).select('role isApproved').lean();
+  const u = await User.findOne({ username }).select('role isApproved workHours').lean();
   const ok = !!(u && u.role !== 'client' && u.isApproved !== false);
-  activeCache.set(username, { ok, at: Date.now() });
-  return ok;
+  const wh = u && u.workHours && u.workHours.from ? u.workHours : null;
+  const state = { ok, workHours: wh, at: Date.now() };
+  activeCache.set(username, state);
+  return state;
 }
 
 /** Forget a cached answer (after the Admin stops, allows or removes an employee). */
@@ -46,7 +49,10 @@ async function requireAuth(req, res, next) {
   // Employees (anyone not a client or the Admin) must still have an active account.
   if (user.role !== 'admin' && user.role !== 'client') {
     try {
-      if (!(await employeeIsActive(user.username))) return res.status(401).json({ error: 'Your account was stopped or removed. Please contact the Admin.' });
+      const state = await employeeState(user.username);
+      if (!state.ok) return res.status(401).json({ error: 'Your account was stopped or removed. Please contact the Admin.' });
+      // Outside their working hours the session stops working (the site logs them out).
+      if (!isWorkingNow(state.workHours)) return res.status(401).json({ error: offHoursMessage(state.workHours), offHours: true, workHours: state.workHours });
     } catch (e) { return next(e); }
   }
   req.user = user;

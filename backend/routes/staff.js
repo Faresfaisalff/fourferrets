@@ -19,22 +19,23 @@ const titleOf = (d, l) => `${DEPARTMENTS[d]} ${LEVELS[l]}`;
 
 // The one password rule for every account (lib/passwordRule.js).
 const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule');
+const { normalizeWorkHours } = require('../lib/workHours');
 
 router.use(requireAuth, requireRole('admin'));
 
 // GET /api/staff → every employee with their position and access.
 router.get('/', wrap(async (req, res) => {
-  const users = await User.find(EMPLOYEE).select('username name email phone address isApproved jobTitle department level createdAt').sort({ createdAt: -1 }).lean();
+  const users = await User.find(EMPLOYEE).select('username name email phone address isApproved jobTitle department level workHours createdAt').sort({ createdAt: -1 }).lean();
   const out = [];
   for (const u of users) {
-    out.push({ username: u.username, name: u.name, email: u.email, phone: u.phone, address: u.address, jobTitle: u.jobTitle || '', department: u.department || '', level: u.level || '', active: u.isApproved !== false, createdAt: u.createdAt, access: await accessFor(u.username) });
+    out.push({ username: u.username, name: u.name, email: u.email, phone: u.phone, address: u.address, jobTitle: u.jobTitle || '', department: u.department || '', level: u.level || '', workHours: u.workHours && u.workHours.from ? u.workHours : null, active: u.isApproved !== false, createdAt: u.createdAt, access: await accessFor(u.username) });
   }
   res.json(out);
 }));
 
 // POST /api/staff { name, username, password, email, phone, department, level, access }
 router.post('/', wrap(async (req, res) => {
-  let { name, username, password, email, phone, department, level, access } = req.body || {};
+  let { name, username, password, email, phone, department, level, access, workHours } = req.body || {};
   if (!name || !username || !password || !email || !phone) {
     return res.status(400).json({ error: 'Name, username, password, email and phone are all required.' });
   }
@@ -43,6 +44,8 @@ router.post('/', wrap(async (req, res) => {
   if (!isStrongPassword(password)) {
     return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
   }
+  const wh = normalizeWorkHours(workHours);
+  if (wh.error) return res.status(400).json({ error: wh.error, field: 'workHours' });
   username = String(username).trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
     return res.status(400).json({ error: 'Username must be 3–30 characters: letters, numbers, dots, dashes or underscores.' });
@@ -55,6 +58,7 @@ router.post('/', wrap(async (req, res) => {
     username, passwordHash: await bcrypt.hash(String(password), 10),
     name: String(name).trim(), email: String(email).trim(), phone: String(phone).trim(),
     department, level, jobTitle: titleOf(department, level),
+    ...(wh.hours ? { workHours: wh.hours } : {}),
     role: 'staff', isApproved: true
   });
   const saved = await saveAccess(username, access || {}, req.user.username);
@@ -83,6 +87,11 @@ router.patch('/:username', wrap(async (req, res) => {
     user.department = d; user.level = l; user.jobTitle = titleOf(d, l);
   }
   if (b.active !== undefined) user.isApproved = !!b.active; // a stopped account can't log in
+  if (b.workHours !== undefined) {
+    const wh = normalizeWorkHours(b.workHours);
+    if (wh.error) return res.status(400).json({ error: wh.error, field: 'workHours' });
+    user.workHours = wh.hours || undefined; // none = any time
+  }
   if (b.password) {
     if (!isStrongPassword(b.password)) return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
     user.passwordHash = await bcrypt.hash(String(b.password), 10);

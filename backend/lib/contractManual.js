@@ -63,7 +63,7 @@ function buildManualContract(body, createdBy) {
   if (!endOfContract && !errors.endOfContract) endOfContract = defaultEndOfContract(contractDate, yearsOfContract);
   if (endOfContract && contractDate && endOfContract < contractDate) err('endOfContract', 'Must be after the contract date.');
   let umrahCount = number('umrahCount', { min: 0, max: 1000, integer: true });
-  if (umrahCount === undefined && nights) umrahCount = Math.floor(nights / 10); // sheet: 10 nights per Umrah
+  if (umrahCount === undefined && nights) umrahCount = Math.floor(nights / 9); // 9 nights per Umrah (was 10 before 2026-11-29)
 
   // --- Client ---
   const phones = [];

@@ -2398,3 +2398,57 @@ button.linklike, .fp-link{background:none; border:none; padding:0; cursor:pointe
 /* labels in the interface face (the mono face stays for figures) */
 footer, footer *, .lang-toggle, .lang-toggle button{font-family:var(--sans);}
 html[dir="rtl"] footer, html[dir="rtl"] footer *{font-family:var(--sans-ar);}
+
+/* ---- scrolling lists in the staff screens (departures and the like): thin quiet scrollbar,
+       one font for the dates, a soft fade so a cut row reads as "more below" ---- */
+.mini-list{
+  max-height:560px; gap:8px; padding:2px 8px 24px 2px;
+  scrollbar-width:thin; scrollbar-color:rgba(60,50,40,.22) transparent;
+  -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+          mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+.mini-list::-webkit-scrollbar{width:6px;}
+.mini-list::-webkit-scrollbar-button{display:none; height:0;}
+.mini-list::-webkit-scrollbar-track{background:transparent;}
+.mini-list::-webkit-scrollbar-thumb{background:rgba(60,50,40,.22); border-radius:6px;}
+.mini-list::-webkit-scrollbar-thumb:hover{background:rgba(60,50,40,.38);}
+.mini-row{padding:12px 16px; align-items:center;}
+.sc-row-info{gap:2px; font-weight:500;}
+.sc-row-dates{font-family:var(--sans); font-size:0.8rem; color:#7a7166; font-variant-numeric:tabular-nums; font-weight:400;}
+.sc-row-dates.hijri{color:#968d80;}
+.sc-row .bk-facts{font-size:0.8rem; font-weight:400;}
+.mini-row button{font-size:0.82rem; padding:6px 8px; border-radius:6px; cursor:pointer;}
+.mini-row button:hover{background:rgba(60,50,40,.06);}
+
+/* Departures list: on wide screens it fills the card next to the long form (no empty band under it) */
+@media (min-width: 901px){
+  .dash-card:has(> #adminScheduleList){display:flex; flex-direction:column;}
+  #adminScheduleList{flex:1 1 0; min-height:360px; max-height:none;}
+}
+/* Return date on the trip form: filled from depart date + 9 or 18 nights, not typed */
+#sc-end.is-auto{background:rgba(60,50,40,.04); color:#5f574d; pointer-events:none;}
+
+/* Working hours (Staff tab) */
+.wh-box{display:grid; gap:12px; margin-bottom:20px; padding:16px; border:1px solid var(--line-soft); border-radius:var(--r-md); background:rgba(255,255,255,.5);}
+.wh-times{display:grid; grid-template-columns:repeat(2, minmax(0, 180px)); gap:12px;}
+.wh-times .field{margin:0;}
+.wh-times .field span{display:block; font-size:.82rem; color:#6b6257; margin-bottom:4px;}
+.wh-days{display:flex; flex-wrap:wrap; gap:8px 16px;}
+.st-hours{display:inline-flex; align-items:center; gap:4px; font-size:.8rem; font-variant-numeric:tabular-nums;}
+
+/* ---- Staff dashboard: the tabs become a sidebar on wide screens ---- */
+.admin-tab .ff-ico{width:18px; height:18px; flex:0 0 18px; opacity:.75;}
+.admin-tab.active .ff-ico{opacity:1;}
+@media (min-width:1000px){
+  .portal-shell:has(> #portal-admin:not(.hidden)){max-width:1480px;}
+  #portal-admin:not(.hidden){display:grid; grid-template-columns:232px minmax(0, 1fr); column-gap:32px; align-items:start;}
+  #portal-admin > *{grid-column:2;}
+  #portal-admin > .admin-tabs{
+    grid-column:1; grid-row:1 / span 40; position:sticky; top:96px;
+    flex-direction:column; flex-wrap:nowrap; align-items:stretch; overflow:visible;
+    gap:2px; padding:8px; margin:0;
+  }
+  .admin-tabs .admin-tab{width:100%; justify-content:flex-start; gap:10px; padding:0 12px; height:40px; font-weight:500; font-size:0.92rem; text-align:start;}
+  .admin-tabs .admin-tab.hidden{display:none;}
+  .admin-tabs .admin-tab .tab-badge{margin-inline-start:auto;}
+}
