@@ -9,6 +9,55 @@
 // The phone app (App Store / Google Play, built with Capacitor) has the site's files inside it and talks to
 // the live server (app/build-www.js sets FF_APP_SERVER; default https://fourferrets.net).
 const IS_NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+
+/* One set of line icons for the whole interface (24px grid, 1.5 stroke, colour of the text).
+   ico('pin') → inline SVG. Replaces the emoji used as icons before. */
+const FF_ICONS = {
+  alert: '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3"/><path d="M12 9v4M12 17h.01"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.6-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.5.8 2.5 2.6 3 5.2"/>',
+  landmark: '<path d="M3 21h18M5 21V10M19 21V10M9 21v-6h6v6M3 10l9-6 9 6"/>',
+  pin: '<path d="M20 10c0 5-5.5 10.2-7.4 11.8a1 1 0 0 1-1.2 0C9.5 20.2 4 15 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  clip: '<path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 1 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5"/><path d="m11 12 10-10M16 7l3 3M19 4l2 2"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  plane: '<path d="M2.5 13.5 21 6l-3.5 13-5-4-2.5 4v-5.5L21 6"/>',
+  bed: '<path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>',
+  pen: '<path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5z"/>',
+  note: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h6M16 13H8M16 17H8"/>',
+  receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8H8M16 12H8M13 16H8"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 11v2M13 17v2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 21v-3M16 21v-3"/><path d="M8 14.5h.01M16 14.5h.01"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  dice: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h.01M16 16h.01M12 12h.01M16 8h.01M8 16h.01"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-9 5.7a2 2 0 0 1-2 0L2 7"/>',
+  printer: '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3h12v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  megaphone: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+  building: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01"/>',
+  hospital: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>',
+  food: '<path d="M3 2v7a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3Zm0 0v7"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  idcard: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6.5 16c.6-1.3 1.5-2 2.5-2s1.9.7 2.5 2M14 10h4M14 14h3"/>',
+  luggage: '<rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M9 20v1M15 20v1"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  map: '<path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'
+};
+function ico(name){ return `<svg class="ff-ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${FF_ICONS[name] || ''}</svg>`; }
 const NATIVE_PLATFORM = IS_NATIVE && typeof window.Capacitor.getPlatform === 'function' ? window.Capacitor.getPlatform() : '';
 if(IS_NATIVE) document.documentElement.classList.add('is-app', 'is-native', 'is-' + NATIVE_PLATFORM);
 // On this computer or the office network (any port: npm start, Live Server...) the server is port 5000.
@@ -330,7 +379,7 @@ function renderPortal(){
   }
   showFirstLogin(false);
   // The Admin and every employee use the same portal; each tab shows only with the right access.
-  title.textContent = t('portal.welcome') + ' — ' + (session.displayName || session.username);
+  title.textContent = t('portal.staffTitle');
   setupStaffPortal();
 }
 
@@ -346,7 +395,7 @@ function showFirstLogin(on){
   }
   box.innerHTML = `
     <div class="auth-card fl-card">
-      <p class="role-note">🔐${escapeHtml(t('fl.hint'))}</p>
+      <p class="role-note">${ico('lock')}${escapeHtml(t('fl.hint'))}</p>
       <form onsubmit="return submitFirstLogin(event)" novalidate>
         <div class="field"><label>${escapeHtml(t('fl.username'))}</label><input id="fl-username" autocomplete="username" autocapitalize="none" maxlength="30" dir="ltr" required>
           <div class="role-note">${escapeHtml(t('fl.usernameHint'))}</div></div>
@@ -402,7 +451,7 @@ function loginResultHtml(c){
       <div class="lg-actions">
         ${r.phone ? waBtn(r.phone, loginWaText(r, name)) : ''}
         <button type="button" class="small-btn" onclick="copyLoginResult()">${escapeHtml(t('lg.copy'))}</button>
-        <button type="button" class="small-btn" onclick="printLoginSlip()">🖨 ${escapeHtml(t('lg.print'))}</button>
+        <button type="button" class="small-btn" onclick="printLoginSlip()">${ico('printer')} ${escapeHtml(t('lg.print'))}</button>
       </div>
     </div>`;
 }
@@ -553,7 +602,7 @@ function ffPhotoBox(username, name){
   return `<div class="ph-box">
     <div class="ph-avatar" data-photo-of="${escapeAttr(username)}">${escapeHtml(String(name || username || '?').trim().charAt(0).toUpperCase())}</div>
     <div class="ph-actions">
-      <button type="button" class="small-btn" onclick="ffPickPhoto(${jsArg(username)})">📷 <span class="ph-l-add">${escapeHtml(t('pf.add'))}</span><span class="ph-l-change">${escapeHtml(t('pf.change'))}</span></button>
+      <button type="button" class="small-btn" onclick="ffPickPhoto(${jsArg(username)})">${ico('camera')} <span class="ph-l-add">${escapeHtml(t('pf.add'))}</span><span class="ph-l-change">${escapeHtml(t('pf.change'))}</span></button>
       <button type="button" class="small-btn ph-remove" onclick="ffRemovePhoto(${jsArg(username)})">${escapeHtml(t('pf.remove'))}</button>
     </div></div>`;
 }
@@ -673,7 +722,7 @@ function ffDialogNext(){
   box.setAttribute('role', kind === 'alert' ? 'alertdialog' : 'dialog');
   box.setAttribute('aria-modal', 'true');
   const tr = (k, en) => (typeof t === 'function' && t(k) !== k ? t(k) : en);
-  const icon = kind === 'confirm' ? '❓' : kind === 'prompt' ? '✏️' : 'ℹ️';
+  const icon = kind === 'confirm' ? '' : kind === 'prompt' ? '' : 'ℹ️';
   box.innerHTML = `<div class="ff-dialog ff-dialog-${kind}">
       <div class="ff-dialog-head"><span class="ff-dialog-icon" aria-hidden="true">${icon}</span><img src="assets/icons/icon-192.png" alt="" class="ff-dialog-logo" onerror="this.remove()"><b>Four Ferrets</b></div>
       <p class="ff-dialog-msg"></p>
@@ -743,7 +792,7 @@ document.addEventListener('invalid', (e) => {
   const msg = document.createElement('span');
   msg.className = 'ff-field-msg';
   msg.setAttribute('role', 'alert');
-  msg.textContent = '⚠ ' + ffFieldMessage(el);
+  msg.textContent = '' + ffFieldMessage(el);
   el.insertAdjacentElement('afterend', msg);
   // scroll to and focus the first wrong field of the form
   const form = el.form;
@@ -1004,7 +1053,7 @@ function clientReservationHtml(r){
           ${r.contractNo ? `<span class="cr-contract">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(r.contractNo))}</span>` : ''}</div>
         ${reservationBadge(r.status)}
       </div>
-      ${r.status !== 'rejected' && hotelNamesHtml(hotelNamesOf(r)) ? `<div class="cr-hotels">🏨 ${hotelNamesHtml(hotelNamesOf(r))}</div>` : ''}
+      ${r.status !== 'rejected' && hotelNamesHtml(hotelNamesOf(r)) ? `<div class="cr-hotels">${ico('building')} ${hotelNamesHtml(hotelNamesOf(r))}</div>` : ''}
       ${travelers.length ? `
         <div class="cr-table-wrap">
           <table class="cr-table">
@@ -1019,7 +1068,7 @@ function clientReservationHtml(r){
             }).join('')}</tbody>
           </table>
         </div>
-        ${anyExtras && r.status !== 'rejected' ? `<p class="role-note cr-fees-note">💬 ${escapeHtml(t('cr.feesByCs'))}</p>` : ''}` : ''}
+        ${anyExtras && r.status !== 'rejected' ? `<p class="role-note cr-fees-note">${ico('chat')} ${escapeHtml(t('cr.feesByCs'))}</p>` : ''}` : ''}
       ${r.status === 'rejected' ? `<p class="cr-decline">${r.declineReason
         ? `<b>${escapeHtml(t('cr.declineReason'))}</b> <span dir="auto">${escapeHtml(r.declineReason)}</span>`
         : escapeHtml(t('cr.declineNoReason'))}</p>` : ''}
@@ -1028,7 +1077,7 @@ function clientReservationHtml(r){
 
 async function renderClientDashboard(){
   renderClientTripNow();
-  document.getElementById('portalTitle').textContent = t('portal.welcome') + ', ' + (session.displayName ? session.displayName.split(' ')[0] : session.username);
+  document.getElementById('portalTitle').textContent = t('portal.clientTitle');
 
   let contract = null, trips = [], schedule = [], reservations = [];
   try{
@@ -1413,7 +1462,7 @@ function renderScheduleCards(schedule, allowReserve){
       return `
     <div class="sched-card ${photos.length ? 'has-photo' : ''}">
       ${photos.length ? `<button type="button" class="sched-cover" onclick="openTripGallery('${s._id}', 0)" aria-label="${escapeAttr(t('ph.view'))}">
-        <img src="${escapeAttr(tripPhotoUrl(photos[0].file))}" alt="" loading="lazy"><span class="sched-cover-count">📷 ${escapeHtml(t('ph.count').replace('{n}', localizeNumber(photos.length)))}</span></button>` : ''}
+        <img src="${escapeAttr(tripPhotoUrl(photos[0].file))}" alt="" loading="lazy"><span class="sched-cover-count">${ico('camera')} ${escapeHtml(t('ph.count').replace('{n}', localizeNumber(photos.length)))}</span></button>` : ''}
       <div class="dest">${escapeHtml(loc(s.destination))}</div>
       <div class="dates"><span>${fmtDate(s.start)}</span><span class="route" aria-hidden="true"></span><span>${fmtDate(s.end)}</span></div>
       ${loc(s.description) ? `<div class="desc">${escapeHtml(loc(s.description))}</div>` : ''}
@@ -1679,7 +1728,7 @@ async function renderAwaiting(){
   if(!list.length){ box.innerHTML = ''; return; }
   box.innerHTML = `
     <div class="aw-box">
-      <h4>⏳ ${escapeHtml(t('aw.title'))} <span class="tab-badge">${localizeNumber(list.length)}</span></h4>
+      <h4>${ico('clock')} ${escapeHtml(t('aw.title'))} <span class="tab-badge">${localizeNumber(list.length)}</span></h4>
       <p class="role-note" style="margin:-4px 0 10px;">${escapeHtml(t(canDecide ? 'aw.hint' : 'aw.viewOnly'))}</p>
       ${list.map(r => `
         <div class="aw-item" id="aw-${escapeAttr(r._id)}">
@@ -1774,18 +1823,18 @@ async function renderRooms(){
   const usedShared = rooms.filter(r => r.members.length).length;
   summary.innerHTML = (rooms.length || priv.length) ? `
     <span class="rm-total"><b>${localizeNumber(privCount + usedShared)}</b> ${escapeHtml(t('rm.totalRooms'))}</span>
-    <span>🔑 <b>${localizeNumber(privCount)}</b> ${escapeHtml(t('rm.privateShort'))}</span>
-    <span>👥 <b>${localizeNumber(usedShared)}</b> ${escapeHtml(t('rm.sharedShort'))}</span>
+    <span>${ico('key')} <b>${localizeNumber(privCount)}</b> ${escapeHtml(t('rm.privateShort'))}</span>
+    <span>${ico('users')} <b>${localizeNumber(usedShared)}</b> ${escapeHtml(t('rm.sharedShort'))}</span>
     <span><b>${localizeNumber(people)}</b> / ${localizeNumber(places)} ${escapeHtml(t('rm.placesFilled'))}</span>
     <span class="rm-g men">♂ ${escapeHtml(t('rm.g.men'))} ${localizeNumber(g('men'))}</span>
     <span class="rm-g women">♀ ${escapeHtml(t('rm.g.women'))} ${localizeNumber(g('women'))}</span>
     ${places - people ? `<span class="rm-free">${escapeHtml(t('rm.freeN').replace('{n}', localizeNumber(places - people)))}</span>` : ''}` : '';
   const curTrip = (roomsState.trips || []).find(x => x._id === roomsState.trip);
   if(curTrip && (curTrip.seats || 0) <= 0){
-    summary.insertAdjacentHTML('afterbegin', `<div class="preq-full">⚠ ${escapeHtml(t('preq.tripFull'))} ${preqBtn(curTrip._id, { kind: 'room', need: roomsState.size })}</div>`);
+    summary.insertAdjacentHTML('afterbegin', `<div class="preq-full">${ico('alert')} ${escapeHtml(t('preq.tripFull'))} ${preqBtn(curTrip._id, { kind: 'room', need: roomsState.size })}</div>`);
   }
   grid.innerHTML = rooms.length ? rooms.map(roomCardHtml).join('') : `<p class="empty-state">${escapeHtml(t('rm.none'))}</p>`;
-  privBox.innerHTML = `<h4 class="rm-sub">🔑 ${escapeHtml(t('rm.privateTitle'))} <span class="ct-muted">${escapeHtml(t('rm.privateHint'))}</span></h4>
+  privBox.innerHTML = `<h4 class="rm-sub">${ico('key')} ${escapeHtml(t('rm.privateTitle'))} <span class="ct-muted">${escapeHtml(t('rm.privateHint'))}</span></h4>
     ${priv.length ? `<div class="rm-grid">${priv.map(privateRoomHtml).join('')}</div>` : `<p class="empty-state">${escapeHtml(t('rm.noPrivate'))}</p>`}`;
 }
 
@@ -1795,7 +1844,7 @@ function roomCardHtml(r){
   r.members.forEach(m => slots.push(`
     <div class="rm-member">
       <button type="button" class="rm-name" onclick="openRoomMember(${jsArg(m.contractNo)})">
-        <bdi>${m.gift ? '🎁 ' : ''}${escapeHtml(m.clientName || m.contractNo)}</bdi>
+        <bdi>${m.gift ? '' : ''}${escapeHtml(m.clientName || m.contractNo)}</bdi>
         <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(m.contractNo))}</span>
       </button>
       <span class="rm-extras">${ageTag(m.age)}${(m.extras || []).map(k => { const xi = bookingXInfo(null, k); return `<span title="${escapeAttr(xi.name)}">${escapeHtml(xi.icon)}</span>`; }).join('')}</span>
@@ -1816,14 +1865,14 @@ function roomCardHtml(r){
         <b>${escapeHtml(t('rm.room').replace('{n}', localizeNumber(r.number)))}</b>
         <span class="rm-gender ${r.gender}">${r.gender === 'men' ? '♂' : '♀'} ${escapeHtml(t('rm.g.' + r.gender))}</span>
         <span class="rm-count">${localizeNumber(r.members.length)} / ${localizeNumber(r.capacity)}${full ? ' · ' + escapeHtml(t('rm.full')) : ''}</span>
-        <label class="rm-beds" title="${escapeAttr(t('rm.beds'))}">🛏 <select onchange="setRoomBeds(${jsArg(r._id)}, this.value)">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === r.capacity ? 'selected' : ''} ${n < r.members.length ? 'disabled' : ''}>${localizeNumber(n)}</option>`).join('')}</select></label>
-        ${r.members.length ? '' : `<button type="button" class="rm-del" title="${escapeAttr(t('rm.deleteRoom'))}" onclick="deleteRoom(${jsArg(r._id)})">🗑</button>`}
+        <label class="rm-beds" title="${escapeAttr(t('rm.beds'))}">${ico('bed')} <select onchange="setRoomBeds(${jsArg(r._id)}, this.value)">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === r.capacity ? 'selected' : ''} ${n < r.members.length ? 'disabled' : ''}>${localizeNumber(n)}</option>`).join('')}</select></label>
+        ${r.members.length ? '' : `<button type="button" class="rm-del" title="${escapeAttr(t('rm.deleteRoom'))}" onclick="deleteRoom(${jsArg(r._id)})">${ico('trash')}</button>`}
       </div>
       ${roomsState.hotelEdit === r._id ? `<div class="rm-hotel-edit">${hotelEditorHtml(hotelNamesOf(r))}
         <div class="rm-hotel-edit-actions"><button type="button" class="btn btn-primary" onclick="saveRoomHotels(${jsArg(r._id)})">${escapeHtml(t('hn.save'))}</button>
         <button type="button" class="btn btn-ghost" onclick="roomsState.hotelEdit = null; renderRooms()">${escapeHtml(t('ct.cancelEdit'))}</button></div>
         <p class="cd-meta" style="margin:4px 0 0;">${escapeHtml(t('hn.roomNote'))}</p></div>`
-        : `<div class="rm-hotels ct-muted">${hotelNamesHtml(hotelNamesOf(r)) || escapeHtml(t('hn.none'))} <button type="button" class="rp-link" onclick="roomsState.hotelEdit = ${jsArg(r._id)}; renderRooms()">✎ ${escapeHtml(t('hn.edit'))}</button></div>`}
+        : `<div class="rm-hotels ct-muted">${hotelNamesHtml(hotelNamesOf(r)) || escapeHtml(t('hn.none'))} <button type="button" class="rp-link" onclick="roomsState.hotelEdit = ${jsArg(r._id)}; renderRooms()">${ico('pen')} ${escapeHtml(t('hn.edit'))}</button></div>`}
       <div class="rm-slots">${slots.join('')}</div>
       <div class="da-msg rm-msg"></div>
     </div>`;
@@ -1836,7 +1885,7 @@ function roomAddHtml(r){
     <div class="rm-add">
       ${roomsState.newGuest ? `
         <form class="rm-guest" onsubmit="return saveGiftGuest(event)">
-          <b>🎁 ${escapeHtml(t('gift.newTitle'))}</b>
+          <b>${ico('gift')} ${escapeHtml(t('gift.newTitle'))}</b>
           <p class="ct-muted">${escapeHtml(t('gift.newHint'))}</p>
           <input name="name" required maxlength="200" placeholder="${escapeAttr(t('gift.name'))}">
           <input name="phone" inputmode="tel" maxlength="20" placeholder="${escapeAttr(t('gift.phone'))}">
@@ -1854,7 +1903,7 @@ function roomAddHtml(r){
           <div class="da-msg rm-guest-msg"></div>
         </form>` : p ? `
         <div class="rm-pick">
-          <b>${p.gift ? '🎁 ' : ''}<bdi>${escapeHtml(p.clientName)}</bdi></b>
+          <b>${p.gift ? '' : ''}<bdi>${escapeHtml(p.clientName)}</bdi></b>
           <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(p.contractNo))}${p.phone ? ' · <span dir="ltr">' + escapeHtml(p.phone) + '</span>' : ''}</span>
           ${owedAlertHtml(p.owed, p.gift)}
           <label class="rm-pick-age">${escapeHtml(t('bk.age'))} <select data-age>${ddOptionsHtml('age')}</select></label>
@@ -1866,11 +1915,11 @@ function roomAddHtml(r){
         </div>` : `
         <input type="search" class="rm-search" placeholder="${escapeAttr(t('rm.searchPh'))}" oninput="onRoomSearch(this.value)" autocomplete="off">
         <div class="rm-results">${roomsState.results.map((c, i) => `
-          <button type="button" onclick="pickRoomCandidate(${i})"><bdi>${c.gift ? '🎁 ' : ''}${escapeHtml(c.clientName)}</bdi>
+          <button type="button" onclick="pickRoomCandidate(${i})"><bdi>${c.gift ? '' : ''}${escapeHtml(c.clientName)}</bdi>
             <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(c.contractNo))}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span></button>`).join('')}
           ${roomsState.searched && !roomsState.results.length ? `<p class="ct-muted">${escapeHtml(t('rm.noCandidates'))}</p>` : ''}
         </div>
-        <button type="button" class="rm-gift-btn" onclick="roomsState.newGuest = true; renderRooms().then(() => { const i = document.querySelector('#roomsGrid .rm-guest [name=name]'); if(i) i.focus(); })">🎁 ${escapeHtml(t('gift.addBtn'))}</button>`}
+        <button type="button" class="rm-gift-btn" onclick="roomsState.newGuest = true; renderRooms().then(() => { const i = document.querySelector('#roomsGrid .rm-guest [name=name]'); if(i) i.focus(); })">${ico('gift')} ${escapeHtml(t('gift.addBtn'))}</button>`}
       <button type="button" class="rm-add-close" onclick="roomsState.addFor = null; roomsState.pick = null; roomsState.newGuest = false; renderRooms()">${escapeHtml(t('ct.cancelEdit'))}</button>
     </div>`;
 }
@@ -1897,7 +1946,7 @@ function onRoomSearch(q){
     const box = document.querySelector('#roomsGrid .rm-results');
     if(box){
       box.innerHTML = roomsState.results.map((c, i) => `
-        <button type="button" onclick="pickRoomCandidate(${i})"><bdi>${c.gift ? '🎁 ' : ''}${escapeHtml(c.clientName)}</bdi>
+        <button type="button" onclick="pickRoomCandidate(${i})"><bdi>${c.gift ? '' : ''}${escapeHtml(c.clientName)}</bdi>
           <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(c.contractNo))}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span></button>`).join('')
         + (roomsState.searched && !roomsState.results.length ? `<p class="ct-muted">${escapeHtml(t('rm.noCandidates'))}</p>` : '');
     }
@@ -1943,7 +1992,7 @@ function giftOwnerSearch(input){
         <span class="mono">${escapeHtml(localizeNumber(r.contractNo))}</span>
         <bdi>${escapeHtml(r.clientName)}</bdi>
         ${r.phone ? `<span dir="ltr" class="ct-muted">${escapeHtml(r.phone)}</span>` : ''}
-        <span class="go-count ${full ? 'is-full' : ''}">🎁 ${escapeHtml(full ? (r.allowed ? t('gift.allUsed') : t('gift.none')) : t('gift.usedOf').replace('{u}', localizeNumber(r.used)).replace('{n}', localizeNumber(r.allowed)))}</span>
+        <span class="go-count ${full ? 'is-full' : ''}">${ico('gift')} ${escapeHtml(full ? (r.allowed ? t('gift.allUsed') : t('gift.none')) : t('gift.usedOf').replace('{u}', localizeNumber(r.used)).replace('{n}', localizeNumber(r.allowed)))}</span>
       </button>`;
     }).join('') : `<p class="ct-muted go-empty">${escapeHtml(t('gift.noMatch'))}</p>`;
   }, 250);
@@ -1956,7 +2005,7 @@ function giftOwnerChoose(btn, i){
   input.value = r.contractNo;
   input.dataset.chosen = r.contractNo;
   box.querySelector('.go-list').innerHTML = '';
-  box.querySelector('.go-chosen').innerHTML = `✓ <b class="mono">${escapeHtml(localizeNumber(r.contractNo))}</b> · <bdi>${escapeHtml(r.clientName)}</bdi> · 🎁 ${escapeHtml(t('gift.afterThis').replace('{u}', localizeNumber(r.used + 1)).replace('{n}', localizeNumber(r.allowed)))}`;
+  box.querySelector('.go-chosen').innerHTML = `✓ <b class="mono">${escapeHtml(localizeNumber(r.contractNo))}</b> · <bdi>${escapeHtml(r.clientName)}</bdi> · ${ico('gift')} ${escapeHtml(t('gift.afterThis').replace('{u}', localizeNumber(r.used + 1)).replace('{n}', localizeNumber(r.allowed)))}`;
 }
 
 // A gift guest (no contract): saved as GIFT-000n, then picked for this room right away.
@@ -2040,7 +2089,7 @@ async function saveRoomHotels(roomId){
 }
 
 /* Hotel names in Makkah and Madinah, typed on each booking / shared room (several per city). */
-const HOTEL_ICON = { makkah: '🕋', madinah: '🕌' };
+const HOTEL_ICON = { makkah: '', madinah: '' };
 let hotelSuggestLoaded = false;
 async function loadHotelSuggest(force){
   if(hotelSuggestLoaded && !force) return;
@@ -2169,7 +2218,7 @@ async function renderUnpaid(){
     <div class="up-tile"><span>${escapeHtml(t('pay.due'))}</span><b>${fmtMoney(data.totals.due)}</b></div>
     <div class="up-tile is-paid"><span>${escapeHtml(t('pay.paid'))}</span><b>${fmtMoney(data.totals.paid)}</b></div>
     <div class="up-tile is-left"><span>${escapeHtml(t('pay.remaining'))}</span><b>${fmtMoney(data.totals.remaining)}</b>
-      ${data.departedCount ? `<small>⚠ ${escapeHtml(t('up.departedN').replace('{n}', localizeNumber(data.departedCount)))}</small>` : ''}</div>`;
+      ${data.departedCount ? `<small>${ico('alert')} ${escapeHtml(t('up.departedN').replace('{n}', localizeNumber(data.departedCount)))}</small>` : ''}</div>`;
 
   if(!data.rows.length){
     box.innerHTML = `<p class="empty-state">${escapeHtml(t(q || current ? 'up.noMatch' : 'up.none'))}</p>`;
@@ -2189,7 +2238,7 @@ async function renderUnpaid(){
           <tr class="${r.departed ? 'is-departed' : ''}" onclick="openUnpaid(${jsArg(r.contractNo)}, ${jsArg(r._id)})">
             <td><b><bdi>${escapeHtml(r.clientName)}</bdi></b>
               <div class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(r.contractNo))}${r.phone ? ` · <span dir="ltr">${escapeHtml(r.phone)}</span>` : ''}</div></td>
-            <td>${escapeHtml(r.destination)}<div class="ct-muted">${fmtDate(r.start)} · 👤 ${localizeNumber(r.travelers)}
+            <td>${escapeHtml(r.destination)}<div class="ct-muted">${fmtDate(r.start)} · ${ico('user')} ${localizeNumber(r.travelers)}
               ${r.departed ? `<span class="up-late">${escapeHtml(t('up.departed'))}</span>` : ''}</div></td>
             <td class="num">${fmtMoney(r.due)}</td>
             <td class="num up-paid">${fmtMoney(r.paid)}<div class="up-mini"><span style="width:${pct}%"></span></div></td>
@@ -2275,16 +2324,16 @@ function travelersSummaryHtml(r){
   const kids = list.filter(x => x.age === 'child').length, babies = list.filter(x => x.age === 'infant').length;
   return `
     <div class="bk-trav-sum">
-      <span class="bk-trav-count">👤 ${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(list.length)))}${kids || babies ? ` <small>(${[kids ? localizeNumber(kids) + ' ' + t('age.child') : '', babies ? localizeNumber(babies) + ' ' + t('age.infant') : ''].filter(Boolean).map(escapeHtml).join(' · ')})</small>` : ''}</span>
+      <span class="bk-trav-count">${ico('user')} ${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(list.length)))}${kids || babies ? ` <small>(${[kids ? localizeNumber(kids) + ' ' + t('age.child') : '', babies ? localizeNumber(babies) + ' ' + t('age.infant') : ''].filter(Boolean).map(escapeHtml).join(' · ')})</small>` : ''}</span>
       ${hotelNamesHtml(hotelNamesOf(r)) ? `<span class="bk-extra-pill">${hotelNamesHtml(hotelNamesOf(r))}</span>` : ''}
-      ${r.nights ? `<span class="bk-extra-pill">🌙 ${escapeHtml(t('bk.nightsN').replace('{n}', localizeNumber(r.nights)))}${r.extraNights ? ' + ' + escapeHtml(t('bk.extraNightsN').replace('{n}', localizeNumber(r.extraNights))) : ''}</span>` : ''}
-      ${extraPersons ? `<span class="bk-extra-pill">➕ ${escapeHtml(t('bk.extraPersonN').replace('{n}', localizeNumber(extraPersons)))}</span>` : ''}
-      ${r.room && r.room.number ? `<span class="bk-room-pill ${escapeAttr(r.room.gender || '')}">🛏 ${escapeHtml(t('rm.room').replace('{n}', localizeNumber(r.room.number)))} · ${escapeHtml(t('rm.g.' + (r.room.gender || 'men')))}</span>` : ''}
+      ${r.nights ? `<span class="bk-extra-pill">${ico('moon')} ${escapeHtml(t('bk.nightsN').replace('{n}', localizeNumber(r.nights)))}${r.extraNights ? ' + ' + escapeHtml(t('bk.extraNightsN').replace('{n}', localizeNumber(r.extraNights))) : ''}</span>` : ''}
+      ${extraPersons ? `<span class="bk-extra-pill">${ico('plus')} ${escapeHtml(t('bk.extraPersonN').replace('{n}', localizeNumber(extraPersons)))}</span>` : ''}
+      ${r.room && r.room.number ? `<span class="bk-room-pill ${escapeAttr(r.room.gender || '')}">${ico('bed')} ${escapeHtml(t('rm.room').replace('{n}', localizeNumber(r.room.number)))} · ${escapeHtml(t('rm.g.' + (r.room.gender || 'men')))}</span>` : ''}
       ${r.extrasTotal ? `<span class="bk-fee-pill">${escapeHtml(t('bk.totalFees'))}: ${r.discountAmount
         ? `<s>${fmtMoney(r.extrasTotal)}</s> ${fmtMoney(r.extrasTotal - r.discountAmount)}`
         : fmtMoney(r.extrasTotal)}</span>` : ''}
       ${r.discountAmount ? `<span class="bk-disc-pill">${escapeHtml(t('dr.discount'))} − ${fmtMoney(r.discountAmount)}</span>` : ''}
-      ${r.discountPending || (r.discountRequests || []).some(d => d.status === 'pending') ? `<span class="bk-disc-pill is-pending">⏳ ${escapeHtml(t('dr.pendingShort'))}</span>` : ''}
+      ${r.discountPending || (r.discountRequests || []).some(d => d.status === 'pending') ? `<span class="bk-disc-pill is-pending">${ico('clock')} ${escapeHtml(t('dr.pendingShort'))}</span>` : ''}
       ${(() => {
         const m = extrasMoney(r);
         if(!m.due || r.status === 'rejected') return '';
@@ -2304,7 +2353,7 @@ function travelersSummaryHtml(r){
 // Staff see whether the passport / photo were brought (✓ brought, ✗ not yet).
 const broughtTagHtml = (x) => session && session.type === 'client' ? '' : ` <span class="bk-brought-tag">${['passport', 'photo'].map(k => {
   const ok = !!(x.brought && x.brought[k]);
-  return `<span class="${ok ? 'is-ok' : 'is-miss'}" title="${escapeAttr(t('bk.brought.' + k) + ': ' + t(ok ? 'bk.brought.yes' : 'bk.brought.no'))}">${k === 'passport' ? '🛂' : '📷'}${ok ? '✓' : '✗'}</span>`;
+  return `<span class="${ok ? 'is-ok' : 'is-miss'}" title="${escapeAttr(t('bk.brought.' + k) + ': ' + t(ok ? 'bk.brought.yes' : 'bk.brought.no'))}">${k === 'passport' ? '' : ''}${ok ? '✓' : '✗'}</span>`;
 }).join('')}</span>`;
 const travNameHtml = (x) => x && (x.name || '').trim() ? `<bdi>${escapeHtml(x.name)}</bdi>` : `<span class="bk-name-later">${escapeHtml(t('bk.nameLater'))}</span>`;
 
@@ -2338,9 +2387,9 @@ let bkSearchTimer = null;
 // One line about a trip: nights, airline and hotels (whatever is filled in).
 function tripFactsHtml(s){
   const bits = [];
-  if(s.tripNights) bits.push(`🌙 ${escapeHtml(t('bk.nightsN').replace('{n}', localizeNumber(s.tripNights)))}`);
+  if(s.tripNights) bits.push(`${escapeHtml(t('bk.nightsN').replace('{n}', localizeNumber(s.tripNights)))}`);
   if(s.tripNo) bits.push(`#${escapeHtml(s.tripNo)}`);
-  if(s.airline) bits.push(`✈ ${escapeHtml(airlineName(s.airline))}`);
+  if(s.airline) bits.push(`${escapeHtml(airlineName(s.airline))}`);
   ['makkah', 'madinah'].forEach(city => { if(s[city] && s[city].nights) bits.push(`${HOTEL_ICON[city]} ${escapeHtml(t('city.' + city))} (${localizeNumber(s[city].nights)})`); });
   return bits.length ? `<span class="bk-facts">${bits.join(' · ')}</span>` : '';
 }
@@ -2417,11 +2466,11 @@ function renderBkContractBox(){
       <div class="bk-contract-chosen ${c.blocked ? 'is-blocked' : ''}">
         <span class="bk-avatar">${escapeHtml((c.clientName || '?').trim().charAt(0).toUpperCase())}</span>
         <span class="bk-cc-info">
-          <b>${c.gift ? '🎁 ' : ''}<bdi>${escapeHtml(c.clientName)}</bdi></b>
+          <b>${c.gift ? '' : ''}<bdi>${escapeHtml(c.clientName)}</bdi></b>
           <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(c.contractNo)}${c.ref ? ' · ' + escapeHtml(t('ct.refShort')) + ' ' + escapeHtml(c.ref) : ''}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span>
-          ${c.nights ? `<span class="bk-nights-left ${c.nights.balance <= 0 ? 'is-out' : ''}">🌙 ${escapeHtml(t('bk.nightsLeft').replace('{n}', localizeNumber(c.nights.balance)).replace('{t}', localizeNumber(c.nights.total)))}</span>` : ''}
+          ${c.nights ? `<span class="bk-nights-left ${c.nights.balance <= 0 ? 'is-out' : ''}">${ico('moon')} ${escapeHtml(t('bk.nightsLeft').replace('{n}', localizeNumber(c.nights.balance)).replace('{t}', localizeNumber(c.nights.total)))}</span>` : ''}
           ${owedAlertHtml(c.owed, c.gift)}
-          ${c.blocked ? `<span class="bk-blocked">⛔ ${escapeHtml(t('blk.isBlocked'))}${c.blocked.reason ? ': ' + escapeHtml(c.blocked.reason) : ''}</span>` : ''}
+          ${c.blocked ? `<span class="bk-blocked">${ico('ban')} ${escapeHtml(t('blk.isBlocked'))}${c.blocked.reason ? ': ' + escapeHtml(c.blocked.reason) : ''}</span>` : ''}
           ${c.hasAccount ? '' : `<span class="bk-no-account">${escapeHtml(t('bk.noAccountNote'))}</span>`}
         </span>
         <button type="button" class="small-btn" onclick="bkChangeContract()">${escapeHtml(t('bk.change'))}</button>
@@ -2448,7 +2497,7 @@ function bkSearchContracts(){
         <span class="bk-avatar">${escapeHtml((r.clientName || '?').trim().charAt(0).toUpperCase())}</span>
         <span><bdi>${escapeHtml(r.clientName || '—')}</bdi>
           <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}${r.phone ? ' · ' + escapeHtml(r.phone) : ''}</span></span>
-        ${r.blocked ? `<span class="badge badge-blocked">⛔ ${escapeHtml(t('blk.badge'))}</span>` : ''}
+        ${r.blocked ? `<span class="badge badge-blocked">${ico('ban')} ${escapeHtml(t('blk.badge'))}</span>` : ''}
         ${contractStatusBadge(r.status)}
       </button>`).join('') : `<p class="empty-state" style="margin:0;">${escapeHtml(t('ct.noResults'))}</p>`;
   }, 250);
@@ -2457,7 +2506,7 @@ function bkSearchContracts(){
 const bkNewTraveler = (name = '') => ({ name, age: 'adult', x: {}, extraPerson: false, brought: { passport: false, photo: false } });
 // Tick boxes beside a traveller's name: did the client bring the passport / photo?
 const broughtBoxesHtml = (b) => `<span class="bk-brought">${['passport', 'photo'].map(k =>
-  `<label><input type="checkbox" data-brought="${k}" ${b && b[k] ? 'checked' : ''}> ${k === 'passport' ? '🛂' : '📷'} ${escapeHtml(t('bk.brought.' + k))}</label>`).join('')}</span>`;
+  `<label><input type="checkbox" data-brought="${k}" ${b && b[k] ? 'checked' : ''}> ${k === 'passport' ? '' : ''} ${escapeHtml(t('bk.brought.' + k))}</label>`).join('')}</span>`;
 
 async function bkPickContract(contractNo){
   try{ bkContract = await apiFetch('/reservations/contract-info/' + encodeURIComponent(contractNo)); }
@@ -2552,7 +2601,7 @@ function renderBkTravelers(){
             <tr class="bk-trav-row ${x.extraPerson ? 'is-extra-person' : ''}">
               <td class="mono">${fmtNum(i + 1)}</td>
               <td><input type="text" class="bk-trav-input" dir="auto" maxlength="100" value="${escapeAttr(x.name)}" placeholder="${escapeAttr(t('bk.travNamePh').replace('{n}', localizeNumber(i + 1)))}" oninput="bkReadTravelers(); bkUpdateSummary(); this.closest('tr').classList.remove('has-error')">
-                ${x.extraPerson ? `<span class="bk-ep-tag">➕ ${escapeHtml(t('bk.extraPerson'))}</span>` : ''}
+                ${x.extraPerson ? `<span class="bk-ep-tag">${ico('plus')} ${escapeHtml(t('bk.extraPerson'))}</span>` : ''}
                 <span onchange="bkReadTravelers()">${broughtBoxesHtml(x.brought)}</span></td>
               <td><select data-age class="bk-age" onchange="bkReadTravelers(); bkUpdateSummary()">${ddOptionsHtml('age', x.age)}</select></td>
               ${items.map(it => `<td class="bk-x ${it.key === 'visa' ? 'bk-x-wide' : ''}"><input type="checkbox" data-extra="${escapeAttr(it.key)}" ${x.x[it.key] ? 'checked' : ''} aria-label="${escapeAttr(xName(it))}" onchange="bkReadTravelers(); bkSyncAll(); bkUpdateSummary()"></td>`).join('')}
@@ -2642,7 +2691,7 @@ function owedAlertHtml(owed, gift){
     ? t('owe.inst').replace('{a}', fmtMoney(owed.installments)) + (owed.overdueCount ? ' · ' + t('owe.overdue').replace('{n}', localizeNumber(owed.overdueCount)).replace('{a}', fmtMoney(owed.overdueAmount)) : '')
     : t('owe.instNoAmount'));
   if(owed.hasExtras) lines.push(owed.extras !== undefined ? t('owe.extras').replace('{a}', fmtMoney(owed.extras)) : t('owe.extrasNoAmount'));
-  return `<div class="owe-alert" role="alert"><b>⚠ ${escapeHtml(gift ? t('owe.titleGift').replace('{no}', owed.contractNo) : t('owe.title'))}</b>
+  return `<div class="owe-alert" role="alert"><b>${ico('alert')} ${escapeHtml(gift ? t('owe.titleGift').replace('{no}', owed.contractNo) : t('owe.title'))}</b>
     <ul>${lines.map(l => `<li>${l}</li>`).join('')}</ul><span>${escapeHtml(t('owe.hint'))}</span></div>`;
 }
 // Nights this booking takes from the contract: each city's nights times its rooms (same rule as the server).
@@ -2672,14 +2721,14 @@ function renderBkRooms(){
   if(!bkContract){ box.innerHTML = `<p class="cd-meta" style="margin:0;">${escapeHtml(t('bk.pickContractFirst'))}</p>`; return; }
   if(!bkRoomPlan){ const s = bkSuggestRooms(); bkRoomPlan = { makkah: s, madinah: [...s], same: true, touched: false }; }
   if(bkSingleRoom()){
-    box.innerHTML = `<div class="sr-pick"><b>🛏 ${escapeHtml(t('sr.title'))}</b><span class="role-note">${escapeHtml(t('sr.hint'))}</span>
+    box.innerHTML = `<div class="sr-pick"><b>${ico('bed')} ${escapeHtml(t('sr.title'))}</b><span class="role-note">${escapeHtml(t('sr.hint'))}</span>
       <div class="sr-genders">${ddValues('roomGender', bkGender).map(g => `<label class="sr-g ${bkGender === g ? 'is-on' : ''}"><input type="radio" name="bkGender" value="${g}" ${bkGender === g ? 'checked' : ''} onchange="bkSetGender('${g}')"> ${g === 'men' ? '♂' : '♀'} ${escapeHtml(t('rm.g.' + g))}</label>`).join('')}</div>
       ${bkContract.roomGender ? `<span class="ct-muted">${escapeHtml(t('sr.fromId'))}</span>` : ''}</div>`;
     return;
   }
   const p = bkRoomPlan;
   const row = (city) => `
-    <tr><th>${city === 'makkah' ? '🕋' : '🕌'} ${escapeHtml(t('city.' + city))}</th>
+    <tr><th>${city === 'makkah' ? '' : ''} ${escapeHtml(t('city.' + city))}</th>
       ${p[city].map((v, i) => `<td><input type="number" min="0" max="50" step="1" value="${v}" data-city="${city}" data-beds="${i}" ${city === 'madinah' && p.same ? 'disabled' : ''} oninput="bkReadRooms(this)" aria-label="${escapeAttr(t('rm.bedsN').replace('{n}', i + 1))}"></td>`).join('')}
       <td class="bk-room-places">${localizeNumber(p[city].reduce((s, v, i) => s + v * (i + 1), 0))}</td></tr>`;
   box.innerHTML = `
@@ -2715,7 +2764,7 @@ function bkCheckRooms(){
   if(!el || !bkRoomPlan) return;
   const need = bkTravelers.filter(x => x.age !== 'infant').length;
   const short = ['makkah', 'madinah'].filter(c => bkRoomPlan[c].reduce((s, v, i) => s + v * (i + 1), 0) < need);
-  el.textContent = short.length ? '⚠ ' + t('bk.roomsShort').replace('{c}', short.map(c => t('city.' + c)).join(', ')) : '';
+  el.textContent = short.length ? '' + t('bk.roomsShort').replace('{c}', short.map(c => t('city.' + c)).join(', ')) : '';
 }
 
 // Trips without enough seats for this many travellers can't be picked.
@@ -2748,14 +2797,14 @@ function bkUpdateSummary(){
   document.getElementById('bkSummary').innerHTML = client || trip
     ? `${client ? `<b><bdi>${escapeHtml(client.clientName)}</bdi></b> <span class="ct-muted">(${escapeHtml(t('ct.col.no'))} ${escapeHtml(client.contractNo)} · ${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(bkTravelers.length)))})</span>` : `<span class="ct-muted">${escapeHtml(t('bk.pickContract'))}</span>`}
        <span class="bk-arrow">→</span>
-       ${trip ? `<b>${escapeHtml(loc(trip.destination))}</b> <span class="ct-muted">${fmtDate(trip.start)}${trip.tripNights ? ' · 🌙 ' + localizeNumber(trip.tripNights) : ''}</span>` : `<span class="ct-muted">${escapeHtml(t('bk.pickTrip'))}</span>`}
+       ${trip ? `<b>${escapeHtml(loc(trip.destination))}</b> <span class="ct-muted">${fmtDate(trip.start)}${trip.tripNights ? ' · ' + localizeNumber(trip.tripNights) : ''}</span>` : `<span class="ct-muted">${escapeHtml(t('bk.pickTrip'))}</span>`}
        ${client ? `<span class="bk-sum-fees">${escapeHtml(t('bk.totalFees'))}: <b>${fmtMoney(bkTotal())}</b></span>` : ''}
        ${hotelNamesHtml(bkHotels) ? `<span class="ct-muted">${hotelNamesHtml(bkHotels)}</span>` : ''}
-       ${client && client.owed && client.owed.any ? `<span class="bk-sum-warn">⚠ ${escapeHtml(t(client.gift ? 'owe.shortGift' : 'owe.short'))}</span>` : ''}
-       ${client && !namesOk ? `<span class="ct-muted">✎ ${escapeHtml(t('bk.namesLaterNote'))}</span>` : ''}
-       ${blocked ? `<span class="bk-sum-warn">⛔ ${escapeHtml(t('blk.cantBook'))}</span>` : ''}
-       ${trip && need ? `<span class="ct-muted">🌙 ${escapeHtml(t('bk.nightsUse').replace('{n}', localizeNumber(need)))}</span>` : ''}
-       ${nightsShort ? `<span class="bk-sum-warn">⛔ ${escapeHtml(t(client.nights.balance > 0 ? 'bk.nightsNotEnough' : 'bk.contractFinished').replace('{n}', localizeNumber(client.nights.balance)).replace('{t}', localizeNumber(need)))}</span>` : ''}`
+       ${client && client.owed && client.owed.any ? `<span class="bk-sum-warn">${ico('alert')} ${escapeHtml(t(client.gift ? 'owe.shortGift' : 'owe.short'))}</span>` : ''}
+       ${client && !namesOk ? `<span class="ct-muted">${ico('pen')} ${escapeHtml(t('bk.namesLaterNote'))}</span>` : ''}
+       ${blocked ? `<span class="bk-sum-warn">${ico('ban')} ${escapeHtml(t('blk.cantBook'))}</span>` : ''}
+       ${trip && need ? `<span class="ct-muted">${ico('moon')} ${escapeHtml(t('bk.nightsUse').replace('{n}', localizeNumber(need)))}</span>` : ''}
+       ${nightsShort ? `<span class="bk-sum-warn">${ico('ban')} ${escapeHtml(t(client.nights.balance > 0 ? 'bk.nightsNotEnough' : 'bk.contractFinished').replace('{n}', localizeNumber(client.nights.balance)).replace('{t}', localizeNumber(need)))}</span>` : ''}`
     : '';
   bkUpdateFees();
   bkCheckRooms();
@@ -2787,7 +2836,7 @@ async function submitReservation(e){
         <div class="bk-check">✓</div>
         <h3>${escapeHtml(t('bk.doneTitle'))}</h3>
         <p class="role-note">${escapeHtml(t('bk.doneText'))}</p>
-        ${(made.warnings || []).length ? `<p class="bk-sum-warn">⚠ ${escapeHtml(t('bk.nightsWent').replace('{n}', localizeNumber(made.nightsLeft)))}</p>` : ''}
+        ${(made.warnings || []).length ? `<p class="bk-sum-warn">${ico('alert')} ${escapeHtml(t('bk.nightsWent').replace('{n}', localizeNumber(made.nightsLeft)))}</p>` : ''}
         <div class="ct-form-actions" style="justify-content:center;">
           <button class="btn btn-primary" onclick="closeModal('reserveModal'); cdTab = 'bookings'; cdTabFor = ${jsArg(bookedOn)}; openContract(${jsArg(bookedOn)})">${escapeHtml(t('bk.backToContract'))}</button>
           <button class="btn btn-ghost" onclick="openReserveModal()">${escapeHtml(t('bk.another'))}</button>
@@ -3005,7 +3054,7 @@ async function renderContractTable(){
     { show: S('nights'), head: th('nightsBalance', t('ct.col.nights'), 'num'), cell: r => `<td class="num ${r.nightsBalance < 0 ? 'ct-neg' : ''}">${fmtNum(r.nightsBalance)}</td>` },
     { show: S('nights'), head: th('', t('ct.col.umrah')), cell: r => `<td>${escapeHtml(r.umrahStatus ? t('ct.umrah.' + r.umrahStatus) : '—')}</td>` },
     { show: S('contract'), head: th('endOfContract', t('ct.col.end')), cell: r => `<td>${fmtDate(r.endOfContract)}</td>` },
-    { head: th('status', t('ct.col.status')), cell: r => `<td>${contractStatusBadge(r.status)}${r.blocked ? ` <span class="badge badge-blocked" title="${escapeAttr(t('blk.isBlocked'))}">⛔</span>` : ''}${r.archived ? ` <span class="badge badge-archived" title="${escapeAttr(t('arc.badge'))}">🗄</span>` : ''}</td>` }
+    { head: th('status', t('ct.col.status')), cell: r => `<td>${contractStatusBadge(r.status)}${r.blocked ? ` <span class="badge badge-blocked" title="${escapeAttr(t('blk.isBlocked'))}">${ico('ban')}</span>` : ''}${r.archived ? ` <span class="badge badge-archived" title="${escapeAttr(t('arc.badge'))}">${ico('archive')}</span>` : ''}</td>` }
   ].filter(c => c.show !== false);
   // Collection supervisor: a tick box on each row to give many contracts to a collector at once.
   if(canPower('assignCollector')){
@@ -3021,7 +3070,7 @@ async function renderContractTable(){
   const dupBar = document.getElementById('ctDupBar');
   dupBar.classList.toggle('hidden', !dups);
   if(dups){
-    dupBar.innerHTML = `<span>⚠ ${escapeHtml(t('ct.dupFound').replace('{n}', localizeNumber(exactRows.length)).replace('{what}', matchWhat(exactRows)))}</span>
+    dupBar.innerHTML = `<span>${ico('alert')} ${escapeHtml(t('ct.dupFound').replace('{n}', localizeNumber(exactRows.length)).replace('{what}', matchWhat(exactRows)))}</span>
       <button class="small-btn" onclick="openFromSearch(${jsArg(exactRows[0].contractNo)})">${escapeHtml(t('ct.dupCompare'))}</button>`;
   }
   table.innerHTML = `
@@ -3093,7 +3142,7 @@ function matchesBarHtml(){
   return `
     <div class="cd-matches ${cdMatches.exact ? 'is-dup' : ''}">
       <div class="cd-matches-top">
-        <span class="cd-matches-title">${cdMatches.exact ? '⚠ ' : '🔎 '}${escapeHtml(title)}</span>
+        <span class="cd-matches-title">${cdMatches.exact ? '' : ''}${escapeHtml(title)}</span>
         <span class="cd-matches-nav">
           <button type="button" onclick="stepMatch(-1)" aria-label="${escapeAttr(t('ct.prev'))}">‹</button>
           <b>${localizeNumber(i + 1)} / ${localizeNumber(cdMatches.list.length)}</b>
@@ -3277,12 +3326,12 @@ async function renderContractModal(){
     row(t('ct.f.name'), txt(cl.name)),
     row(t('ct.col.status'), contractStatusBadge(comp.status))
   ];
-  if(c.gift) ov.splice(3, 0, row(t('gift.label'), `<span class="badge badge-gift">🎁 ${escapeHtml(t('ct.status.gift'))}</span>${c.giftNote ? ` <span dir="auto">${escapeHtml(c.giftNote)}</span>` : ''}${c.giftOf ? ` · ${escapeHtml(t('gift.withContract'))} <button class="rp-link mono" onclick="openContract(${jsArg(c.giftOf)})">${escapeHtml(c.giftOf)}</button>` : ''}${c.createdBy ? ` <span class="cd-muted">· @${escapeHtml(c.createdBy)}</span>` : ''}`));
+  if(c.gift) ov.splice(3, 0, row(t('gift.label'), `<span class="badge badge-gift">${ico('gift')} ${escapeHtml(t('ct.status.gift'))}</span>${c.giftNote ? ` <span dir="auto">${escapeHtml(c.giftNote)}</span>` : ''}${c.giftOf ? ` · ${escapeHtml(t('gift.withContract'))} <button class="rp-link mono" onclick="openContract(${jsArg(c.giftOf)})">${escapeHtml(c.giftOf)}</button>` : ''}${c.createdBy ? ` <span class="cd-muted">· @${escapeHtml(c.createdBy)}</span>` : ''}`));
   // Gifts with this contract: how many it can bring, how many are used, and who.
-  if(!c.gift && ((c.giftGuests || []).length || c.giftsLimit || canQuickEdit())) ov.splice(3, 0, row(t('gift.guestsOf'), `<span class="gift-count ${(c.giftGuests || []).length >= (c.giftsLimit || 0) ? 'is-full' : ''}">🎁 ${escapeHtml(t('gift.usedOf').replace('{u}', localizeNumber((c.giftGuests || []).length)).replace('{n}', localizeNumber(c.giftsLimit || 0)))}</span>${canQuickEdit() ? ` <button type="button" class="small-btn" onclick="editGiftsAllowed(${jsArg(c.contractNo)}, ${c.giftsLimit || 0})" title="${escapeAttr(t('gift.change'))}">✏️</button>` : ''}${(c.giftGuests || []).length ? ' · ' : ''}` + (c.giftGuests || []).map(g => `<button class="rp-link" onclick="openContract(${jsArg(g.contractNo)})">🎁 <bdi>${escapeHtml(g.name || g.contractNo)}</bdi> <span class="mono ct-muted">${escapeHtml(g.contractNo)}</span></button>`).join(' · ')));
+  if(!c.gift && ((c.giftGuests || []).length || c.giftsLimit || canQuickEdit())) ov.splice(3, 0, row(t('gift.guestsOf'), `<span class="gift-count ${(c.giftGuests || []).length >= (c.giftsLimit || 0) ? 'is-full' : ''}">${ico('gift')} ${escapeHtml(t('gift.usedOf').replace('{u}', localizeNumber((c.giftGuests || []).length)).replace('{n}', localizeNumber(c.giftsLimit || 0)))}</span>${canQuickEdit() ? ` <button type="button" class="small-btn" onclick="editGiftsAllowed(${jsArg(c.contractNo)}, ${c.giftsLimit || 0})" title="${escapeAttr(t('gift.change'))}">${ico('pen')}</button>` : ''}${(c.giftGuests || []).length ? ' · ' : ''}` + (c.giftGuests || []).map(g => `<button class="rp-link" onclick="openContract(${jsArg(g.contractNo)})">${ico('gift')} <bdi>${escapeHtml(g.name || g.contractNo)}</bdi> <span class="mono ct-muted">${escapeHtml(g.contractNo)}</span></button>`).join(' · ')));
   // How many people the contract covers per trip (one-person contracts can share a room).
   if(show('contract')) ov.splice(3, 0, row(t('ct.f.pax'), c.pax
-    ? `<b class="cd-pax">👤 ${fmtNum(c.pax)}</b>${c.pax === 1 ? ` <span class="cd-muted">· ${escapeHtml(t('cd.paxSingle'))}</span>` : ''}`
+    ? `<b class="cd-pax">${ico('user')} ${fmtNum(c.pax)}</b>${c.pax === 1 ? ` <span class="cd-muted">· ${escapeHtml(t('cd.paxSingle'))}</span>` : ''}`
     : ''));
   if(show('client')) ov.push(row(t('ct.f.phones'), phones));
   if(show('contract')) ov.push(row(t('ct.f.contractDate'), fmtDate(c.contractDate)), row(t('ct.f.hotels'), c.hotelsLevel ? '★'.repeat(Math.min(5, c.hotelsLevel)) : ''));
@@ -3295,7 +3344,7 @@ async function renderContractModal(){
   panels.overview = `
     ${show('payments') && comp.overdueCount ? `<div class="cd-alert">${escapeHtml(t('cd.overdueAlert').replace('{n}', localizeNumber(comp.overdueCount)))} · ${fmtMoney(comp.overdueAmount)}</div>` : ''}
     ${comp.status === 'cancelled' ? `<div class="cd-alert">✖ ${escapeHtml(t('cd.cancelAlert'))}</div>` : ''}
-    ${comp.nightsUsedUp && !c.gift && !['finished', 'cancelled'].includes(comp.status) ? `<div class="cd-alert">⚠ ${escapeHtml(t('owe.nightsUsed'))}${show('payments') && comp.installmentsBalance > 0 ? ' · ' + fmtMoney(comp.installmentsBalance) : ''}</div>` : ''}
+    ${comp.nightsUsedUp && !c.gift && !['finished', 'cancelled'].includes(comp.status) ? `<div class="cd-alert">${ico('alert')} ${escapeHtml(t('owe.nightsUsed'))}${show('payments') && comp.installmentsBalance > 0 ? ' · ' + fmtMoney(comp.installmentsBalance) : ''}</div>` : ''}
     ${table('', ov)}
     ${meta.length ? `<p class="cd-meta">${meta.join('<br>')}</p>` : ''}`;
 
@@ -3387,7 +3436,7 @@ async function renderContractModal(){
 
   // Bookings tab: when this contract was used before the website (the old system kept only the last trip).
   const lastTripTxt = c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? `${c.lastTrip.no ? '#' + escapeHtml(localizeNumber(c.lastTrip.no)) + ' · ' : ''}${fmtDate(c.lastTrip.date)}` : '';
-  const oldTripsHtml = show('nights') && (lastTripTxt || c.lastUse || c.nightsUsed) ? `<div class="cd-old-trips">${table('🧳 ' + t('cd.oldTrips'), [
+  const oldTripsHtml = show('nights') && (lastTripTxt || c.lastUse || c.nightsUsed) ? `<div class="cd-old-trips">${table('' + t('cd.oldTrips'), [
     row(t('ct.f.lastTrip'), lastTripTxt),
     row(t('ct.f.lastUse'), c.lastUse ? fmtDate(c.lastUse) : ''),
     row(t('ct.f.nightsUsed'), fmtNum(c.nightsUsed)),
@@ -3412,8 +3461,8 @@ async function renderContractModal(){
 
   if(show('account')){
     const loginBtns = canPower('logins') && !c.gift ? (c.linkedAccount
-      ? `<div class="lg-bar"><button type="button" class="small-btn" onclick="createClientLogin(${jsArg(c.contractNo)}, true)">🔑 ${escapeHtml(t('lg.reset'))}</button></div>`
-      : `<div class="lg-bar"><button type="button" class="btn btn-primary" onclick="createClientLogin(${jsArg(c.contractNo)}, false)">🔑 ${escapeHtml(t('lg.create'))}</button>
+      ? `<div class="lg-bar"><button type="button" class="small-btn" onclick="createClientLogin(${jsArg(c.contractNo)}, true)">${ico('key')} ${escapeHtml(t('lg.reset'))}</button></div>`
+      : `<div class="lg-bar"><button type="button" class="btn btn-primary" onclick="createClientLogin(${jsArg(c.contractNo)}, false)">${ico('key')} ${escapeHtml(t('lg.create'))}</button>
           <span class="role-note">${escapeHtml(t('lg.createHint'))}</span></div>`) : '';
     panels.account = loginResultHtml(c) + (cdLoginResult && cdLoginResult.contractNo === c.contractNo ? '' : loginBtns) + (c.linkedAccount ? `
       <div class="cd-account">
@@ -3467,8 +3516,8 @@ async function renderContractModal(){
             ${c.ref ? `<span class="cd-chip cd-chip-ghost">${escapeHtml(t('ct.refShort'))} <b class="mono">${escapeHtml(localizeNumber(c.ref))}</b></span>` : ''}
             ${contractStatusBadge(comp.status)}
             ${c.noContractNo ? `<span class="cd-chip cd-chip-warn">${escapeHtml(t('cd.noContractNo'))}</span>` : ''}
-            ${c.blocked && c.blocked.at ? `<span class="badge badge-blocked">⛔ ${escapeHtml(t('blk.badge'))}</span>` : ''}
-            ${c.archived && c.archived.at ? `<span class="badge badge-archived">🗄 ${escapeHtml(t('arc.badge'))}</span>` : ''}
+            ${c.blocked && c.blocked.at ? `<span class="badge badge-blocked">${ico('ban')} ${escapeHtml(t('blk.badge'))}</span>` : ''}
+            ${c.archived && c.archived.at ? `<span class="badge badge-archived">${ico('archive')} ${escapeHtml(t('arc.badge'))}</span>` : ''}
           </div>
         </div>
         <h3 class="cd-name cd-anim"><bdi>${escapeHtml(cl.name || '—')}</bdi></h3>
@@ -3477,15 +3526,15 @@ async function renderContractModal(){
         </div>
         ${perms.fullEdit || perms.quickEdit || canPower('reserve') || canPower('block') || isAdminUser() ? `
           <div class="cd-hero-actions cd-anim">
-            ${canPower('reserve') ? `<button class="cd-btn cd-btn-gold" onclick="bookFromContract(${jsArg(c.contractNo)})">✈ ${escapeHtml(t('bk.bookTrip'))}</button>` : ''}
-            ${isAdminUser() ? `<button class="cd-btn cd-btn-light" onclick="printContract()">🖨 ${escapeHtml(t('pr.print'))}</button>` : ''}
-            ${canPower('block') && !c.gift ? `<button class="cd-btn cd-btn-light" onclick="toggleContractBlock(${jsArg(c.contractNo)}, ${c.blocked && c.blocked.at ? 'false' : 'true'})">${c.blocked && c.blocked.at ? '✓ ' + escapeHtml(t('blk.unblock')) : '⛔ ' + escapeHtml(t('blk.block'))}</button>` : ''}
-            ${canPower('block') ? `<button class="cd-btn cd-btn-light" onclick="toggleContractArchive(${jsArg(c.contractNo)}, ${c.archived && c.archived.at ? 'false' : 'true'})">${c.archived && c.archived.at ? '↩ ' + escapeHtml(t('arc.restore')) : '🗄 ' + escapeHtml(t('arc.archive'))}</button>` : ''}
+            ${canPower('reserve') ? `<button class="cd-btn cd-btn-gold" onclick="bookFromContract(${jsArg(c.contractNo)})">${ico('plane')} ${escapeHtml(t('bk.bookTrip'))}</button>` : ''}
+            ${isAdminUser() ? `<button class="cd-btn cd-btn-light" onclick="printContract()">${ico('printer')} ${escapeHtml(t('pr.print'))}</button>` : ''}
+            ${canPower('block') && !c.gift ? `<button class="cd-btn cd-btn-light" onclick="toggleContractBlock(${jsArg(c.contractNo)}, ${c.blocked && c.blocked.at ? 'false' : 'true'})">${c.blocked && c.blocked.at ? '✓ ' + escapeHtml(t('blk.unblock')) : '' + escapeHtml(t('blk.block'))}</button>` : ''}
+            ${canPower('block') ? `<button class="cd-btn cd-btn-light" onclick="toggleContractArchive(${jsArg(c.contractNo)}, ${c.archived && c.archived.at ? 'false' : 'true'})">${c.archived && c.archived.at ? '↩ ' + escapeHtml(t('arc.restore')) : '' + escapeHtml(t('arc.archive'))}</button>` : ''}
             ${perms.fullEdit ? `<button class="cd-btn cd-btn-light" onclick="openEditContractForm(${jsArg(c.contractNo)})">${escapeHtml(t(perms.quickEdit ? 'ct.editAll' : 'ct.edit'))}</button>` : ''}
             ${perms.quickEdit ? `<button class="cd-btn" onclick="startContractEdit()">${escapeHtml(t(perms.fullEdit ? 'ct.quickEdit' : 'ct.edit'))}</button>` : ''}
           </div>` : ''}
       </header>
-      ${c.blocked && c.blocked.at ? `<div class="cd-blocked-bar">⛔ <b>${escapeHtml(t('blk.isBlocked'))}</b>${c.blocked.reason ? ': <span dir="auto">' + escapeHtml(c.blocked.reason) + '</span>' : ''} <span class="ct-muted">· @${escapeHtml(c.blocked.by || '')} · ${fmtDate(String(c.blocked.at).slice(0, 10))}</span></div>` : ''}
+      ${c.blocked && c.blocked.at ? `<div class="cd-blocked-bar">${ico('ban')} <b>${escapeHtml(t('blk.isBlocked'))}</b>${c.blocked.reason ? ': <span dir="auto">' + escapeHtml(c.blocked.reason) + '</span>' : ''} <span class="ct-muted">· @${escapeHtml(c.blocked.by || '')} · ${fmtDate(String(c.blocked.at).slice(0, 10))}</span></div>` : ''}
 
       ${tiles.length ? `<div class="cd-tiles">${tiles.join('')}</div>` : ''}
 
@@ -3499,10 +3548,10 @@ async function renderContractModal(){
           x.id === 'bookings' ? `
             <div class="cd-bk-head">
               <p class="cd-meta" style="margin:0;">${escapeHtml(t('cd.bookingsHint'))}</p>
-              ${canPower('reserve') ? `<button class="btn btn-primary" onclick="bookFromContract(${jsArg(c.contractNo)})">✈ ${escapeHtml(t('bk.bookTrip'))}</button>` : ''}
+              ${canPower('reserve') ? `<button class="btn btn-primary" onclick="bookFromContract(${jsArg(c.contractNo)})">${ico('plane')} ${escapeHtml(t('bk.bookTrip'))}</button>` : ''}
             </div>
             ${oldTripsHtml}
-            <h4 class="cd-sub">✈ ${escapeHtml(t('cd.websiteTrips'))}</h4>
+            <h4 class="cd-sub">${ico('plane')} ${escapeHtml(t('cd.websiteTrips'))}</h4>
             <div id="cdBookingsList"><p class="cd-meta">…</p></div>` : (panels[x.id] || '')
         }</section>`).join('')}
       </div>
@@ -3562,7 +3611,7 @@ function discountRequestHtml(d){
       <p dir="auto">${escapeHtml(d.reason)}</p>
       <span class="ct-muted">${escapeHtml(t('dr.askedBy').replace('{u}', '@' + (d.requestedBy || '?')))} · ${fmtDate((d.requestedAt || '').slice(0, 10))}${
         d.decidedBy ? ' · ' + escapeHtml(t('dr.decidedBy').replace('{u}', '@' + d.decidedBy)) : ''}</span>
-      ${d.note ? `<p class="dr-note" dir="auto">💬 ${escapeHtml(d.note)}</p>` : ''}
+      ${d.note ? `<p class="dr-note" dir="auto">${ico('chat')} ${escapeHtml(d.note)}</p>` : ''}
     </div>`;
 }
 
@@ -3587,14 +3636,14 @@ function renderContractBookings(){
           <div class="rm-hotel-edit-actions"><button type="button" class="btn btn-primary" onclick="saveBookingHotels(${jsArg(r._id)})">${escapeHtml(t('hn.save'))}</button>
           <button type="button" class="btn btn-ghost" onclick="cdHotelEdit = null; renderContractBookings()">${escapeHtml(t('ct.cancelEdit'))}</button>
           <span class="auth-error" id="cdHotelErr" style="margin:0;"></span></div></div>`
-        : `<button type="button" class="rp-link cd-hotel-btn" onclick="cdHotelEdit = ${jsArg(r._id)}; renderContractBookings()">✎ ${escapeHtml(t(hotelNamesHtml(hotelNamesOf(r)) ? 'hn.edit' : 'hn.addHotels'))}</button>`) : ''}
+        : `<button type="button" class="rp-link cd-hotel-btn" onclick="cdHotelEdit = ${jsArg(r._id)}; renderContractBookings()">${ico('pen')} ${escapeHtml(t(hotelNamesHtml(hotelNamesOf(r)) ? 'hn.edit' : 'hn.addHotels'))}</button>`) : ''}
       ${canPower('reserve') && r.status !== 'rejected' && (r.travelers || []).length ? (cdNamesEdit === r._id ? `
         <div class="cd-hotel-edit" id="cdNamesEdit">
           ${r.travelers.map((x, i) => `<div class="cd-name-row" data-i="${i}"><input type="text" class="hn-input cd-name-input" maxlength="100" dir="auto" value="${escapeAttr(x.name || '')}" placeholder="${escapeAttr(t('bk.travNamePh').replace('{n}', localizeNumber(i + 1)))}">${broughtBoxesHtml(x.brought)}</div>`).join('')}
           <div class="rm-hotel-edit-actions"><button type="button" class="btn btn-primary" onclick="saveBookingNames(${jsArg(r._id)})">${escapeHtml(t('bk.saveNames'))}</button>
           <button type="button" class="btn btn-ghost" onclick="cdNamesEdit = null; renderContractBookings()">${escapeHtml(t('ct.cancelEdit'))}</button>
           <span class="auth-error" id="cdNamesErr" style="margin:0;"></span></div></div>`
-        : `<button type="button" class="rp-link cd-hotel-btn ${r.travelers.some(x => !(x.name || '').trim() || !(x.brought && x.brought.passport && x.brought.photo)) ? 'is-missing' : ''}" onclick="cdNamesEdit = ${jsArg(r._id)}; renderContractBookings()">✎ ${escapeHtml(t(r.travelers.some(x => !(x.name || '').trim()) ? 'bk.addNames' : 'bk.editNames'))}</button>`) : ''}
+        : `<button type="button" class="rp-link cd-hotel-btn ${r.travelers.some(x => !(x.name || '').trim() || !(x.brought && x.brought.passport && x.brought.photo)) ? 'is-missing' : ''}" onclick="cdNamesEdit = ${jsArg(r._id)}; renderContractBookings()">${ico('pen')} ${escapeHtml(t(r.travelers.some(x => !(x.name || '').trim()) ? 'bk.addNames' : 'bk.editNames'))}</button>`) : ''}
       <div class="cd-meta">${r.createdBy ? escapeHtml(t('bk.bookedBy').replace('{u}', '@' + r.createdBy)) + ' · ' : ''}${fmtDate((r.createdAt || '').slice(0, 10))}${r.notes ? ' · <span dir="auto">' + escapeHtml(r.notes) + '</span>' : ''}</div>
       ${cdCurrent && cdCurrent.client && (cdCurrent.client.phones || [])[0] && r.status !== 'rejected' ? `<div class="wa-row">${waBtn(cdCurrent.client.phones[0], WA.booking(r))}</div>` : ''}
       ${paymentsBoxHtml(r)}
@@ -3602,7 +3651,7 @@ function renderContractBookings(){
       ${reqs.length || canAsk ? `
         <div class="dr-box">
           <div class="dr-box-head">
-            <span class="dr-box-title">🏷 ${escapeHtml(t('dr.onExtras'))}</span>
+            <span class="dr-box-title">${ico('tag')} ${escapeHtml(t('dr.onExtras'))}</span>
             ${canAsk && !open ? `<button class="small-btn" onclick="openDiscountForm(${jsArg(r._id)})">${escapeHtml(t('dr.ask'))}</button>` : ''}
           </div>
           ${open ? discountFormHtml(r) : ''}
@@ -3628,7 +3677,7 @@ function paymentsBoxHtml(r){
   return `
     <div class="pay-box ${m.done ? 'is-done' : ''}">
       <div class="pay-box-head">
-        <span class="pay-box-title">💳 ${escapeHtml(t('pay.title'))}</span>
+        <span class="pay-box-title">${ico('card')} ${escapeHtml(t('pay.title'))}</span>
         ${canPay && !open ? `<button class="small-btn" onclick="openPayForm(${jsArg(r._id)})">+ ${escapeHtml(t('pay.add'))}</button>` : ''}
       </div>
       <div class="pay-stats">
@@ -3649,7 +3698,7 @@ function paymentsBoxHtml(r){
               <td class="mono">${escapeHtml(p.receiptNo || '—')}</td>
               <td dir="auto">${escapeHtml(p.note || '')}</td>
               <td class="ct-muted">@${escapeHtml(p.recordedBy || '?')}</td>
-              <td><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick="printBookingReceipt(${jsArg(r._id)}, ${jsArg(p._id)})">🧾</button></td>
+              <td><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick="printBookingReceipt(${jsArg(r._id)}, ${jsArg(p._id)})">${ico('receipt')}</button></td>
               ${canPower('deletePayments') ? `<td><button class="pay-del" title="${escapeAttr(t('pay.delete'))}" onclick="deletePayment(${jsArg(r._id)}, ${jsArg(p._id)})">×</button></td>` : ''}
             </tr>`).join('')}</tbody>
         </table>` : ''}
@@ -3952,7 +4001,7 @@ function contractPaymentsHtml(c, comp){
   const instLeft = Math.max(0, comp.installmentsBalance || 0);
   return `
     <div class="cd-block cpay">
-      <h5>💳 ${escapeHtml(t('cpay.title'))}
+      <h5>${ico('card')} ${escapeHtml(t('cpay.title'))}
         ${can && !cdPayFormOpen && (depLeft > 0 || instLeft > 0) ? `<button class="small-btn ct-primary" onclick="cdPayFormOpen = true; renderContractModal()">+ ${escapeHtml(t('cpay.add'))}</button>` : ''}</h5>
       ${cdPayFormOpen ? `
         <form class="pay-form" onsubmit="return saveContractPayment(event, ${jsArg(c.contractNo)})">
@@ -3975,7 +4024,7 @@ function contractPaymentsHtml(c, comp){
           <tbody>${pays.map(p => `<tr>
             <td>${fmtDate(p.date)}</td><td>${escapeHtml(t('cpay.k.' + p.kind))}</td><td class="num"><b>${fmtMoney(p.amount)}</b></td>
             <td>${escapeHtml(t('pay.m.' + (p.method || 'cash')))}</td><td class="mono">${escapeHtml(p.receiptNo || '—')}</td><td class="ct-muted">@${escapeHtml(p.recordedBy || '')}</td>
-            <td class="pay-acts"><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick='printContractReceipt(${jsArg(c.contractNo)}, ${jsArg(p._id)})'>🧾</button>
+            <td class="pay-acts"><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick='printContractReceipt(${jsArg(c.contractNo)}, ${jsArg(p._id)})'>${ico('receipt')}</button>
               ${canPower('deletePayments') && p.kind !== 'extension' ? `<button class="pay-del" title="${escapeAttr(t('pay.delete'))}" onclick="deleteContractPayment(${jsArg(c.contractNo)}, ${jsArg(p._id)})">×</button>` : ''}</td>
           </tr>`).join('')}</tbody>
         </table>` : `<p class="cd-meta" style="margin:0;">${escapeHtml(t('cpay.none'))}</p>`}
@@ -4014,7 +4063,7 @@ function contractExtendHtml(c, comp){
   const nextYear = (() => { const d = new Date(base + 'T00:00:00'); d.setFullYear(d.getFullYear() + 1); return d.toLocaleDateString('en-CA'); })();
   return `
     <div class="cd-block cext">
-      <h5>📅 ${escapeHtml(t('cext.title'))}
+      <h5>${ico('calendar')} ${escapeHtml(t('cext.title'))}
         ${can && !cdExtendOpen ? `<button class="small-btn ct-primary" onclick="cdExtendOpen = true; renderContractModal()">${escapeHtml(t('cext.btn'))}</button>` : ''}</h5>
       ${cdExtendOpen ? `
         <form class="pay-form" onsubmit="return saveContractExtension(event, ${jsArg(c.contractNo)})">
@@ -4392,11 +4441,11 @@ let blRunning = false;
 function openBulkLogins(){
   const body = document.getElementById('loginsBody');
   body.innerHTML = `
-    <h3>🔑 ${escapeHtml(t('bl.title'))}</h3>
+    <h3>${ico('key')} ${escapeHtml(t('bl.title'))}</h3>
     <p class="role-note">${escapeHtml(t('bl.hint'))}</p>
     <ul class="bl-list"><li>${escapeHtml(t('bl.p1'))}</li><li>${escapeHtml(t('bl.p2'))}</li><li>${escapeHtml(t('bl.p3'))}</li></ul>
     <label class="bl-check"><input type="checkbox" id="blReset"> ${escapeHtml(t('bl.reset'))}</label>
-    <p class="bl-warn">⚠ ${escapeHtml(t('bl.warn'))}</p>
+    <p class="bl-warn">${ico('alert')} ${escapeHtml(t('bl.warn'))}</p>
     <div class="ct-form-actions"><button type="button" class="btn btn-primary" id="blStart" onclick="startBulkLogins()">${escapeHtml(t('bl.start'))}</button>
       <button type="button" class="btn btn-ghost" onclick="closeModal('loginsModal')">${escapeHtml(t('ct.cancelEdit'))}</button></div>
     <div id="blProgress"></div>`;
@@ -5070,7 +5119,7 @@ function drawReportFilters(){
     <p class="rp-desc">${escapeHtml(t('rp.d.' + rep.id))}</p>
     <div class="rp-filter-row">${parts.join('')}
       <span class="rp-actions">
-        <button type="button" class="small-btn" onclick="printReport()">🖨 ${escapeHtml(t('pr.print'))}</button>
+        <button type="button" class="small-btn" onclick="printReport()">${ico('printer')} ${escapeHtml(t('pr.print'))}</button>
         <button type="button" class="small-btn ct-primary" onclick="downloadReport()">⬇ ${escapeHtml(t('rp.download'))}</button>
       </span>
     </div>`;
@@ -5108,7 +5157,7 @@ function rpText(key, v, groupKey){
   if(k === 'city') return t('city.' + v);
   if(k === 'age') return t('age.' + v);
   if(k === 'visaBy') return t('rp.visaBy.' + v);
-  if(k === 'gift') return v === 'yes' ? '🎁' : '';
+  if(k === 'gift') return v === 'yes' ? '' : '';
   if(k === 'umrahStatus') return t('ct.umrah.' + v);
   if(k === 'purchaseType') return t('ct.type.' + v);
   if(k === 'month' || k === 'endMonth' || (key === 'group' && groupKey === 'month')){
@@ -5239,21 +5288,21 @@ async function renderPublicHajj(){
         <div class="hj-ways">
           ${l.enabled ? `
             <div class="hj-way hj-way-lottery">
-              <div class="hj-way-icon">🎟</div>
+              <div class="hj-way-icon">${ico('ticket')}</div>
               <h4>${escapeHtml(t('hj.lottery'))}</h4>
               <p>${escapeHtml(t('hj.lotteryText'))}</p>
               <ul class="hj-facts">
-                ${l.opensAt || l.closesAt ? `<li>📝 ${escapeHtml(t('hj.registration'))}: ${l.opensAt ? fmtDate(l.opensAt) : '…'} ${rarr()} ${l.closesAt ? fmtDate(l.closesAt) : '…'}</li>` : ''}
-                ${l.drawDate ? `<li>🎲 ${escapeHtml(t('hj.drawDate'))}: ${fmtDateH(l.drawDate)}</li>` : ''}
-                ${l.places ? `<li>👥 ${escapeHtml(t('hj.placesN').replace('{n}', localizeNumber(l.places)))}</li>` : ''}
-                <li>💳 ${escapeHtml(t('hj.fee'))}: ${l.fee ? fmtMoney(l.fee) + ' ' + escapeHtml(t('hj.perPerson')) : escapeHtml(t('hj.free'))}</li>
+                ${l.opensAt || l.closesAt ? `<li>${ico('note')} ${escapeHtml(t('hj.registration'))}: ${l.opensAt ? fmtDate(l.opensAt) : '…'} ${rarr()} ${l.closesAt ? fmtDate(l.closesAt) : '…'}</li>` : ''}
+                ${l.drawDate ? `<li>${ico('dice')} ${escapeHtml(t('hj.drawDate'))}: ${fmtDateH(l.drawDate)}</li>` : ''}
+                ${l.places ? `<li>${ico('users')} ${escapeHtml(t('hj.placesN').replace('{n}', localizeNumber(l.places)))}</li>` : ''}
+                <li>${ico('card')} ${escapeHtml(t('hj.fee'))}: ${l.fee ? fmtMoney(l.fee) + ' ' + escapeHtml(t('hj.perPerson')) : escapeHtml(t('hj.free'))}</li>
               </ul>
               <span class="hj-open ${l.open ? 'is-open' : ''}">${escapeHtml(t(l.open ? 'hj.open' : 'hj.closed'))}</span>
               <button class="btn btn-primary" ${l.open && pk.some(p => p.forLottery) ? '' : 'disabled'} onclick="startHajjApply(${jsArg(s._id)}, 'lottery')">${escapeHtml(t('hj.enterLottery'))}</button>
             </div>` : ''}
           ${s.direct && s.direct.enabled ? `
             <div class="hj-way hj-way-direct">
-              <div class="hj-way-icon">🕋</div>
+              <div class="hj-way-icon">${ico('landmark')}</div>
               <h4>${escapeHtml(t('hj.direct'))}</h4>
               <p>${escapeHtml(t('hj.directText'))}</p>
               <button class="btn btn-ghost" ${pk.some(p => p.forDirect && p.seatsLeft > 0) ? '' : 'disabled'} onclick="startHajjApply(${jsArg(s._id)}, 'direct')">${escapeHtml(t('hj.bookDirect'))}</button>
@@ -5300,18 +5349,18 @@ async function renderClientHajj(){
           <b>${escapeHtml(t(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct'))} · ${escapeHtml(a.seasonYear || '')}</b>
           ${hjBadge(a.status)}
         </div>
-        <div class="ct-muted mono">${escapeHtml(a.appNo)} · ${escapeHtml(hjPkgName(a.packageName))} · 👤 ${localizeNumber(a.persons)}</div>
+        <div class="ct-muted mono">${escapeHtml(a.appNo)} · ${escapeHtml(hjPkgName(a.packageName))} · ${ico('user')} ${localizeNumber(a.persons)}</div>
         ${a.status === 'cancelled' ? `<div class="hj-mine-people">${a.applicants.map(p => `<span><bdi>${escapeHtml(p.name)}</bdi></span>`).join('')}</div>` : `
-          ${a.docsMissing ? `<p class="hj-docs-warn">📎 ${escapeHtml(t('hj.papersMissing').replace('{n}', localizeNumber(a.docsMissing)))}</p>` : `<p class="hj-docs-ok">📎 ${escapeHtml(t('hj.papersDone'))}</p>`}
+          ${a.docsMissing ? `<p class="hj-docs-warn">${ico('clip')} ${escapeHtml(t('hj.papersMissing').replace('{n}', localizeNumber(a.docsMissing)))}</p>` : `<p class="hj-docs-ok">${ico('clip')} ${escapeHtml(t('hj.papersDone'))}</p>`}
           <div class="hj-mine-docs">${a.applicants.map((p, i) => `<div class="hj-mine-person"><b><bdi>${escapeHtml(p.name)}</bdi></b>${hjDocsHtml(a, i, p, { view: true, edit: true })}</div>`).join('')}</div>`}
-        ${a.status === 'won' ? `<p class="hj-won-note">🎉 ${escapeHtml(t('hj.wonNote'))}</p>` : ''}
+        ${a.status === 'won' ? `<p class="hj-won-note">${escapeHtml(t('hj.wonNote'))}</p>` : ''}
         ${a.status === 'lost' ? `<p class="ct-muted">${escapeHtml(t('hj.lostNote'))}</p>` : ''}
         ${a.due ? `<div class="hj-money"><span>${escapeHtml(t('pay.due'))} <b>${fmtMoney(a.due)}</b></span><span>${escapeHtml(t('pay.paid'))} <b>${fmtMoney(a.paid)}</b></span><span class="${a.remaining > 0 ? 'ct-neg' : ''}">${escapeHtml(t('pay.remaining'))} <b>${fmtMoney(a.remaining)}</b></span></div>` : ''}
         ${['registered', 'booked'].includes(a.status) && !a.paid ? `<button class="small-btn" onclick="cancelMyHajj(${jsArg(a._id)})">${escapeHtml(t('hj.cancelMine'))}</button>` : ''}
       </div>`).join('') : `<p class="empty-state">${escapeHtml(t(hjPublic.length ? 'hj.noneYet' : 'hj.noSeason'))}</p>`}
     <div class="hj-mine-actions">
-      ${canLottery ? `<button class="btn btn-primary" onclick="openHajjForm({ seasonId: ${jsArg(canLottery._id)}, type: 'lottery' })">🎟 ${escapeHtml(t('hj.enterLottery'))}</button>` : ''}
-      ${canDirect ? `<button class="btn btn-ghost" onclick="openHajjForm({ seasonId: ${jsArg(canDirect._id)}, type: 'direct' })">🕋 ${escapeHtml(t('hj.bookDirect'))}</button>` : ''}
+      ${canLottery ? `<button class="btn btn-primary" onclick="openHajjForm({ seasonId: ${jsArg(canLottery._id)}, type: 'lottery' })">${ico('ticket')} ${escapeHtml(t('hj.enterLottery'))}</button>` : ''}
+      ${canDirect ? `<button class="btn btn-ghost" onclick="openHajjForm({ seasonId: ${jsArg(canDirect._id)}, type: 'direct' })">${ico('landmark')} ${escapeHtml(t('hj.bookDirect'))}</button>` : ''}
     </div>`;
 }
 
@@ -5360,11 +5409,11 @@ function drawHajjForm(){
   const fee = (s.lottery && s.lottery.fee) || 0;
   const terms = loc(s.terms);
   document.getElementById('hajjBody').innerHTML = `
-    <h3>🕋 ${escapeHtml(t('hj.formTitle'))} <span class="ct-muted">${escapeHtml(s.year)}</span></h3>
+    <h3>${ico('landmark')} ${escapeHtml(t('hj.formTitle'))} <span class="ct-muted">${escapeHtml(s.year)}</span></h3>
     <form id="hajjForm" onsubmit="return submitHajjForm(event)" novalidate>
       <div class="hj-type">
-        ${lotteryOn ? `<button type="button" class="${hjForm.type === 'lottery' ? 'is-on' : ''}" onclick="hjReadForm(); hjForm.type = 'lottery'; drawHajjForm()">🎟 ${escapeHtml(t('hj.lottery'))}<small>${escapeHtml(t('hj.lotteryShort'))}</small></button>` : ''}
-        ${directOn ? `<button type="button" class="${hjForm.type === 'direct' ? 'is-on' : ''}" onclick="hjReadForm(); hjForm.type = 'direct'; drawHajjForm()">🕋 ${escapeHtml(t('hj.direct'))}<small>${escapeHtml(t('hj.directShort'))}</small></button>` : ''}
+        ${lotteryOn ? `<button type="button" class="${hjForm.type === 'lottery' ? 'is-on' : ''}" onclick="hjReadForm(); hjForm.type = 'lottery'; drawHajjForm()">${ico('ticket')} ${escapeHtml(t('hj.lottery'))}<small>${escapeHtml(t('hj.lotteryShort'))}</small></button>` : ''}
+        ${directOn ? `<button type="button" class="${hjForm.type === 'direct' ? 'is-on' : ''}" onclick="hjReadForm(); hjForm.type = 'direct'; drawHajjForm()">${ico('landmark')} ${escapeHtml(t('hj.direct'))}<small>${escapeHtml(t('hj.directShort'))}</small></button>` : ''}
       </div>
       ${hjForm.type === 'lottery' && !(s.lottery && (s.lottery.open ?? s.lotteryOpen)) ? `<p class="bk-sum-warn">${escapeHtml(t(hjForm.staff ? 'hj.closedStaff' : 'hj.closedNote'))}</p>` : ''}
 
@@ -5408,7 +5457,7 @@ function drawHajjForm(){
         <label class="ct-check"><input type="checkbox" name="agree" ${hjForm.agree ? 'checked' : ''} onchange="hjForm.agree = this.checked"> ${escapeHtml(t('hj.agree'))}</label></div>` : ''}
 
       <div class="bk-summary">
-        ${pkg ? `<b>${escapeHtml(hjPkgName(pkg))}</b> · 👤 ${localizeNumber(n)}
+        ${pkg ? `<b>${escapeHtml(hjPkgName(pkg))}</b> · ${ico('user')} ${localizeNumber(n)}
           <span class="bk-sum-fees">${hjForm.type === 'lottery'
             ? `${escapeHtml(t('hj.feeNow'))}: <b>${fee ? fmtMoney(fee * n) : escapeHtml(t('hj.free'))}</b> · ${escapeHtml(t('hj.ifWin'))}: <b>${fmtMoney(pkg.price * n)}</b>`
             : `${escapeHtml(t('hj.total'))}: <b>${fmtMoney(pkg.price * n)}</b>`}</span>` : ''}
@@ -5452,7 +5501,7 @@ async function submitHajjForm(e){
         <div class="bk-check">✓</div>
         <h3>${escapeHtml(t(made.type === 'lottery' ? 'hj.doneLottery' : 'hj.doneDirect'))}</h3>
         <p class="role-note">${escapeHtml(t('hj.doneNo').replace('{n}', made.appNo))}</p>
-        ${up.sent ? `<p class="role-note">📎 ${escapeHtml(t('hj.papersSent').replace('{n}', up.sent))}</p>` : `<p class="role-note">📎 ${escapeHtml(t('hj.papersLater'))}</p>`}
+        ${up.sent ? `<p class="role-note">${ico('clip')} ${escapeHtml(t('hj.papersSent').replace('{n}', up.sent))}</p>` : `<p class="role-note">${ico('clip')} ${escapeHtml(t('hj.papersLater'))}</p>`}
         ${up.failed.length ? `<p class="bk-sum-warn">${up.failed.map(escapeHtml).join('<br>')}</p>` : ''}
         ${made.due ? `<p class="role-note">${escapeHtml(t('hj.donePay').replace('{n}', fmtMoney(made.due).replace(/<[^>]+>/g, '')))}</p>` : ''}
         <div class="ct-form-actions" style="justify-content:center;"><button class="btn btn-primary" onclick="closeModal('hajjModal')">${escapeHtml(t('ct.close'))}</button></div>
@@ -5542,7 +5591,7 @@ async function uploadFormDocs(app){
 // File pickers inside the application form (kept in hjForm, since a redraw empties file inputs).
 function hjFormDocsHtml(p, i){
   p.files = p.files || {};
-  return `<div class="hj-form-docs"><span class="hj-form-docs-title">📎 ${escapeHtml(t('hj.papers'))}</span>${hjDocKinds(p).map(k => `
+  return `<div class="hj-form-docs"><span class="hj-form-docs-title">${ico('clip')} ${escapeHtml(t('hj.papers'))}</span>${hjDocKinds(p).map(k => `
     <label class="hj-doc ${p.files[k] ? 'is-done' : ''}">
       <span>${p.files[k] ? '✓' : '○'} ${escapeHtml(t('hj.doc.' + k))}</span>
       <span class="hj-doc-name">${p.files[k] ? escapeHtml(p.files[k].name.slice(0, 28)) : escapeHtml(t('hj.chooseFile'))}</span>
@@ -5566,7 +5615,7 @@ function hjPickFile(i, kind, input){
 function linkContractFormHtml(compact){
   return `
     <form class="cl-link ${compact ? 'is-compact' : ''}" onsubmit="return linkMyContract(event)">
-      <b>🔗 ${escapeHtml(t('cl.linkTitle'))}</b>
+      <b>${ico('link')} ${escapeHtml(t('cl.linkTitle'))}</b>
       <p class="ct-muted">${escapeHtml(t('cl.linkHint'))}</p>
       <div class="hj-grid">
         <label>${escapeHtml(t('cl.linkNo'))}<input name="contractNo" required maxlength="40" dir="ltr"></label>
@@ -5643,7 +5692,7 @@ function drawClientBooking(){
   const s = cbState, trip = s.trip, c = cbContract();
   const box = document.getElementById('hajjBody');
   if(!s.contracts.length){
-    box.innerHTML = `<h3>✈ ${escapeHtml(t('cb.title'))}</h3><p class="role-note">${escapeHtml(t('cb.needContract'))}</p>${linkContractFormHtml(true)}`;
+    box.innerHTML = `<h3>${ico('plane')} ${escapeHtml(t('cb.title'))}</h3><p class="role-note">${escapeHtml(t('cb.needContract'))}</p>${linkContractFormHtml(true)}`;
     return;
   }
   const max = (c && (c.maxTravelers || c.pax)) || 1;
@@ -5651,13 +5700,13 @@ function drawClientBooking(){
   const need = cbNights();
   const short = c && c.nights && c.nights.total > 0 && need > c.nights.balance;
   box.innerHTML = `
-    <h3>✈ ${escapeHtml(t('cb.title'))}: ${escapeHtml(loc(trip.destination))} <span class="ct-muted">${fmtDate(trip.start)} ${rarr()} ${fmtDate(trip.end)}</span></h3>
+    <h3>${ico('plane')} ${escapeHtml(t('cb.title'))}: ${escapeHtml(loc(trip.destination))} <span class="ct-muted">${fmtDate(trip.start)} ${rarr()} ${fmtDate(trip.end)}</span></h3>
     <form id="cbForm" onsubmit="return submitClientBooking(event)" novalidate>
       <div class="hj-grid">
         <label>${escapeHtml(t('cb.contract'))}<select onchange="cbRead(); cbState.contractNo = this.value; drawClientBooking()">
           ${s.contracts.map(x => `<option value="${escapeAttr(x.contractNo)}" ${x.contractNo === s.contractNo ? 'selected' : ''}>${escapeHtml(x.contractNo)}${x.nights ? ' · ' + escapeHtml(t('bk.nightsLeft').replace('{n}', localizeNumber(x.nights.balance)).replace('{t}', localizeNumber(x.nights.total))) : ''}</option>`).join('')}</select></label>
       </div>
-      ${c && c.pax === 1 && !c.gift && s.people.length === 1 ? `<div class="sr-pick"><b>🛏 ${escapeHtml(t('sr.title'))}</b><span class="role-note">${escapeHtml(t('sr.hint'))}</span>
+      ${c && c.pax === 1 && !c.gift && s.people.length === 1 ? `<div class="sr-pick"><b>${ico('bed')} ${escapeHtml(t('sr.title'))}</b><span class="role-note">${escapeHtml(t('sr.hint'))}</span>
         <label>${escapeHtml(t('sr.who'))} <select data-cb-gender onchange="cbRead()">${['', ...ddValues('roomGender', s.gender || c.roomGender)].map(g => `<option value="${g}" ${(s.gender || c.roomGender || '') === g ? 'selected' : ''}>${g ? escapeHtml(t('rm.g.' + g)) : '—'}</option>`).join('')}</select></label></div>` : ''}
       <div class="bk-step"><span class="bk-num">1</span>${escapeHtml(t('cb.people'))} <span class="ct-muted">(${escapeHtml(t('cb.upTo').replace('{n}', localizeNumber(max)))})</span></div>
       <p class="role-note" style="margin:-4px 0 10px;">${escapeHtml(t('cb.photoHint'))}</p>
@@ -5669,7 +5718,7 @@ function drawClientBooking(){
             <label>${escapeHtml(t('bk.age'))}<select data-p="age" onchange="cbRead(); drawClientBooking()">${ddOptionsHtml('age', p.age)}</select></label>
           </div>
           ${items.length ? `<div class="cb-extras">${items.map(it => `<label class="bk-x"><input type="checkbox" data-x="${escapeAttr(it.key)}" ${p.x[it.key] ? 'checked' : ''} onchange="cbRead(); drawClientBooking()"> ${escapeHtml(it.icon)} ${escapeHtml(xName(it))}</label>`).join('')}</div>` : ''}
-          <div class="hj-form-docs ${s.showMissing && CB_KINDS.some(k => !p.files[k]) ? 'has-error' : ''}"><span class="hj-form-docs-title">📎 ${escapeHtml(t('cb.photos'))}</span>${CB_KINDS.map(k => `
+          <div class="hj-form-docs ${s.showMissing && CB_KINDS.some(k => !p.files[k]) ? 'has-error' : ''}"><span class="hj-form-docs-title">${ico('clip')} ${escapeHtml(t('cb.photos'))}</span>${CB_KINDS.map(k => `
             <label class="hj-doc ${p.files[k] ? 'is-done' : ''}"><span>${p.files[k] ? '✓' : '○'} ${escapeHtml(t('cb.doc.' + k))}</span>
               <span class="hj-doc-name">${p.files[k] ? escapeHtml(p.files[k].name.slice(0, 28)) : escapeHtml(t('hj.chooseFile'))}</span>
               <input type="file" accept="${HJ_DOC_ACCEPT}" onchange="cbPickFile(${i}, '${k}', this)"></label>`).join('')}</div>
@@ -5677,9 +5726,9 @@ function drawClientBooking(){
       ${s.people.length < max ? `<button type="button" class="small-btn" onclick="cbRead(); cbState.people.push({ name: '', age: 'adult', x: {}, files: {} }); drawClientBooking()">+ ${escapeHtml(t('hj.addPerson'))}</button>` : ''}
       <textarea id="cbNotes" rows="2" maxlength="500" dir="auto" class="bk-notes" placeholder="${escapeAttr(t('bk.notesPh'))}">${escapeHtml(s.notes || '')}</textarea>
       <div class="bk-summary">
-        <span>👤 ${localizeNumber(s.people.length)}</span>
-        ${need ? `<span>🌙 ${escapeHtml(t('bk.nightsUse').replace('{n}', localizeNumber(need)))}</span>` : ''}
-        ${short ? `<span class="bk-sum-warn">⛔ ${escapeHtml(t(c.nights.balance > 0 ? 'bk.nightsNotEnough' : 'bk.contractFinished').replace('{n}', localizeNumber(c.nights.balance)).replace('{t}', localizeNumber(need)))}</span>` : ''}
+        <span>${ico('user')} ${localizeNumber(s.people.length)}</span>
+        ${need ? `<span>${ico('moon')} ${escapeHtml(t('bk.nightsUse').replace('{n}', localizeNumber(need)))}</span>` : ''}
+        ${short ? `<span class="bk-sum-warn">${ico('ban')} ${escapeHtml(t(c.nights.balance > 0 ? 'bk.nightsNotEnough' : 'bk.contractFinished').replace('{n}', localizeNumber(c.nights.balance)).replace('{t}', localizeNumber(need)))}</span>` : ''}
       </div>
       <div class="ct-form-actions">
         <button type="submit" class="btn btn-primary" ${short ? 'disabled' : ''}>${escapeHtml(t('cb.submit'))}</button>
@@ -5726,7 +5775,7 @@ async function submitClientBooking(e){
     }
     document.getElementById('hajjBody').innerHTML = `
       <div class="bk-done"><div class="bk-check">✓</div><h3>${escapeHtml(t('cb.done'))}</h3>
-        <p class="role-note">${escapeHtml(loc(cbState.trip.destination))} · ${fmtDate(made.start)} · 👤 ${localizeNumber(made.travelers.length)}</p>
+        <p class="role-note">${escapeHtml(loc(cbState.trip.destination))} · ${fmtDate(made.start)} · ${ico('user')} ${localizeNumber(made.travelers.length)}</p>
         <p class="role-note">${escapeHtml(t('cb.waitApproval'))}</p>
         ${failed.length ? `<p class="bk-sum-warn">${failed.map(escapeHtml).join('<br>')}<br>${escapeHtml(t('cb.uploadLater'))}</p>`
           : cbState.people.some(p => CB_KINDS.some(k => !p.files[k])) ? `<p class="role-note">${escapeHtml(t('cb.photosLater'))}</p>` : ''}
@@ -5746,7 +5795,7 @@ function clientBookingDocsHtml(r){
   const missing = r.travelers.reduce((s, x, i) => s + CB_KINDS.filter(k => !docs.some(d => d.person === i && d.kind === k)).length, 0);
   return `
     <div class="cr-docs">
-      <p class="${missing ? 'hj-docs-warn' : 'hj-docs-ok'}">📎 ${escapeHtml(missing ? t('cb.missingN').replace('{n}', localizeNumber(missing)) : t('cb.allPhotos'))}</p>
+      <p class="${missing ? 'hj-docs-warn' : 'hj-docs-ok'}">${ico('clip')} ${escapeHtml(missing ? t('cb.missingN').replace('{n}', localizeNumber(missing)) : t('cb.allPhotos'))}</p>
       ${r.travelers.map((x, i) => `<div class="hj-mine-person"><b>${travNameHtml(x)}</b><div class="hj-docs">${CB_KINDS.map(k => {
         const d = docs.find(y => y.person === i && y.kind === k);
         return `<span class="hj-doc ${d ? 'is-done' : ''}"><span>${d ? '✓' : '○'} ${escapeHtml(t('cb.doc.' + k))}</span>
@@ -5818,10 +5867,10 @@ async function renderHajjWorkspace(){
   if(!s){ info.innerHTML = ''; document.getElementById('hjTiles').innerHTML = ''; document.getElementById('hjList').innerHTML = `<p class="empty-state">${escapeHtml(t('hj.noSeasonStaff'))}</p>`; return; }
   const l = s.lottery || {};
   info.innerHTML = `
-    <span class="hj-open ${s.lotteryOpen ? 'is-open' : ''}">🎟 ${escapeHtml(t(l.enabled ? (s.lotteryOpen ? 'hj.open' : 'hj.closed') : 'hj.noLottery'))}</span>
+    <span class="hj-open ${s.lotteryOpen ? 'is-open' : ''}">${ico('ticket')} ${escapeHtml(t(l.enabled ? (s.lotteryOpen ? 'hj.open' : 'hj.closed') : 'hj.noLottery'))}</span>
     ${l.enabled && (l.opensAt || l.closesAt) ? `<span>${l.opensAt ? fmtDate(l.opensAt) : '…'} ${rarr()} ${l.closesAt ? fmtDate(l.closesAt) : '…'}</span>` : ''}
-    ${l.drawDate ? `<span>🎲 ${fmtDate(l.drawDate)}</span>` : ''}
-    <span>🕋 ${escapeHtml(t(s.direct && s.direct.enabled ? 'hj.directOn' : 'hj.directOff'))}</span>
+    ${l.drawDate ? `<span>${ico('dice')} ${fmtDate(l.drawDate)}</span>` : ''}
+    <span>${ico('landmark')} ${escapeHtml(t(s.direct && s.direct.enabled ? 'hj.directOn' : 'hj.directOff'))}</span>
     ${(s.packages || []).map(p => `<span class="hj-pkg-chip">${escapeHtml(hjPkgName(p))}: ${localizeNumber(Math.max(0, p.seatsLeft))}/${localizeNumber(p.seats)}</span>`).join('')}
     ${(s.draws || []).length ? `<span class="ct-muted">${escapeHtml(t('hj.lastDraw').replace('{d}', fmtDate(String(s.draws[s.draws.length - 1].at).slice(0, 10))).replace('{n}', localizeNumber(s.draws[s.draws.length - 1].persons)))}</span>` : ''}`;
   // package filter choices
@@ -5849,7 +5898,7 @@ async function renderHajjWorkspace(){
   // The Ministry runs the lottery: staff mark the results by hand, so no draw here.
   draw.classList.add('hidden');
   draw.innerHTML = `
-    <b>🎲 ${escapeHtml(t('hj.drawTitle'))}</b>
+    <b>${ico('dice')} ${escapeHtml(t('hj.drawTitle'))}</b>
     <span class="ct-muted">${escapeHtml(t('hj.drawHint').replace('{n}', localizeNumber(tot.registered)))}</span>
     <label>${escapeHtml(t('hj.drawPlaces'))}<input type="number" id="hjDrawPlaces" min="1" value="${placesLeft || ''}"></label>
     <label>${escapeHtml(t('hj.drawOthers'))}<select id="hjDrawOthers"><option value="keep">${escapeHtml(t('hj.others.keep'))}</option><option value="lost">${escapeHtml(t('hj.others.lost'))}</option></select></label>
@@ -5865,11 +5914,11 @@ async function renderHajjWorkspace(){
         <tbody>${data.rows.map(a => `
           <tr class="${hjState.open === a._id ? 'is-open' : ''}" onclick="toggleHajjRow(${jsArg(a._id)})">
             <td class="mono">${escapeHtml(a.appNo)}</td>
-            <td><b><bdi>${escapeHtml(a.applicants[0] ? a.applicants[0].name : '—')}</bdi></b>${a.persons > 1 ? ` <span class="ct-muted">+${localizeNumber(a.persons - 1)}</span>` : ''}${a.status !== 'cancelled' ? (a.docsMissing ? ` <span class="hj-docs-chip" title="${escapeAttr(t('hj.papersMissing').replace('{n}', a.docsMissing))}">📎 ${localizeNumber(a.docsMissing)}</span>` : ` <span class="hj-docs-chip is-ok" title="${escapeAttr(t('hj.papersDone'))}">📎 ✓</span>`) : ''}
+            <td><b><bdi>${escapeHtml(a.applicants[0] ? a.applicants[0].name : '—')}</bdi></b>${a.persons > 1 ? ` <span class="ct-muted">+${localizeNumber(a.persons - 1)}</span>` : ''}${a.status !== 'cancelled' ? (a.docsMissing ? ` <span class="hj-docs-chip" title="${escapeAttr(t('hj.papersMissing').replace('{n}', a.docsMissing))}">${ico('clip')} ${localizeNumber(a.docsMissing)}</span>` : ` <span class="hj-docs-chip is-ok" title="${escapeAttr(t('hj.papersDone'))}">${ico('clip')} ✓</span>`) : ''}
               <div class="ct-muted">${a.applicants[0] && a.applicants[0].phone ? `<span dir="ltr">${escapeHtml(a.applicants[0].phone)}</span>` : ''}${a.contractNo ? ' · ' + escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(a.contractNo) : ''}</div></td>
             <td>${escapeHtml(t(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct'))}</td>
             <td>${escapeHtml(hjPkgName(a.packageName))}</td>
-            <td>${hjBadge(a.status)}${a.wonByDraw ? ' <span title="' + escapeAttr(t('hj.byDraw')) + '">🎲</span>' : ''}</td>
+            <td>${hjBadge(a.status)}${a.wonByDraw ? ' <span title="' + escapeAttr(t('hj.byDraw')) + '"></span>' : ''}</td>
             <td class="num">${fmtMoney(a.due)}</td><td class="num up-paid">${fmtMoney(a.paid)}</td><td class="num up-left">${fmtMoney(a.remaining)}</td>
             <td>${fmtDate(String(a.createdAt).slice(0, 10))}<div class="ct-muted">${escapeHtml(a.source === 'client' ? t('hj.online') : '@' + (a.createdBy || ''))}</div></td>
           </tr>
@@ -5884,7 +5933,7 @@ function toggleHajjRow(id){ hjState.open = hjState.open === id ? null : id; hjSt
 function hajjDetailHtml(a, data){
   const actions = [];
   if(data.canEdit && a.type === 'lottery'){
-    if(a.status === 'registered' || a.status === 'lost') actions.push(`<button class="small-btn ct-primary" onclick="hajjAction(${jsArg(a._id)}, 'won')">🎉 ${escapeHtml(t('hj.markWon'))}</button>`);
+    if(a.status === 'registered' || a.status === 'lost') actions.push(`<button class="small-btn ct-primary" onclick="hajjAction(${jsArg(a._id)}, 'won')">${escapeHtml(t('hj.markWon'))}</button>`);
     if(a.status === 'registered' || a.status === 'won') actions.push(`<button class="small-btn" onclick="hajjAction(${jsArg(a._id)}, 'lost')">${escapeHtml(t('hj.markLost'))}</button>`);
     if(a.status === 'won' || a.status === 'lost') actions.push(`<button class="small-btn" onclick="hajjAction(${jsArg(a._id)}, 'reopen')">↩ ${escapeHtml(t('hj.reopen'))}</button>`);
   }
@@ -5904,17 +5953,17 @@ function hajjDetailHtml(a, data){
         ${a.performedBefore ? `<span>✓ ${escapeHtml(t('hj.performedBefore'))}</span>` : ''}
         ${a.username ? `<span>@${escapeHtml(a.username)}</span>` : ''}
         ${a.contractNo ? `<button class="rp-link" onclick="openContract(${jsArg(a.contractNo)})">${escapeHtml(t('ct.col.no'))} ${escapeHtml(a.contractNo)}</button>` : ''}
-        ${a.notes ? `<span dir="auto">📝 ${escapeHtml(a.notes)}</span>` : ''}
+        ${a.notes ? `<span dir="auto">${ico('note')} ${escapeHtml(a.notes)}</span>` : ''}
         ${a.decidedBy ? `<span class="ct-muted">${escapeHtml(t('hj.decidedBy').replace('{u}', '@' + a.decidedBy))}</span>` : ''}
         ${a.status === 'cancelled' ? `<span class="ct-neg">${escapeHtml(a.cancelReason || '')} · @${escapeHtml(a.cancelledBy || '')}</span>` : ''}
         ${!data.showIds ? `<span class="ct-muted">${escapeHtml(t('hj.idsHidden'))}</span>` : ''}
       </div>
       ${actions.length ? `<div class="hj-actions">${actions.join('')}</div>` : ''}
       <div class="hj-pay">
-        <b>💳 ${escapeHtml(t('hj.payments'))}</b>
+        <b>${ico('card')} ${escapeHtml(t('hj.payments'))}</b>
         ${(a.payments || []).length ? `<table class="pay-list"><thead><tr><th>${escapeHtml(t('pay.date'))}</th><th class="num">${escapeHtml(t('pay.amount'))}</th><th>${escapeHtml(t('pay.method'))}</th><th>${escapeHtml(t('pay.receipt'))}</th><th>${escapeHtml(t('pay.by'))}</th><th></th>${isAdminUser() ? '<th></th>' : ''}</tr></thead>
           <tbody>${a.payments.map(p => `<tr><td>${fmtDate(p.date)}</td><td class="num"><b>${fmtMoney(p.amount)}</b></td><td>${escapeHtml(t('pay.m.' + (p.method || 'cash')))}</td><td class="mono">${escapeHtml(p.receiptNo || '—')}</td><td class="ct-muted">@${escapeHtml(p.recordedBy || '')}</td>
-            <td><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick="printHajjReceipt(${jsArg(a._id)}, ${jsArg(p._id)})">🧾</button></td>
+            <td><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick="printHajjReceipt(${jsArg(a._id)}, ${jsArg(p._id)})">${ico('receipt')}</button></td>
             ${canPower('deletePayments') ? `<td><button class="pay-del" title="${escapeAttr(t('pay.delete'))}" onclick="deleteHajjPayment(${jsArg(a._id)}, ${jsArg(p._id)})">×</button></td>` : ''}</tr>`).join('')}</tbody></table>` : `<span class="ct-muted">${escapeHtml(t(a.due ? 'hj.noPayments' : 'hj.nothingDue'))}</span>`}
         ${canPayHere ? (hjState.payOpen === a._id ? `
           <form class="pay-form" onsubmit="return saveHajjPayment(event, ${jsArg(a._id)})">
@@ -5998,7 +6047,7 @@ function hajjSeasonEditorHtml(){
         <label>${escapeHtml(t('hj.titleAr'))}<input name="titleAr" maxlength="120" dir="rtl" value="${v(s.title && s.title.ar)}"></label>
         <label class="ct-check"><input type="checkbox" name="active" ${s.active ? 'checked' : ''}> ${escapeHtml(t('hj.showOnSite'))}</label>
       </div>
-      <fieldset><legend><label class="ct-check"><input type="checkbox" name="lotteryOn" ${l.enabled ? 'checked' : ''}> 🎟 ${escapeHtml(t('hj.lottery'))}</label></legend>
+      <fieldset><legend><label class="ct-check"><input type="checkbox" name="lotteryOn" ${l.enabled ? 'checked' : ''}> ${ico('ticket')} ${escapeHtml(t('hj.lottery'))}</label></legend>
         <div class="hj-grid">
           <label>${escapeHtml(t('hj.opensAt'))}<input type="date" name="opensAt" value="${v(l.opensAt)}"></label>
           <label>${escapeHtml(t('hj.closesAt'))}<input type="date" name="closesAt" value="${v(l.closesAt)}"></label>
@@ -6006,7 +6055,7 @@ function hajjSeasonEditorHtml(){
           <label>${escapeHtml(t('hj.lotteryPlaces'))}<input type="number" name="places" min="0" value="${v(l.places)}"></label>
           <label>${escapeHtml(t('hj.feePerPerson'))}<input type="number" name="fee" min="0" step="any" value="${v(l.fee)}"></label>
         </div></fieldset>
-      <label class="ct-check"><input type="checkbox" name="directOn" ${s.direct && s.direct.enabled ? 'checked' : ''}> 🕋 ${escapeHtml(t('hj.directAllowed'))}</label>
+      <label class="ct-check"><input type="checkbox" name="directOn" ${s.direct && s.direct.enabled ? 'checked' : ''}> ${ico('landmark')} ${escapeHtml(t('hj.directAllowed'))}</label>
       <h5>${escapeHtml(t('hj.packages'))}</h5>
       <div class="ep-table-wrap" data-lenis-prevent><table class="ep-table hj-pkg-table">
         <thead><tr><th>${escapeHtml(t('ep.on'))}</th><th>${escapeHtml(t('ep.nameEn'))}</th><th>${escapeHtml(t('ep.nameAr'))}</th><th>${escapeHtml(t('hj.level'))}</th><th class="num">${escapeHtml(t('hj.pricePerPerson'))}</th><th class="num">${escapeHtml(t('hj.seats'))}</th><th>${escapeHtml(t('hj.lottery'))}</th><th>${escapeHtml(t('hj.direct'))}</th><th></th></tr></thead>
@@ -6020,7 +6069,7 @@ function hajjSeasonEditorHtml(){
             <td class="num"><input type="number" data-k="seats" min="0" value="${v(p.seats)}">${p._id ? `<div class="ct-muted ep-auto">${escapeHtml(t('hj.takenN').replace('{n}', localizeNumber((p.seats || 0) - (p.seatsLeft || 0))))}</div>` : ''}</td>
             <td><input type="checkbox" data-k="forLottery" ${p.forLottery !== false ? 'checked' : ''}></td>
             <td><input type="checkbox" data-k="forDirect" ${p.forDirect !== false ? 'checked' : ''}></td>
-            <td>${p._id ? '' : `<button type="button" class="small-btn" onclick="hjState.editing.packages.splice(${i}, 1); renderHajjWorkspace()">🗑</button>`}</td>
+            <td>${p._id ? '' : `<button type="button" class="small-btn" onclick="hjState.editing.packages.splice(${i}, 1); renderHajjWorkspace()">${ico('trash')}</button>`}</td>
           </tr>`).join('')}</tbody></table></div>
       <button type="button" class="small-btn ep-add" onclick="hjState.editing.packages.push({ name: { en: '', ar: '' }, level: '', description: { en: '', ar: '' }, price: 0, seats: 0, forLottery: true, forDirect: true, active: true }); renderHajjWorkspace()">+ ${escapeHtml(t('hj.addPackage'))}</button>
       <div class="hj-grid">
@@ -6204,7 +6253,7 @@ async function renderAdminOffers(){
     const img = offerImageUrl(o);
     return `
       <div class="of-row ${editingOfferId === o._id ? 'is-editing' : ''}">
-        <div class="of-thumb ${img ? '' : 'is-plain'}">${img ? `<img src="${escapeAttr(img)}" alt="">` : '✦'}</div>
+        <div class="of-thumb ${img ? '' : 'is-plain'}">${img ? `<img src="${escapeAttr(img)}" alt="">` : ''}</div>
         <div class="of-info">
           <b dir="auto">${escapeHtml(loc(o.title) || o.title.en || o.title.ar)}</b>
           <span class="ct-muted">${[loc(o.badge), o.startDate ? fmtDate(o.startDate) + ' →' : '', o.endDate ? (o.startDate ? '' : '→ ') + fmtDate(o.endDate) : ''].filter(Boolean).map(escapeHtml).join(' · ') || '&nbsp;'}</span>
@@ -6374,7 +6423,7 @@ function drawExtraPrices(){
               <option value="trip" ${x.unit === 'trip' ? 'selected' : ''}>${escapeHtml(t('ep.perTrip'))}</option>
               <option value="night" ${x.unit === 'night' ? 'selected' : ''}>${escapeHtml(t('ep.perNight'))}</option></select></td>
             ${BK_AGES.map(a => `<td class="num"><input type="number" min="0" step="any" inputmode="decimal" data-f="price" data-age="${a}" value="${escapeAttr(x.prices[a] ?? 0)}" oninput="epRead(this)"></td>`).join('')}
-            <td>${x.builtIn ? '' : `<button type="button" class="small-btn" onclick="epRows.splice(${i}, 1); epUnsaved(); drawExtraPrices()" title="${escapeAttr(t('ep.delete'))}">🗑</button>`}</td>
+            <td>${x.builtIn ? '' : `<button type="button" class="small-btn" onclick="epRows.splice(${i}, 1); epUnsaved(); drawExtraPrices()" title="${escapeAttr(t('ep.delete'))}">${ico('trash')}</button>`}</td>
           </tr>`).join('')}</tbody>
       </table>
     </div>
@@ -6864,7 +6913,7 @@ function stopAlerts(){ if(alertTimer) clearInterval(alertTimer); alertTimer = nu
 function openForgotPassword(){
   openModal('hajjModal');
   document.getElementById('hajjBody').innerHTML = `
-    <h3>🔑 ${escapeHtml(t('fp.title'))}</h3>
+    <h3>${ico('key')} ${escapeHtml(t('fp.title'))}</h3>
     <p class="role-note">${escapeHtml(t('fp.hint'))}</p>
     <form onsubmit="return sendForgotPassword(event)">
       <div class="field"><label>${escapeHtml(t('portal.email'))}</label><input type="email" name="email" required autocomplete="email"></div>
@@ -6886,7 +6935,7 @@ async function sendForgotPassword(e){
 function openResetPassword(token){
   openModal('hajjModal');
   document.getElementById('hajjBody').innerHTML = `
-    <h3>🔑 ${escapeHtml(t('fp.newTitle'))}</h3>
+    <h3>${ico('key')} ${escapeHtml(t('fp.newTitle'))}</h3>
     <form onsubmit="return saveResetPassword(event, ${jsArg(token)})">
       <div class="field"><label>${escapeHtml(t('settings.newPassword'))}</label><input type="password" name="password" required minlength="8" autocomplete="new-password">
         <div class="role-note">${escapeHtml(t('portal.passwordHint'))}</div></div>
@@ -6961,7 +7010,7 @@ function drawDropdownAdmin(msg){
   box.innerHTML = `
     <div class="dd-pick"><label>${escapeHtml(t('dd.list'))}
       <select onchange="ddPick(this)">${Object.keys(DD_INFO).filter(k => !/^hotel(Makkah|Madinah)$/.test(k)).map(k => `<option value="${k}" ${k === key ? 'selected' : ''}>${escapeHtml(t('dd.l.' + k))}</option>`).join('')}</select></label></div>
-    <p class="role-note dd-where">📍 ${escapeHtml(t('dd.w.' + key))}<br>${escapeHtml(t('dd.k.' + kind))}</p>
+    <p class="role-note dd-where">${ico('pin')} ${escapeHtml(t('dd.w.' + key))}<br>${escapeHtml(t('dd.k.' + kind))}</p>
     <div class="cr-table-wrap"><table class="cr-table dd-table">
       <thead><tr><th></th><th>${escapeHtml(valueHead)}</th>${named ? `<th>${escapeHtml(t('dd.nameEn'))}</th><th>${escapeHtml(t('dd.nameAr'))}</th>` : ''}<th class="dd-c">${escapeHtml(t('dd.show'))}</th><th></th></tr></thead>
       <tbody>${rows.map((o, i) => {
@@ -7075,7 +7124,7 @@ async function renderPushBox(msg, isError){
   else { sub = await pushCurrentSub().catch(() => null); state = sub ? 'on' : 'off'; }
   box.innerHTML = `
     <div class="push-box ${state === 'on' ? 'is-on' : ''}">
-      <div class="push-text"><b>📱 ${escapeHtml(t(k('title')))}</b>
+      <div class="push-text"><b>${ico('phone')} ${escapeHtml(t(k('title')))}</b>
         <span class="role-note">${escapeHtml(t(k('st.' + state)))}</span>
         ${msg ? `<span class="${isError ? 'auth-error' : 'da-msg'}" style="margin:0;">${escapeHtml(msg)}</span>` : ''}</div>
       <div class="push-actions">
@@ -7157,7 +7206,7 @@ function privateRoomHtml(b){
   return `
     <div class="rm-room private">
       <div class="rm-room-head">
-        <span class="rm-priv-label">🔑 ${escapeHtml(t('rm.privateLabel'))}</span>
+        <span class="rm-priv-label">${ico('key')} ${escapeHtml(t('rm.privateLabel'))}</span>
         <b>${escapeHtml(t('rm.roomsN').replace('{n}', localizeNumber(b.rooms || 1)))}</b>
         ${reservationBadge(b.status)}
         <span class="rm-count">${escapeHtml(t('rm.travN').replace('{n}', localizeNumber(b.seats)))}</span>
@@ -7211,7 +7260,7 @@ async function moveRoomMember(btn, roomId, contractNo){
    MORE PLACES ON A FULL TRIP: staff ask the Admin for more seats or a new shared room;
    the Admin (or "manage trips") adds them from the Schedule tab.
    ============================================================ */
-const preqBtn = (tripId, opts = {}) => `<button type="button" class="preq-btn" onclick="event.preventDefault(); event.stopPropagation(); openPlaceRequest(${jsArg(tripId)}, ${jsArg(opts.kind || '')}, ${Number(opts.need) || 0})">📨 ${escapeHtml(t('preq.ask'))}</button>`;
+const preqBtn = (tripId, opts = {}) => `<button type="button" class="preq-btn" onclick="event.preventDefault(); event.stopPropagation(); openPlaceRequest(${jsArg(tripId)}, ${jsArg(opts.kind || '')}, ${Number(opts.need) || 0})">${ico('mail')} ${escapeHtml(t('preq.ask'))}</button>`;
 
 function openPlaceRequest(tripId, kind, needed){
   const opts = { kind: kind || '', need: needed };
@@ -7220,7 +7269,7 @@ function openPlaceRequest(tripId, kind, needed){
   const need = Math.max(1, Number(opts.need) || (bkTravelers || []).length || 1);
   openModal('hajjModal');
   document.getElementById('hajjBody').innerHTML = `
-    <h3>📨 ${escapeHtml(t('preq.title'))}</h3>
+    <h3>${ico('mail')} ${escapeHtml(t('preq.title'))}</h3>
     <p class="role-note">${escapeHtml(t('preq.hint'))}</p>
     <div class="preq-trip"><b>${escapeHtml(loc(trip.destination) || '')}</b> <span class="ct-muted">${trip.start ? fmtDate(trip.start) + ' ' + rarr() + ' ' + fmtDate(trip.end) : ''}</span>
       <span class="ct-neg">${escapeHtml(t('preq.leftN').replace('{n}', localizeNumber(Math.max(0, trip.seats || 0))))}</span></div>
@@ -7260,11 +7309,11 @@ async function renderMyPlaceRequests(){
   if(!list.length){ box.innerHTML = ''; return; }
   box.innerHTML = `
     <div class="dash-card preq-mine">
-      <h3>📨 ${escapeHtml(t('preq.mineTitle'))}</h3>
+      <h3>${ico('mail')} ${escapeHtml(t('preq.mineTitle'))}</h3>
       ${list.map(r => `<div class="preq-row">
         <div><b>${escapeHtml(r.destination)}</b> <span class="ct-muted">${fmtDate(r.start)}</span>
           <div class="ct-muted">${escapeHtml(preqWhat(r))}${r.clientName ? ' · <bdi>' + escapeHtml(r.clientName) + '</bdi>' : ''}</div>
-          ${r.reply ? `<div class="preq-reply">💬 <span dir="auto">${escapeHtml(r.reply)}</span></div>` : ''}</div>
+          ${r.reply ? `<div class="preq-reply">${ico('chat')} <span dir="auto">${escapeHtml(r.reply)}</span></div>` : ''}</div>
         <span class="badge ${r.status === 'done' ? 'badge-active' : r.status === 'declined' ? 'badge-done' : 'badge-upcoming'}">${escapeHtml(t('preq.st.' + r.status))}</span>
       </div>`).join('')}
     </div>`;
@@ -7291,7 +7340,7 @@ async function renderPlaceRequests(){
     <div class="preq-item" id="preq-${escapeAttr(r._id)}">
       <div class="preq-main">
         <div><b>${escapeHtml(r.destination)}</b> <span class="ct-muted">${fmtDate(r.start)} · ${escapeHtml(t('preq.leftN').replace('{n}', localizeNumber(Math.max(0, r.seatsLeft || 0))))}</span></div>
-        <div class="preq-what">${r.kind === 'room' ? '🛏' : '💺'} ${escapeHtml(preqWhat(r))}</div>
+        <div class="preq-what">${r.kind === 'room' ? '' : ''} ${escapeHtml(preqWhat(r))}</div>
         <div class="ct-muted">${escapeHtml(t('preq.by').replace('{u}', '@' + r.requestedBy))} · ${fmtDate((r.createdAt || '').slice(0, 10))}
           ${r.contractNo ? ` · <button class="rp-link mono" onclick="openContract(${jsArg(r.contractNo)})">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}</button>` : ''}${r.clientName ? ' · <bdi>' + escapeHtml(r.clientName) + '</bdi>' : ''}</div>
         ${r.note ? `<p class="bk-note" dir="auto">${escapeHtml(r.note)}</p>` : ''}
@@ -7337,7 +7386,7 @@ function awHotelsHtml(r){
         <button type="button" class="btn btn-ghost" onclick="awHotelEdit = null; renderAwaiting()">${escapeHtml(t('ct.cancelEdit'))}</button>
         <span class="auth-error" id="awHotelErr" style="margin:0;"></span></div></div>`;
   return `<div class="aw-hotels">${shown ? `<span class="ct-muted">${shown}</span>` : `<span class="ct-neg">${escapeHtml(t('hn.notSet'))}</span>`}
-    ${can ? `<button type="button" class="rp-link" onclick="awHotelEdit = ${jsArg(r._id)}; renderAwaiting()">✎ ${escapeHtml(t(shown ? 'hn.edit' : 'hn.addHotels'))}</button>` : ''}</div>`;
+    ${can ? `<button type="button" class="rp-link" onclick="awHotelEdit = ${jsArg(r._id)}; renderAwaiting()">${ico('pen')} ${escapeHtml(t(shown ? 'hn.edit' : 'hn.addHotels'))}</button>` : ''}</div>`;
 }
 async function saveAwaitingHotels(id){
   const hotels = readHotelEditor(document.getElementById('awHotelEdit'));
@@ -7462,7 +7511,7 @@ async function loadCancelInfo(contractNo){
     const paidEl = document.getElementById('cxPaid');
     if(paidEl && Number(paidEl.dataset.paid) !== info.totalPaid){ paidEl.dataset.paid = info.totalPaid; paidEl.innerHTML = fmtMoney(info.totalPaid); cxUpdateRefund(); }
     box.innerHTML = info.bookings.length
-      ? `<b class="cx-warn">⚠ ${escapeHtml(t('cx.bookingsWarn'))}</b><ul>${info.bookings.map(b => `<li><bdi>${escapeHtml(b.destination || '')}</bdi> · ${fmtDate(b.start)} → ${fmtDate(b.end)} · 👤 ${fmtNum(b.seats || 1)}</li>`).join('')}</ul>`
+      ? `<b class="cx-warn">${ico('alert')} ${escapeHtml(t('cx.bookingsWarn'))}</b><ul>${info.bookings.map(b => `<li><bdi>${escapeHtml(b.destination || '')}</bdi> · ${fmtDate(b.start)} → ${fmtDate(b.end)} · ${ico('user')} ${fmtNum(b.seats || 1)}</li>`).join('')}</ul>`
       : `<span class="cd-meta">${escapeHtml(t('cx.noBookings'))}</span>`;
   }catch(err){ box.innerHTML = `<span class="ct-neg">${escapeHtml(err.message)}</span>`; }
 }
@@ -7533,7 +7582,7 @@ async function renderBellPanel(){
   const newest = list.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
   const ago = (d) => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); return m < 60 ? localizeNumber(m) + (LANG === 'ar' ? ' د' : ' min') : m < 1440 ? localizeNumber(Math.round(m / 60)) + (LANG === 'ar' ? ' س' : ' h') : fmtDate(new Date(d).toLocaleDateString('en-CA')); };
   p.innerHTML = `
-    <div class="nb-panel-head"><b>🔔 ${escapeHtml(t('nb.bell'))}</b>${list.length ? `<span>${escapeHtml(t('nb.waitingN').replace('{n}', localizeNumber(list.length)))}</span>` : ''}</div>
+    <div class="nb-panel-head"><b>${ico('bell')} ${escapeHtml(t('nb.bell'))}</b>${list.length ? `<span>${escapeHtml(t('nb.waitingN').replace('{n}', localizeNumber(list.length)))}</span>` : ''}</div>
     ${newest.length ? newest.slice(0, 8).map(r => `
       <button type="button" class="nb-row ${bellSeenAt && String(r.createdAt) > bellSeenAt ? 'is-new' : ''}" onclick="openBookingRequests(${jsArg(r._id)})">
         <b><bdi>${escapeHtml(r.clientName || '')}</bdi> — ${escapeHtml(r.destination || '')}</b>
@@ -7560,7 +7609,7 @@ function showCookieNotice(){
   box.id = 'cookieNotice';
   box.className = 'ck-bar';
   box.setAttribute('role', 'region');
-  box.innerHTML = `<p><span aria-hidden="true">🍪</span> <span data-i18n="ck.text">${escapeHtml(t('ck.text'))}</span>
+  box.innerHTML = `<p><span aria-hidden="true"></span> <span data-i18n="ck.text">${escapeHtml(t('ck.text'))}</span>
       <button type="button" class="ck-more" data-i18n="ck.more" onclick="openPrivacyModal()">${escapeHtml(t('ck.more'))}</button></p>
     <button type="button" class="btn btn-primary ck-ok" data-i18n="ck.ok" onclick="acceptCookieNotice()">${escapeHtml(t('ck.ok'))}</button>`;
   document.body.appendChild(box);
@@ -7618,14 +7667,14 @@ function ncSameRender(){
   const accounts = ncSameAccounts();
   const tag = (b) => `<span class="ns-tag ${b === 'id' ? 'is-id' : ''}">${escapeHtml(t(b === 'id' ? 'ns.byId' : 'ns.byPhone'))}</span>`;
   box.innerHTML = `
-    <div class="ns-head">👤 <b>${escapeHtml(t(list.length > 1 ? 'ns.titleMany' : 'ns.title').replace('{n}', localizeNumber(list.length)))}</b></div>
+    <div class="ns-head">${ico('user')} <b>${escapeHtml(t(list.length > 1 ? 'ns.titleMany' : 'ns.title').replace('{n}', localizeNumber(list.length)))}</b></div>
     <ul class="ns-list">${list.map((x, i) => `
       <li>
         <div class="ns-main">
           <span class="mono ns-no">${escapeHtml(localizeNumber(x.contractNo))}</span>
           <bdi class="ns-name">${escapeHtml(x.client.name || '—')}</bdi>
           ${x.by.map(tag).join('')}
-          <span class="ns-acc">${x.account ? `🔗 @${escapeHtml(x.account.username)}` : `<span class="ct-muted">${escapeHtml(t('ns.noAccount'))}</span>`}</span>
+          <span class="ns-acc">${x.account ? `@${escapeHtml(x.account.username)}` : `<span class="ct-muted">${escapeHtml(t('ns.noAccount'))}</span>`}</span>
         </div>
         <button type="button" class="small-btn" onclick="ncUseClient(${i})">⤵ ${escapeHtml(t('ns.useDetails'))}</button>
       </li>`).join('')}</ul>
@@ -7713,7 +7762,7 @@ function ctRenderCollBar(total){
   if(!on) return;
   const n = ctSel.size;
   bar.innerHTML = `
-    <span class="cs-title">🧾 ${escapeHtml(t('cs.title'))}</span>
+    <span class="cs-title">${ico('receipt')} ${escapeHtml(t('cs.title'))}</span>
     <span class="cs-count ${n ? 'has-sel' : ''}">${escapeHtml(t('cs.selected').replace('{n}', localizeNumber(n)))}</span>
     ${ctLastTotal > 0 && n < ctLastTotal ? `<button type="button" class="rp-link" onclick="ctSelectAllResults()">${escapeHtml(t('cs.selectAll').replace('{n}', localizeNumber(Math.min(ctLastTotal, 5000))))}</button>` : ''}
     ${n ? `<button type="button" class="rp-link" onclick="ctClearSel()">${escapeHtml(t('cs.clear'))}</button>` : ''}
@@ -7952,7 +8001,7 @@ async function renderTripLive(){
   const today = new Date().toLocaleDateString('en-CA');
   const now = trips.filter(x => x.start <= today && x.end >= today);
   if(!tlTripId || !trips.some(x => x._id === tlTripId)) tlTripId = (now[0] || trips.find(x => x.start >= today) || trips[trips.length - 1] || {})._id || '';
-  const opt = (x) => `<option value="${escapeAttr(x._id)}" ${x._id === tlTripId ? 'selected' : ''}>${x.start <= today && x.end >= today ? '🟢 ' : ''}${escapeHtml(loc(x.destination))}${x.tripNo ? ' #' + escapeHtml(x.tripNo) : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · 👤 ${localizeNumber(x.people)}${x.scheduled ? ' · ⏰ ' + localizeNumber(x.scheduled) : ''}</option>`;
+  const opt = (x) => `<option value="${escapeAttr(x._id)}" ${x._id === tlTripId ? 'selected' : ''}>${x.start <= today && x.end >= today ? '' : ''}${escapeHtml(loc(x.destination))}${x.tripNo ? ' #' + escapeHtml(x.tripNo) : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · ${localizeNumber(x.people)}${x.scheduled ? ' · ' + localizeNumber(x.scheduled) : ''}</option>`;
   sel.innerHTML = trips.length ? trips.map(opt).join('') : `<option value="">${escapeHtml(t('tl.noTrips'))}</option>`;
   if(tlTripId) tlOpen(tlTripId); else document.getElementById('tlBody').innerHTML = '';
 }
@@ -7969,18 +8018,18 @@ async function tlOpen(id){
   const keep = { kind: (document.querySelector('#tlForm [name="kind"]:checked') || {}).value || 'status' };
   body.innerHTML = `
     <div class="tl-stats">
-      <span>👥 ${escapeHtml(t('tl.people').replace('{n}', localizeNumber(w.people)))}</span>
-      <span>🧾 ${escapeHtml(t('tl.bookings').replace('{n}', localizeNumber(w.bookings)))}</span>
-      <span>📱 ${escapeHtml(t('tl.accounts').replace('{n}', localizeNumber(w.accounts)))}</span>
-      <span class="${w.withNotifications ? 'is-ok' : 'is-warn'}">🔔 ${escapeHtml(t('tl.withNotif').replace('{n}', localizeNumber(w.withNotifications)))}</span>
+      <span>${ico('users')} ${escapeHtml(t('tl.people').replace('{n}', localizeNumber(w.people)))}</span>
+      <span>${ico('receipt')} ${escapeHtml(t('tl.bookings').replace('{n}', localizeNumber(w.bookings)))}</span>
+      <span>${ico('phone')} ${escapeHtml(t('tl.accounts').replace('{n}', localizeNumber(w.accounts)))}</span>
+      <span class="${w.withNotifications ? 'is-ok' : 'is-warn'}">${ico('bell')} ${escapeHtml(t('tl.withNotif').replace('{n}', localizeNumber(w.withNotifications)))}</span>
     </div>
     <div class="tl-cols">
       <div class="dash-card tl-send">
-        <h3>📣 ${escapeHtml(t('tl.sendTitle'))}</h3>
+        <h3>${ico('megaphone')} ${escapeHtml(t('tl.sendTitle'))}</h3>
         <form id="tlForm" onsubmit="return tlSend(event)">
           <div class="tl-kinds">
-            <label class="tl-kind"><input type="radio" name="kind" value="status" ${keep.kind === 'status' ? 'checked' : ''} onchange="tlKind()"> 🚌 ${escapeHtml(t('tl.kStatus'))}</label>
-            <label class="tl-kind"><input type="radio" name="kind" value="message" ${keep.kind === 'message' ? 'checked' : ''} onchange="tlKind()"> ✉️ ${escapeHtml(t('tl.kMessage'))}</label>
+            <label class="tl-kind"><input type="radio" name="kind" value="status" ${keep.kind === 'status' ? 'checked' : ''} onchange="tlKind()"> ${ico('bus')} ${escapeHtml(t('tl.kStatus'))}</label>
+            <label class="tl-kind"><input type="radio" name="kind" value="message" ${keep.kind === 'message' ? 'checked' : ''} onchange="tlKind()"> ${ico('mail')} ${escapeHtml(t('tl.kMessage'))}</label>
           </div>
           <div class="field tl-status-field"><label>${escapeHtml(t('tl.status'))}</label>
             <select name="statusKey"><option value="">${escapeHtml(t('tl.chooseStatus'))}</option>${ddOptionsHtml('tripStatus')}</select></div>
@@ -7992,11 +8041,11 @@ async function tlOpen(id){
             <input type="datetime-local" name="sendAt" class="hidden" value="${tlLocalInput(Date.now() + 3600000)}">
           </div>
           <p class="cd-meta tl-tz hidden">${escapeHtml(t('tl.tz'))}</p>
-          <div class="ct-form-actions"><button type="submit" class="btn btn-primary" id="tlSendBtn">📣 ${escapeHtml(t('tl.sendNow'))}</button><span class="da-msg" id="tlMsg"></span></div>
+          <div class="ct-form-actions"><button type="submit" class="btn btn-primary" id="tlSendBtn">${ico('megaphone')} ${escapeHtml(t('tl.sendNow'))}</button><span class="da-msg" id="tlMsg"></span></div>
         </form>
       </div>
       <div class="dash-card tl-guides">
-        <h3>🧑‍✈️ ${escapeHtml(t('tl.guides'))}</h3>
+        <h3>${ico('user')}‍${ico('plane')} ${escapeHtml(t('tl.guides'))}</h3>
         <p class="role-note" style="margin:-8px 0 12px;">${escapeHtml(t('tl.guidesHint'))}</p>
         <div id="tlGuideRows">${(tr.guides.length ? tr.guides : [{}]).map(tlGuideRow).join('')}</div>
         <div class="ct-form-actions"><button type="button" class="small-btn" onclick="tlAddGuide()">+ ${escapeHtml(t('tl.addGuide'))}</button>
@@ -8004,18 +8053,18 @@ async function tlOpen(id){
       </div>
     </div>
     <div class="dash-card tl-timeline">
-      <h3>⏰ ${escapeHtml(t('tl.waiting'))} <span class="ct-muted">(${localizeNumber(waiting.length)})</span></h3>
+      <h3>${ico('clock')} ${escapeHtml(t('tl.waiting'))} <span class="ct-muted">(${localizeNumber(waiting.length)})</span></h3>
       ${waiting.length ? `<ul class="tl-list">${waiting.map(u => tlItem(u, true)).join('')}</ul>` : `<p class="cd-meta">${escapeHtml(t('tl.noWaiting'))}</p>`}
-      <h3 style="margin-top:18px;">✅ ${escapeHtml(t('tl.sent'))} <span class="ct-muted">(${localizeNumber(done.length)})</span></h3>
+      <h3 style="margin-top:18px;">${ico('check')} ${escapeHtml(t('tl.sent'))} <span class="ct-muted">(${localizeNumber(done.length)})</span></h3>
       ${done.length ? `<ul class="tl-list">${done.map(u => tlItem(u, false)).join('')}</ul>` : `<p class="cd-meta">${escapeHtml(t('tl.noSent'))}</p>`}
     </div>`;
   tlKind(); tlWhen();
 }
 function tlItem(u, waiting){
-  const what = u.kind === 'status' ? `<b>🚌 ${escapeHtml(tlLabel(u) || t('tl.kStatus'))}</b>${u.text ? ` <span dir="auto">— ${escapeHtml(u.text)}</span>` : ''}` : `<b>✉️</b> <span dir="auto">${escapeHtml(u.text || '')}</span>`;
+  const what = u.kind === 'status' ? `<b>${ico('bus')} ${escapeHtml(tlLabel(u) || t('tl.kStatus'))}</b>${u.text ? ` <span dir="auto">— ${escapeHtml(u.text)}</span>` : ''}` : `<b>${ico('mail')}</b> <span dir="auto">${escapeHtml(u.text || '')}</span>`;
   const meta = waiting
-    ? `⏰ ${escapeHtml(tlTime(u.sendAt))}${u.state === 'sending' ? ' · ' + escapeHtml(t('tl.sending')) : ''}`
-    : `✅ ${escapeHtml(tlTime(u.sentAt))} · ${escapeHtml(t('tl.reached').replace('{a}', localizeNumber(u.sentTo || 0)).replace('{d}', localizeNumber(u.devices || 0)))}`;
+    ? `${escapeHtml(tlTime(u.sendAt))}${u.state === 'sending' ? ' · ' + escapeHtml(t('tl.sending')) : ''}`
+    : `${escapeHtml(tlTime(u.sentAt))} · ${escapeHtml(t('tl.reached').replace('{a}', localizeNumber(u.sentTo || 0)).replace('{d}', localizeNumber(u.devices || 0)))}`;
   return `<li class="tl-item ${waiting ? 'is-waiting' : ''}"><div class="tl-what">${what}</div>
     <div class="tl-meta ct-muted">${meta}${u.byName || u.by ? ' · ' + escapeHtml(u.byName || '@' + u.by) : ''}</div>
     ${u.state === 'sending' ? '' : `<button type="button" class="tl-del" title="${escapeAttr(t(waiting ? 'tl.cancel' : 'tl.remove'))}" onclick="tlDelete(${jsArg(u._id)}, ${waiting})">${waiting ? escapeHtml(t('tl.cancel')) : '×'}</button>`}</li>`;
@@ -8047,7 +8096,7 @@ function tlWhen(){
   const later = f.when.value === 'later';
   f.sendAt.classList.toggle('hidden', !later);
   f.querySelector('.tl-tz').classList.toggle('hidden', !later);
-  document.getElementById('tlSendBtn').textContent = (later ? '⏰ ' : '📣 ') + t(later ? 'tl.schedule' : 'tl.sendNow');
+  document.getElementById('tlSendBtn').textContent = (later ? '' : '') + t(later ? 'tl.schedule' : 'tl.sendNow');
 }
 async function tlSend(e){
   e.preventDefault();
@@ -8083,7 +8132,7 @@ async function renderTripLiveList(){
     const trips = await apiFetch('/trip-live');
     const sel = document.getElementById('tlTrip');
     const today = new Date().toLocaleDateString('en-CA');
-    [...sel.options].forEach(o => { const x = trips.find(tr => tr._id === o.value); if(x) o.textContent = `${x.start <= today && x.end >= today ? '🟢 ' : ''}${loc(x.destination)}${x.tripNo ? ' #' + x.tripNo : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · 👤 ${localizeNumber(x.people)}${x.scheduled ? ' · ⏰ ' + localizeNumber(x.scheduled) : ''}`; });
+    [...sel.options].forEach(o => { const x = trips.find(tr => tr._id === o.value); if(x) o.textContent = `${x.start <= today && x.end >= today ? '' : ''}${loc(x.destination)}${x.tripNo ? ' #' + x.tripNo : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · ${localizeNumber(x.people)}${x.scheduled ? ' · ' + localizeNumber(x.scheduled) : ''}`; });
   }catch(e){}
 }
 async function tlDelete(id, waiting){
@@ -8116,10 +8165,10 @@ async function renderClientTripNow(){
         : `<p class="cd-meta">${escapeHtml(t('tn.noStatus'))}</p>`}
       ${tr.guides.length ? `<div class="tn-guides"><h4>${escapeHtml(t('tl.guides'))}</h4>${tr.guides.map(g => `
         <div class="tn-guide"><div><b dir="auto">${escapeHtml(g.name)}</b>${g.role ? `<span class="ct-muted" dir="auto">${escapeHtml(g.role)}</span>` : ''}<span class="mono ct-muted" dir="ltr">${escapeHtml(g.phone)}</span></div>
-          <div class="tn-guide-acts"><a class="btn btn-ghost tn-call" href="tel:${escapeAttr(g.phone)}">📞 ${escapeHtml(t('tn.call'))}</a>
+          <div class="tn-guide-acts"><a class="btn btn-ghost tn-call" href="tel:${escapeAttr(g.phone)}">${ico('phone')} ${escapeHtml(t('tn.call'))}</a>
             <a class="btn tn-wa" href="${escapeAttr(waLink(g.phone, t('tn.waHello').replace('{t}', loc(tr.destination))))}" target="_blank" rel="noopener">${escapeHtml(t('tn.wa'))}</a></div></div>`).join('')}</div>` : ''}
       ${tr.timeline.length ? `<details class="tn-timeline" ${tr.timeline.length <= 4 ? 'open' : ''}><summary>${escapeHtml(t('tn.timeline'))} (${localizeNumber(tr.timeline.length)})</summary>
-        <ol>${tr.timeline.map(u => `<li><span class="tn-t">${escapeHtml(tlTime(u.at))}</span><span>${u.kind === 'status' ? '🚌 <b>' + escapeHtml(lbl(u)) + '</b>' + (u.text ? ' — ' : '') : '✉️ '}<span dir="auto">${escapeHtml(u.text || '')}</span></span></li>`).join('')}</ol></details>` : ''}
+        <ol>${tr.timeline.map(u => `<li><span class="tn-t">${escapeHtml(tlTime(u.at))}</span><span>${u.kind === 'status' ? '<b>' + escapeHtml(lbl(u)) + '</b>' + (u.text ? ' — ' : '') : ''}<span dir="auto">${escapeHtml(u.text || '')}</span></span></li>`).join('')}</ol></details>` : ''}
     </div>`).join('') + guideClientHtml();
   // Keep it fresh while the page is open.
   tripNowTimer = setInterval(() => { if(!document.hidden && document.getElementById('portal-client') && !document.getElementById('portal-client').classList.contains('hidden')) renderClientTripNow(); }, 60000);
@@ -8130,7 +8179,7 @@ async function renderClientTripNow(){
    Clients on a trip: in "My trip now". Editors (Admin, "schedule", "tripUpdates"): Trip follow-up tab.
    ============================================================ */
 const GUIDE_CATS = ['visit', 'restaurant', 'hospital'];
-const GUIDE_ICON = { visit: '🕌', restaurant: '🍽', hospital: '🏥', emergency: '🚨' };
+const GUIDE_ICON = { visit: '', restaurant: '', hospital: '', emergency: '' };
 let guidePlaces = null, guideCity = 'makkah', guideCat = 'visit';
 const gName = (p) => (LANG === 'ar' ? (p.name.ar || p.name.en) : (p.name.en || p.name.ar)) || '';
 const gAbout = (p) => (p.about ? (LANG === 'ar' ? (p.about.ar || p.about.en) : (p.about.en || p.about.ar)) : '') || '';
@@ -8157,22 +8206,22 @@ function guideClientHtml(){
   if(guideLoc) here = here.map(p => ({ p, d: nearKm(p) })).sort((a, b) => (a.d == null) - (b.d == null) || (a.d || 0) - (b.d || 0)).map(x => x.p);
   return `
     <div class="gd" id="clientGuide">
-      <div class="gd-top"><h4 class="gd-title">🗺 ${escapeHtml(t('gd.title'))}</h4>
-        ${guideLoc ? `<span class="gd-near-on">📍 ${escapeHtml(t('gd.sortedNear'))} <button type="button" class="rp-link" onclick="guideNearOff()">${escapeHtml(t('gd.nearOff'))}</button></span>`
-          : `<button type="button" class="btn gd-near" onclick="guideNearMe()">📍 ${escapeHtml(t('gd.near'))}</button>`}</div>
+      <div class="gd-top"><h4 class="gd-title">${ico('map')} ${escapeHtml(t('gd.title'))}</h4>
+        ${guideLoc ? `<span class="gd-near-on">${ico('pin')} ${escapeHtml(t('gd.sortedNear'))} <button type="button" class="rp-link" onclick="guideNearOff()">${escapeHtml(t('gd.nearOff'))}</button></span>`
+          : `<button type="button" class="btn gd-near" onclick="guideNearMe()">${ico('pin')} ${escapeHtml(t('gd.near'))}</button>`}</div>
       ${guideLocMsg ? `<p class="gd-loc-note">${escapeHtml(guideLocMsg)}</p>` : ''}
       ${emergency.length ? `<div class="gd-emergency">${emergency.map(p => `<a class="gd-sos" href="tel:${escapeAttr(p.phone || '')}"><b class="mono">${escapeHtml(p.phone || '')}</b><span>${escapeHtml(gName(p))}</span></a>`).join('')}</div>` : ''}
       <div class="gd-cities" role="tablist">${['makkah', 'madinah'].map(c => `<button type="button" role="tab" class="gd-city ${c === guideCity ? 'is-on' : ''}" onclick="guideCity='${c}'; guideRedraw()">${escapeHtml(t('gd.city.' + c))}</button>`).join('')}</div>
       <div class="gd-cats">${GUIDE_CATS.map(k => `<button type="button" class="gd-cat ${k === guideCat ? 'is-on' : ''}" onclick="guideCat='${k}'; guideRedraw()">${GUIDE_ICON[k]} ${escapeHtml(t('gd.cat.' + k))}</button>`).join('')}</div>
       ${here.length ? `<ul class="gd-list">${here.map(p => { const br = branchesHere(p); return `<li class="gd-item ${br.length ? 'has-branches' : ''}">
           <div class="gd-info"><b dir="auto">${escapeHtml(gName(p))}</b>${gAbout(p) ? `<span dir="auto">${escapeHtml(gAbout(p))}</span>` : ''}
-            ${guideLoc && nearKm(p) != null ? `<span class="gd-dist">📍 ${escapeHtml(fmtKm(nearKm(p)))}</span>` : ''}
+            ${guideLoc && nearKm(p) != null ? `<span class="gd-dist">${ico('pin')} ${escapeHtml(fmtKm(nearKm(p)))}</span>` : ''}
             ${br.length ? `<span class="gd-count">${escapeHtml(t('gd.branchesN').replace('{n}', localizeNumber(br.length)))}</span>` : ''}</div>
-          ${br.length ? '' : `<div class="gd-acts"><a class="btn btn-ghost" href="${escapeAttr(guideMapUrl(p, guideCity))}" target="_blank" rel="noopener">📍 ${escapeHtml(t('gd.map'))}</a>
-            ${p.phone ? `<a class="btn btn-ghost" href="tel:${escapeAttr(p.phone)}">📞 ${escapeHtml(t('tn.call'))}</a>` : ''}</div>`}
-          ${br.length ? `<ul class="gd-branches">${(guideLoc ? [...br].sort((a, b) => (kmTo(a) == null) - (kmTo(b) == null) || (kmTo(a) || 0) - (kmTo(b) || 0)) : br).map(b => `<li><span dir="auto">${escapeHtml(gBranchLabel(b))}${kmTo(b) != null ? ` <span class="gd-dist">📍 ${escapeHtml(fmtKm(kmTo(b)))}</span>` : ''}</span>
-            <span class="gd-acts"><a class="btn btn-ghost" href="${escapeAttr(guideBranchMap(p, b))}" target="_blank" rel="noopener">📍 ${escapeHtml(t('gd.map'))}</a>
-              ${b.phone || p.phone ? `<a class="btn btn-ghost" href="tel:${escapeAttr(b.phone || p.phone)}">📞 ${escapeHtml(t('tn.call'))}</a>` : ''}</span></li>`).join('')}</ul>` : ''}
+          ${br.length ? '' : `<div class="gd-acts"><a class="btn btn-ghost" href="${escapeAttr(guideMapUrl(p, guideCity))}" target="_blank" rel="noopener">${ico('pin')} ${escapeHtml(t('gd.map'))}</a>
+            ${p.phone ? `<a class="btn btn-ghost" href="tel:${escapeAttr(p.phone)}">${ico('phone')} ${escapeHtml(t('tn.call'))}</a>` : ''}</div>`}
+          ${br.length ? `<ul class="gd-branches">${(guideLoc ? [...br].sort((a, b) => (kmTo(a) == null) - (kmTo(b) == null) || (kmTo(a) || 0) - (kmTo(b) || 0)) : br).map(b => `<li><span dir="auto">${escapeHtml(gBranchLabel(b))}${kmTo(b) != null ? ` <span class="gd-dist">${ico('pin')} ${escapeHtml(fmtKm(kmTo(b)))}</span>` : ''}</span>
+            <span class="gd-acts"><a class="btn btn-ghost" href="${escapeAttr(guideBranchMap(p, b))}" target="_blank" rel="noopener">${ico('pin')} ${escapeHtml(t('gd.map'))}</a>
+              ${b.phone || p.phone ? `<a class="btn btn-ghost" href="tel:${escapeAttr(b.phone || p.phone)}">${ico('phone')} ${escapeHtml(t('tn.call'))}</a>` : ''}</span></li>`).join('')}</ul>` : ''}
         </li>`; }).join('')}</ul>`
         : `<p class="cd-meta">${escapeHtml(t('gd.none'))}</p>`}
     </div>`;
@@ -8208,11 +8257,11 @@ async function renderGuideAdmin(){
       <li class="gd-admin-item ${p.hidden ? 'is-hidden' : ''}">
         <span class="gd-badge">${GUIDE_ICON[p.category]} ${escapeHtml(t('gd.cat.' + p.category))}</span><span class="gd-badge gd-badge-city">${escapeHtml(cityName(p.city))}</span>
         <div class="gd-info"><b dir="auto">${escapeHtml(p.name.ar || p.name.en)}</b>${p.name.en && p.name.ar ? `<span class="ct-muted">${escapeHtml(p.name.en)}</span>` : ''}${p.phone ? `<span class="mono ct-muted" dir="ltr">${escapeHtml(p.phone)}</span>` : ''}</div>
-        ${p.category === 'emergency' ? '' : hasAt(p) || (p.branches || []).some(hasAt) ? `<span class="gd-badge gd-badge-loc" title="${escapeAttr(coordText(p))}">📍 ${escapeHtml(t('gd.hasLoc'))}</span>` : `<span class="gd-badge gd-badge-off">⚠ ${escapeHtml(t('gd.noLoc'))}</span>`}
-        ${(p.branches || []).length ? `<span class="gd-badge">🏬 ${escapeHtml(t('gd.branchesN').replace('{n}', localizeNumber(p.branches.length)))}</span>` : ''}
+        ${p.category === 'emergency' ? '' : hasAt(p) || (p.branches || []).some(hasAt) ? `<span class="gd-badge gd-badge-loc" title="${escapeAttr(coordText(p))}">${ico('pin')} ${escapeHtml(t('gd.hasLoc'))}</span>` : `<span class="gd-badge gd-badge-off">${ico('alert')} ${escapeHtml(t('gd.noLoc'))}</span>`}
+        ${(p.branches || []).length ? `<span class="gd-badge">${ico('building')} ${escapeHtml(t('gd.branchesN').replace('{n}', localizeNumber(p.branches.length)))}</span>` : ''}
         ${p.hidden ? `<span class="gd-badge gd-badge-off">${escapeHtml(t('gd.hiddenTag'))}</span>` : ''}
         <span class="gd-admin-acts">
-          <button type="button" class="small-btn" onclick="guideEditId=${jsArg(p._id)}; renderGuideAdmin()">✏️ ${escapeHtml(t('admin.edit'))}</button>
+          <button type="button" class="small-btn" onclick="guideEditId=${jsArg(p._id)}; renderGuideAdmin()">${ico('pen')} ${escapeHtml(t('admin.edit'))}</button>
           <button type="button" class="small-btn" onclick="guideToggleHidden(${jsArg(p._id)})">${escapeHtml(t(p.hidden ? 'gd.show' : 'gd.hide'))}</button>
           <button type="button" class="tl-del" onclick="guideDelete(${jsArg(p._id)})" title="${escapeAttr(t('admin.remove'))}">×</button>
         </span></li>`).join('') || `<li class="cd-meta">${escapeHtml(t('gd.none'))}</li>`}</ul>`;
@@ -8230,13 +8279,13 @@ function guideFormHtml(p){
       <div class="field"><label>${escapeHtml(t('gd.phone'))}</label><input name="phone" dir="ltr" maxlength="30" value="${escapeAttr(p.phone || '')}"></div>
       <div class="field"><label>${escapeHtml(t('gd.mapUrl'))}</label><input name="mapUrl" dir="ltr" maxlength="500" placeholder="https://maps.app.goo.gl/…" value="${escapeAttr(p.mapUrl || '')}"><div class="role-note">${escapeHtml(t('gd.mapHint'))}</div></div>
     </div>
-    <div class="field gd-loc"><label>📍 ${escapeHtml(t('gd.loc'))}</label>
+    <div class="field gd-loc"><label>${ico('pin')} ${escapeHtml(t('gd.loc'))}</label>
       <div class="gd-loc-row"><input name="coords" dir="ltr" maxlength="60" placeholder="21.4225, 39.8262" value="${escapeAttr(coordText(p))}">
-        <button type="button" class="small-btn" onclick="guideCoordsHere(this)">📍 ${escapeHtml(t('gd.locHereBtn'))}</button>
-        <button type="button" class="small-btn" onclick="guideCoordsFromLink(this)">🔗 ${escapeHtml(t('gd.locLinkBtn'))}</button></div>
+        <button type="button" class="small-btn" onclick="guideCoordsHere(this)">${ico('pin')} ${escapeHtml(t('gd.locHereBtn'))}</button>
+        <button type="button" class="small-btn" onclick="guideCoordsFromLink(this)">${ico('link')} ${escapeHtml(t('gd.locLinkBtn'))}</button></div>
       <div class="role-note">${escapeHtml(t('gd.locHint'))} <span class="gd-loc-msg"></span></div></div>
     <div class="gd-br-box">
-      <b>🏬 ${escapeHtml(t('gd.branches'))}</b> <span class="role-note">${escapeHtml(t('gd.branchesHint'))}</span>
+      <b>${ico('building')} ${escapeHtml(t('gd.branches'))}</b> <span class="role-note">${escapeHtml(t('gd.branchesHint'))}</span>
       <div class="gd-br-rows">${(p.branches || []).map(guideBranchRow).join('')}</div>
       <button type="button" class="small-btn" onclick="this.previousElementSibling.insertAdjacentHTML('beforeend', guideBranchRow({ city: this.closest('form').city.value === 'madinah' ? 'madinah' : 'makkah', label: {} }))">+ ${escapeHtml(t('gd.addBranch'))}</button>
     </div>
