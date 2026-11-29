@@ -172,6 +172,7 @@ function setLang(lang){
   document.getElementById('langBtnAr').classList.toggle('active', lang === 'ar');
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
   document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
+  document.querySelectorAll('[data-i18n-alt]').forEach(el => { el.setAttribute('alt', t(el.getAttribute('data-i18n-alt'))); });
   document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder'))); });
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
@@ -4937,6 +4938,33 @@ function switchAdminTab(tab){
   requestAnimationFrame(adminTabIndicator);
   document.getElementById('adminPanel' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
 }
+
+// Top menu: a soft box around the link the mouse (or keyboard) is on; it glides from link to link
+// and fades out when the pointer leaves the menu.
+(function navHighlight(){
+  const bar = document.querySelector('.nav .nav-links');
+  if(!bar) return;
+  const hl = document.createElement('span');
+  hl.className = 'nav-hl'; hl.setAttribute('aria-hidden', 'true');
+  bar.prepend(hl);
+  let current = null;
+  const moveTo = (el) => {
+    if(!el || el.classList.contains('hidden')) return;
+    hl.classList.toggle('is-gliding', !!current && hl.classList.contains('is-on')); // first time: appear in place
+    hl.style.width = el.offsetWidth + 'px';
+    hl.style.height = el.offsetHeight + 'px';
+    hl.style.transform = `translate(${el.offsetLeft}px, ${el.offsetTop}px)`;
+    hl.classList.add('is-on');
+    if(current) current.classList.remove('is-pointed');
+    el.classList.add('is-pointed');
+    current = el;
+  };
+  const hide = () => { hl.classList.remove('is-on'); if(current) current.classList.remove('is-pointed'); current = null; };
+  bar.addEventListener('mouseover', (e) => { const b = e.target.closest('button.linklike'); if(b && bar.contains(b)) moveTo(b); });
+  bar.addEventListener('mouseleave', hide);
+  bar.addEventListener('focusin', (e) => { if(e.target.matches('button.linklike')) moveTo(e.target); });
+  bar.addEventListener('focusout', (e) => { if(!bar.contains(e.relatedTarget)) hide(); });
+})();
 
 // The highlight behind the chosen dashboard section: it glides from one section to the next.
 function adminTabIndicator(){

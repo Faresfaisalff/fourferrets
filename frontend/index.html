@@ -207,11 +207,12 @@
         <button class="btn btn-ghost" data-i18n="hero.cta2" onclick="goSiteAnchor('schedule')">View Schedule</button>
       </div>
     </div>
-    <div class="globe-wrap">
-      <div class="orbit-ring"></div>
-      <div class="orbit-ring r2"></div>
-      <div class="globe-core"><img src="assets/logo.webp" alt="Four Ferrets globe mark"></div>
-    </div>
+    <!-- Home picture: the Haram in Makkah (image made with Creative Claw; checked before use) -->
+    <figure class="globe-wrap hero-photo">
+      <img src="assets/hero-makkah.webp" srcset="assets/hero-makkah-720.webp 720w, assets/hero-makkah.webp 1200w"
+           sizes="(max-width: 900px) 88vw, 460px" width="1200" height="1490" fetchpriority="high" decoding="async"
+           alt="The Kaaba and Masjid al-Haram in Makkah at golden hour" data-i18n-alt="hero.photoAlt">
+    </figure>
   </section>
 
   <div class="stats">
