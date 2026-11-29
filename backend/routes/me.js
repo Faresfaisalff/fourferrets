@@ -16,12 +16,8 @@ const router = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-// At least 8 characters, with a lowercase letter, an uppercase letter,
-// a number, and a special character. Kept identical to the rule in auth.js.
-const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
-function isStrongPassword(pw) {
-  return typeof pw === 'string' && STRONG_PASSWORD_REGEX.test(pw);
-}
+// The one password rule for every account (lib/passwordRule.js).
+const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule');
 
 // Everything under /api/me requires *some* logged-in user; specific routes
 // below further restrict by role where needed (contract/trips = clients only).
@@ -97,7 +93,7 @@ router.post('/first-login', wrap(async (req, res) => {
   if (newName === (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase() || await User.exists({ username: newName })) {
     return res.status(409).json({ error: 'That username is already taken. Try another one.', field: 'username' });
   }
-  if (!isStrongPassword(password)) return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.', field: 'password' });
+  if (!isStrongPassword(password)) return res.status(400).json({ error: PASSWORD_RULE_MESSAGE, field: 'password' });
   if (await bcrypt.compare(password, user.passwordHash)) return res.status(400).json({ error: 'Choose a new password, different from the one you were given.', field: 'password' });
   const old = user.username;
   user.username = newName;

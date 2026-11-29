@@ -19,8 +19,7 @@ const { extrasOf } = require('../lib/bookingPrices');
 const router = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const SIZE_KEY = 'sharedRoomSize';
-const DEFAULT_SIZE = 4;
+const { SIZE_KEY, roomSize } = require('../lib/sharedRooms'); // the room size setting lives in one place
 const { giftsAllowedOf } = require('../lib/gifts');
 
 router.use(requireAuth, wrap(async (req, res, next) => {
@@ -30,11 +29,6 @@ router.use(requireAuth, wrap(async (req, res, next) => {
   next();
 }));
 
-async function roomSize() {
-  const doc = await Setting.findOne({ key: SIZE_KEY }).lean();
-  const n = Number(doc && doc.value);
-  return Number.isInteger(n) && n >= 1 && n <= 10 ? n : DEFAULT_SIZE;
-}
 const isId = (v) => mongoose.isValidObjectId(v);
 
 // GET /api/rooms/settings → { size }

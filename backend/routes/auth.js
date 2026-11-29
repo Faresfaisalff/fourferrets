@@ -16,12 +16,8 @@ router.use(['/login', '/signup', '/forgot', '/reset', '/session'], authLimit);
 // still be unapproved; they can't log in until the Admin approves them.
 // (Employees whose account the Admin stopped can't log in either.)
 
-// At least 8 characters, with a lowercase letter, an uppercase letter,
-// a number, and a special character.
-const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
-function isStrongPassword(pw) {
-  return typeof pw === 'string' && STRONG_PASSWORD_REGEX.test(pw);
-}
+// The one password rule for every account (lib/passwordRule.js).
+const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule');
 
 function signToken(user) {
   return jwt.sign(
@@ -76,7 +72,7 @@ router.post('/signup', async (req, res) => {
     }
 
     if (!isStrongPassword(password)) {
-      return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+      return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
     }
 
     if ([name, username, password, email, phone, address].some((v) => typeof v !== 'string')) {
@@ -233,7 +229,7 @@ router.post('/reset', async (req, res) => {
   try {
     const { token, password } = req.body || {};
     if (!token || !/^[a-f0-9]{64}$/.test(String(token))) return res.status(400).json({ error: 'This reset link is not valid.' });
-    if (!isStrongPassword(password)) return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+    if (!isStrongPassword(password)) return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
     const user = await User.findOne({ resetTokenHash: sha256(token), resetExpires: { $gt: new Date() } });
     if (!user) return res.status(400).json({ error: 'This reset link has expired or was already used. Ask for a new one.' });
     user.passwordHash = await bcrypt.hash(password, 10);

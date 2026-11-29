@@ -17,8 +17,8 @@ const DEPARTMENTS = { cs: 'Customer Service', sales: 'Sales', accounting: 'Accou
 const LEVELS = { manager: 'Manager', employee: 'Employee' };
 const titleOf = (d, l) => `${DEPARTMENTS[d]} ${LEVELS[l]}`;
 
-// Kept identical to the rule in auth.js.
-const STRONG_PASSWORD_REGEX = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+// The one password rule for every account (lib/passwordRule.js).
+const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule');
 
 router.use(requireAuth, requireRole('admin'));
 
@@ -40,8 +40,8 @@ router.post('/', wrap(async (req, res) => {
   }
   if (!DEPARTMENTS[department]) return res.status(400).json({ error: "Choose the employee's department.", field: 'department' });
   if (!LEVELS[level]) return res.status(400).json({ error: "Choose the employee's level (Manager or Employee).", field: 'level' });
-  if (!STRONG_PASSWORD_REGEX.test(String(password))) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+  if (!isStrongPassword(password)) {
+    return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
   }
   username = String(username).trim().toLowerCase();
   if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
@@ -84,7 +84,7 @@ router.patch('/:username', wrap(async (req, res) => {
   }
   if (b.active !== undefined) user.isApproved = !!b.active; // a stopped account can't log in
   if (b.password) {
-    if (!STRONG_PASSWORD_REGEX.test(String(b.password))) return res.status(400).json({ error: 'Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.' });
+    if (!isStrongPassword(b.password)) return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
     user.passwordHash = await bcrypt.hash(String(b.password), 10);
   }
   if (user.role !== 'staff') user.role = 'staff';
