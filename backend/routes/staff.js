@@ -8,6 +8,7 @@ const { requireAuth, requireRole, forgetEmployee } = require('../middleware/auth
 const { loadAll, accessFor, saveAccess, removeAccess, normalize } = require('../lib/permissions');
 
 const router = express.Router();
+const { audit } = require('../lib/audit'); // security log (Admin: Staff tab)
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 // Any account that isn't a client or the Admin is an employee ('staff', or an older role name).
@@ -62,6 +63,7 @@ router.post('/', wrap(async (req, res) => {
     role: 'staff', isApproved: true
   });
   const saved = await saveAccess(username, access || {}, req.user.username);
+  audit(req, 'staff.create', { target: user.username, detail: titleOf(department, level) + (wh.hours ? ` · hours ${wh.hours.from}-${wh.hours.to}` : '') });
   res.status(201).json({ username: user.username, name: user.name, active: true, access: saved });
 }));
 
@@ -69,7 +71,10 @@ router.post('/', wrap(async (req, res) => {
 router.put('/:username/access', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   if (!(await User.exists({ username, ...EMPLOYEE }))) return res.status(404).json({ error: 'Employee not found.' });
-  res.json({ username, access: await saveAccess(username, req.body || {}, req.user.username) });
+  const access = await saveAccess(username, req.body || {}, req.user.username);
+  const on = Object.entries(access || {}).filter(([k, v]) => v === true).map(([k]) => k);
+  audit(req, 'staff.access', { target: username, detail: `read:${!!access.read} add:${!!access.add} edit:${access.edit || 'none'} · ${on.filter((k) => !['read', 'add'].includes(k)).join(', ') || 'no extra powers'}` });
+  res.json({ username, access });
 }));
 
 // PATCH /api/staff/:username { name, email, phone, address, jobTitle, active, password }
@@ -86,19 +91,29 @@ router.patch('/:username', wrap(async (req, res) => {
     if (!LEVELS[l]) return res.status(400).json({ error: "Choose the employee's level (Manager or Employee).", field: 'level' });
     user.department = d; user.level = l; user.jobTitle = titleOf(d, l);
   }
+  const changes = [];
+  if (b.active !== undefined && !!b.active !== (user.isApproved !== false)) changes.push(b.active ? 'staff.activate' : 'staff.stop');
   if (b.active !== undefined) user.isApproved = !!b.active; // a stopped account can't log in
   if (b.workHours !== undefined) {
     const wh = normalizeWorkHours(b.workHours);
     if (wh.error) return res.status(400).json({ error: wh.error, field: 'workHours' });
+    // Days: 0 = Sunday … 6 = Saturday.
+    const text = (h) => (h && h.from ? `${h.from}-${h.to} days ${(h.days || []).join('')}` : 'any time');
+    const before = text(user.workHours);
     user.workHours = wh.hours || undefined; // none = any time
+    const after = text(wh.hours);
+    if (before !== after) changes.push('staff.hours:' + before + ' → ' + after);
   }
   if (b.password) {
     if (!isStrongPassword(b.password)) return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
     user.passwordHash = await bcrypt.hash(String(b.password), 10);
+    user.tokenVersion = (user.tokenVersion || 0) + 1; // the employee's older logins stop working
+    changes.push('staff.password');
   }
   if (user.role !== 'staff') user.role = 'staff';
   await user.save();
   forgetEmployee(username); // a stopped account is locked out straight away
+  changes.forEach((c) => { const [action, detail] = c.split(':'); audit(req, action, { target: username, detail: detail || '' }); });
   res.json({ username, name: user.name, active: user.isApproved !== false });
 }));
 
@@ -109,6 +124,7 @@ router.delete('/:username', wrap(async (req, res) => {
   if (gone) await require('./photos').removePhotosOf(gone._id);
   await removeAccess(username);
   forgetEmployee(username);
+  if (gone) audit(req, 'staff.delete', { target: username });
   res.json({ success: true });
 }));
 

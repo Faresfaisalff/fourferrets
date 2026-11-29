@@ -36,6 +36,11 @@ function csrfOk(req) {
 
 /* ---------------- security headers ---------------- */
 
+// What the website page may load: only this site, plus Google Fonts. Same as deploy/nginx-headers.inc.
+const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+  "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; " +
+  "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
 function securityHeaders(req, res, next) {
   res.setHeader('X-Content-Type-Options', 'nosniff');           // files are only what they say they are
   res.setHeader('X-Frame-Options', 'DENY');                     // can't be shown inside another site
@@ -45,6 +50,8 @@ function securityHeaders(req, res, next) {
   if (req.path.startsWith('/api')) {
     res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
     res.setHeader('Cache-Control', 'no-store');                 // client data is never cached
+  } else if (!req.path.startsWith('/uploads/')) {
+    res.setHeader('Content-Security-Policy', PAGE_CSP);          // the website pages (when this server shows them, e.g. Render)
   }
   if (isProd()) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains'); // https only
   next();

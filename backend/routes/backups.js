@@ -13,6 +13,7 @@ router.get('/', (req, res) => res.json({ backups: listBackups(), everyDays: 7, k
 
 router.post('/', wrap(async (req, res) => {
   const r = await runBackup();
+  require('../lib/audit').audit(req, 'backup.create', { target: r.file });
   res.status(201).json({ ...r, backups: listBackups() });
 }));
 
@@ -20,6 +21,7 @@ router.get('/:file', (req, res) => {
   const file = path.basename(req.params.file);
   if (!NAME_RX.test(file) || !listBackups().some((b) => b.file === file)) return res.status(404).json({ error: 'Backup not found.' });
   res.setHeader('Cache-Control', 'private, no-store');
+  require('../lib/audit').audit(req, 'backup.download', { target: file });
   res.download(path.join(DIR, file), file);
 });
 

@@ -171,6 +171,7 @@ function setLang(lang){
   document.getElementById('langBtnEn').classList.toggle('active', lang === 'en');
   document.getElementById('langBtnAr').classList.toggle('active', lang === 'ar');
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(el => { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
   document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.getAttribute('data-i18n-html')); });
   document.querySelectorAll('[data-i18n-placeholder]').forEach(el => { el.setAttribute('placeholder', t(el.getAttribute('data-i18n-placeholder'))); });
   document.querySelectorAll('[data-i18n-title]').forEach(el => { el.setAttribute('title', t(el.getAttribute('data-i18n-title'))); });
@@ -475,7 +476,7 @@ function printLoginSlip(){
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>Four Ferrets</title>
     <style>body{font-family:Arial,sans-serif;padding:24px;color:#181410}h2{margin:0 0 4px}.box{border:1px dashed #999;border-radius:8px;padding:16px;margin:16px 0}
     .row{display:flex;justify-content:space-between;margin:8px 0;font-size:16px}code{font-size:20px;font-weight:bold;letter-spacing:1px}</style></head><body>
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><img src="${escapeAttr(new URL(PR_LOGO, location.href).href)}" alt="" style="height:56px;width:auto"><h2 style="margin:0">Four Ferrets</h2></div><div>${escapeHtml(name)} · عقد ${escapeHtml(r.contractNo)}</div>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><img src="${escapeAttr(new URL(PR_LOGO, location.href).href)}" alt="" style="height:56px;width:auto"><h2 style="margin:0">Four Ferrets</h2></div><div>${escapeHtml(name)}${sep()}عقد ${escapeHtml(r.contractNo)}</div>
     <div class="box"><div class="row"><span>الموقع</span><span dir="ltr">${escapeHtml(location.origin)}</span></div>
     <div class="row"><span>اسم المستخدم</span><code dir="ltr">${escapeHtml(r.username)}</code></div>
     <div class="row"><span>كلمة المرور المؤقتة</span><code dir="ltr">${escapeHtml(r.password)}</code></div></div>
@@ -515,6 +516,8 @@ function loadTab(tab){
       document.getElementById('backupsCard').classList.toggle('hidden', !canPower('backups'));
       document.getElementById('ddCard').classList.toggle('hidden', !admin);
       document.getElementById('hotelsCard').classList.toggle('hidden', !admin);
+      document.getElementById('auditCard').classList.toggle('hidden', !admin);
+      if(admin) renderAudit();
       if(admin) loadDropdowns().then(() => renderHotelsAdmin());
       renderAdminStaff(); renderBackups();
       if(admin) renderDropdownAdmin();
@@ -893,7 +896,9 @@ async function changeMyPassword(e){
   }
 
   try{
-    await apiFetch('/me/password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword }) });
+    // Other devices are logged out; this one gets a fresh login.
+    const r = await apiFetch('/me/password', { method: 'PUT', body: JSON.stringify({ currentPassword, newPassword }) });
+    if(r && r.token){ const u = getStoredUser(); if(u) setStoredAuth(r.token, u); }
     document.getElementById('set-current-password').value = '';
     document.getElementById('set-new-password').value = '';
     msgBox.classList.add('is-success');
@@ -995,6 +1000,18 @@ function fmtHijri(iso){
 }
 // The "from → to" arrow, pointing the reading direction (← in Arabic).
 const rarr = () => (LANG === 'ar' ? '←' : '→');
+// Separator between short facts ("9 nights · 40 seats"). Arabic uses its comma: a middle dot next to
+// Arabic digits reads like the Arabic zero (٠), so "٤٠ ·" could be read as ٤٠٠.
+const sep = () => (LANG === 'ar' ? '، ' : ' · ');
+// "9 nights" with the right Arabic form: ليلة واحدة، ليلتان، ٣–١٠ ليالٍ، ١١ وأكثر ليلة.
+function nightsWord(n){
+  n = Number(n) || 0;
+  if(LANG !== 'ar') return `${localizeNumber(n)} ${n === 1 ? 'night' : 'nights'}`;
+  const form = new Intl.PluralRules('ar').select(n);
+  if(form === 'one') return 'ليلة واحدة';
+  if(form === 'two') return 'ليلتان';
+  return `${localizeNumber(n)} ${form === 'few' ? 'ليالٍ' : 'ليلة'}`;
+}
 
 // A date with its Hijri date in small text after it.
 function fmtDateH(iso){
@@ -1231,7 +1248,7 @@ function renderChatBubbles(messages, viewerSender){
   return messages.map(m => {
     const mine = m.sender === viewerSender;
     const time = new Date(m.createdAt).toLocaleString(locale, {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
-    return `<div class="chat-bubble ${mine ? 'mine' : 'theirs'}">${escapeHtml(m.text)}<span class="chat-meta">${escapeHtml(m.senderName)} · ${time}</span></div>`;
+    return `<div class="chat-bubble ${mine ? 'mine' : 'theirs'}">${escapeHtml(m.text)}<span class="chat-meta">${escapeHtml(m.senderName)}${sep()}${time}</span></div>`;
   }).join('');
 }
 
@@ -1398,7 +1415,7 @@ function openTripGallery(id, i){
       <img src="${escapeAttr(tripPhotoUrl(p.file))}" alt="${escapeAttr(p.caption || g.title)}">
       <div class="tg-bar">
         ${g.photos.length > 1 ? `<button type="button" onclick="stepTripGallery(-1)" aria-label="‹">‹</button>` : ''}
-        <span><b>${escapeHtml(g.title)}</b>${p.caption ? ' · <span dir="auto">' + escapeHtml(p.caption) + '</span>' : ''} <span class="ct-muted">${localizeNumber(galleryAt.i + 1)} / ${localizeNumber(g.photos.length)}</span></span>
+        <span><b>${escapeHtml(g.title)}</b>${p.caption ? (sep() + '<span dir="auto">') + escapeHtml(p.caption) + '</span>' : ''} <span class="ct-muted">${localizeNumber(galleryAt.i + 1)} / ${localizeNumber(g.photos.length)}</span></span>
         ${g.photos.length > 1 ? `<button type="button" onclick="stepTripGallery(1)" aria-label="›">›</button>` : ''}
       </div>
     </div>`;
@@ -1500,7 +1517,7 @@ async function renderAdminClients(){
   }
   listBox.innerHTML = clients.map(c => `
     <div class="mini-row ${adminActiveClient===c.username ? 'selected':''}" onclick="selectAdminClient(${jsArg(c.username)})">
-      <span>${escapeHtml(c.name)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">@${escapeHtml(c.username)}</span></span>
+      <span>${escapeHtml(c.name)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${atUser(c.username)}</span></span>
       <span style="font-family:var(--mono); font-size:0.72rem; color:var(--red);">→</span>
     </div>`).join('');
 
@@ -1528,7 +1545,7 @@ async function renderAdminClientDetail(username){
     <div class="mini-row">
       <span>
         <b style="font-family:var(--mono);">${escapeHtml(localizeNumber(c.contractNo))}</b>
-        <span style="color:#8a8175; font-size:0.8rem;">${escapeHtml(c.clientName || '')} · ${escapeHtml(c.office || '—')} · ${fmtMoney(c.balance)}</span>
+        <span style="color:#8a8175; font-size:0.8rem;">${escapeHtml(c.clientName || '')}${sep()}${escapeHtml(c.office || '—')}${sep()}${fmtMoney(c.balance)}</span>
         ${contractStatusBadge(c.status)}
       </span>
       <span style="display:flex; gap:10px;">
@@ -1544,7 +1561,7 @@ async function renderAdminClientDetail(username){
   const detail = document.getElementById('adminClientDetail');
   detail.innerHTML = `
     ${client ? ffPhotoBox(client.username, client.name) : ''}
-    <p style="font-size:0.85rem; color:#8a8175; margin-top:-8px;">${escapeHtml(client?.email||'—')} · ${escapeHtml(client?.phone||'—')} · ${escapeHtml(client?.address||'—')}</p>
+    <p style="font-size:0.85rem; color:#8a8175; margin-top:-8px;">${escapeHtml(client?.email||'—')}${sep()}${escapeHtml(client?.phone||'—')}${sep()}${escapeHtml(client?.address||'—')}</p>
 
     ${payload.contracts === undefined ? '' /* Managers: contracts are Admin / Customer Service only */ : `
     <h4 style="font-family:var(--serif); margin:18px 0 10px;">${escapeHtml(t('admin.linkedContracts'))}</h4>
@@ -1742,7 +1759,7 @@ async function renderAwaiting(){
         <div class="aw-item" id="aw-${escapeAttr(r._id)}">
           <div class="bk-row">
             <div class="bk-trip"><b>${escapeHtml(r.destination)}</b><span class="ct-muted">${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span></div>
-            <div class="bk-client"><span><bdi>${escapeHtml(r.clientName)}</bdi></span><span class="ct-muted mono">${r.contractNo ? `<button class="rp-link mono" onclick="openContract(${jsArg(r.contractNo)})">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}</button>` : ''}${r.clientPhone ? ' · <span dir="ltr">' + escapeHtml(r.clientPhone) + '</span>' : ''}</span></div>
+            <div class="bk-client"><span><bdi>${escapeHtml(r.clientName)}</bdi></span><span class="ct-muted mono">${r.contractNo ? `<button class="rp-link mono" onclick="openContract(${jsArg(r.contractNo)})">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}</button>` : ''}${r.clientPhone ? (sep() + '<span dir="ltr">') + escapeHtml(r.clientPhone) + '</span>' : ''}</span></div>
             <div class="bk-when ct-muted">${fmtDate((r.createdAt || '').slice(0, 10))}</div>
           </div>
           ${travelersSummaryHtml(r)}
@@ -1795,7 +1812,7 @@ async function loadRoomTrips(skipRender){
   roomsState.trips = trips;
   if(!trips.some(x => x._id === roomsState.trip)) roomsState.trip = trips[0] ? trips[0]._id : '';
   sel.innerHTML = trips.length
-    ? trips.map(x => `<option value="${escapeAttr(x._id)}" ${x._id === roomsState.trip ? 'selected' : ''}>${escapeHtml(loc(x.destination))} · ${fmtDate(x.start)} ${rarr()} ${fmtDate(x.end)} · ${escapeHtml(t('rm.seatsLeft').replace('{n}', localizeNumber(x.seats)))}</option>`).join('')
+    ? trips.map(x => `<option value="${escapeAttr(x._id)}" ${x._id === roomsState.trip ? 'selected' : ''}>${escapeHtml(loc(x.destination))}${sep()}${fmtDate(x.start)} ${rarr()} ${fmtDate(x.end)}${sep()}${escapeHtml(t('rm.seatsLeft').replace('{n}', localizeNumber(x.seats)))}</option>`).join('')
     : `<option value="">${escapeHtml(t('rm.noTrips'))}</option>`;
   if(!skipRender) renderRooms();
 }
@@ -1872,7 +1889,7 @@ function roomCardHtml(r){
       <div class="rm-room-head">
         <b>${escapeHtml(t('rm.room').replace('{n}', localizeNumber(r.number)))}</b>
         <span class="rm-gender ${r.gender}">${r.gender === 'men' ? '♂' : '♀'} ${escapeHtml(t('rm.g.' + r.gender))}</span>
-        <span class="rm-count">${localizeNumber(r.members.length)} / ${localizeNumber(r.capacity)}${full ? ' · ' + escapeHtml(t('rm.full')) : ''}</span>
+        <span class="rm-count">${localizeNumber(r.members.length)} / ${localizeNumber(r.capacity)}${full ? (sep()) + escapeHtml(t('rm.full')) : ''}</span>
         <label class="rm-beds" title="${escapeAttr(t('rm.beds'))}">${ico('bed')} <select onchange="setRoomBeds(${jsArg(r._id)}, this.value)">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === r.capacity ? 'selected' : ''} ${n < r.members.length ? 'disabled' : ''}>${localizeNumber(n)}</option>`).join('')}</select></label>
         ${r.members.length ? '' : `<button type="button" class="rm-del" title="${escapeAttr(t('rm.deleteRoom'))}" onclick="deleteRoom(${jsArg(r._id)})">${ico('trash')}</button>`}
       </div>
@@ -1896,7 +1913,7 @@ function roomAddHtml(r){
           <b>${ico('gift')} ${escapeHtml(t('gift.newTitle'))}</b>
           <p class="ct-muted">${escapeHtml(t('gift.newHint'))}</p>
           <input name="name" required maxlength="200" placeholder="${escapeAttr(t('gift.name'))}">
-          <input name="phone" inputmode="tel" maxlength="20" placeholder="${escapeAttr(t('gift.phone'))}">
+          <input name="phone" dir="ltr" inputmode="tel" maxlength="20" placeholder="${escapeAttr(t('gift.phone'))}">
           <input name="nationality" maxlength="100" placeholder="${escapeAttr(t('gift.nationality'))}">
           <input name="note" maxlength="300" placeholder="${escapeAttr(t('gift.note'))}">
           <div class="gift-owner">
@@ -1912,7 +1929,7 @@ function roomAddHtml(r){
         </form>` : p ? `
         <div class="rm-pick">
           <b>${p.gift ? '' : ''}<bdi>${escapeHtml(p.clientName)}</bdi></b>
-          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(p.contractNo))}${p.phone ? ' · <span dir="ltr">' + escapeHtml(p.phone) + '</span>' : ''}</span>
+          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(p.contractNo))}${p.phone ? (sep() + '<span dir="ltr">') + escapeHtml(p.phone) + '</span>' : ''}</span>
           ${owedAlertHtml(p.owed, p.gift)}
           <label class="rm-pick-age">${escapeHtml(t('bk.age'))} <select data-age>${ddOptionsHtml('age')}</select></label>
           <div class="rm-pick-extras">${bkTickable(!!p.gift).filter(it => it.unit !== 'night').map(it => `<label class="bk-x"><input type="checkbox" data-x="${escapeAttr(it.key)}"> ${escapeHtml(it.icon)} ${escapeHtml(xName(it))}${it.prices.adult ? ` <small>(${fmtMoney(it.prices.adult)})</small>` : ''}</label>`).join('')}</div>
@@ -1924,7 +1941,7 @@ function roomAddHtml(r){
         <input type="search" class="rm-search" placeholder="${escapeAttr(t('rm.searchPh'))}" oninput="onRoomSearch(this.value)" autocomplete="off">
         <div class="rm-results">${roomsState.results.map((c, i) => `
           <button type="button" onclick="pickRoomCandidate(${i})"><bdi>${c.gift ? '' : ''}${escapeHtml(c.clientName)}</bdi>
-            <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(c.contractNo))}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span></button>`).join('')}
+            <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(c.contractNo))}${c.phone ? (sep()) + escapeHtml(c.phone) : ''}</span></button>`).join('')}
           ${roomsState.searched && !roomsState.results.length ? `<p class="ct-muted">${escapeHtml(t('rm.noCandidates'))}</p>` : ''}
         </div>
         <button type="button" class="rm-gift-btn" onclick="roomsState.newGuest = true; renderRooms().then(() => { const i = document.querySelector('#roomsGrid .rm-guest [name=name]'); if(i) i.focus(); })">${ico('gift')} ${escapeHtml(t('gift.addBtn'))}</button>`}
@@ -1955,7 +1972,7 @@ function onRoomSearch(q){
     if(box){
       box.innerHTML = roomsState.results.map((c, i) => `
         <button type="button" onclick="pickRoomCandidate(${i})"><bdi>${c.gift ? '' : ''}${escapeHtml(c.clientName)}</bdi>
-          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(c.contractNo))}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span></button>`).join('')
+          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(c.contractNo))}${c.phone ? (sep()) + escapeHtml(c.phone) : ''}</span></button>`).join('')
         + (roomsState.searched && !roomsState.results.length ? `<p class="ct-muted">${escapeHtml(t('rm.noCandidates'))}</p>` : '');
     }
   }, 300);
@@ -2013,7 +2030,7 @@ function giftOwnerChoose(btn, i){
   input.value = r.contractNo;
   input.dataset.chosen = r.contractNo;
   box.querySelector('.go-list').innerHTML = '';
-  box.querySelector('.go-chosen').innerHTML = `✓ <b class="mono">${escapeHtml(localizeNumber(r.contractNo))}</b> · <bdi>${escapeHtml(r.clientName)}</bdi> · ${ico('gift')} ${escapeHtml(t('gift.afterThis').replace('{u}', localizeNumber(r.used + 1)).replace('{n}', localizeNumber(r.allowed)))}`;
+  box.querySelector('.go-chosen').innerHTML = `✓ <b class="mono">${escapeHtml(localizeNumber(r.contractNo))}</b>${sep()}<bdi>${escapeHtml(r.clientName)}</bdi>${sep()}${ico('gift')} ${escapeHtml(t('gift.afterThis').replace('{u}', localizeNumber(r.used + 1)).replace('{n}', localizeNumber(r.allowed)))}`;
 }
 
 // A gift guest (no contract): saved as GIFT-000n, then picked for this room right away.
@@ -2152,7 +2169,7 @@ function hotelNamesOf(r){
   const city = (c) => (h[c] || []).length ? h[c] : old[c] && old[c].name ? [old[c].name] : [];
   return { makkah: city('makkah'), madinah: city('madinah') };
 }
-const hotelNamesHtml = (h) => ['makkah', 'madinah'].filter(c => (h[c] || []).length).map(c => HOTEL_ICON[c] + ' ' + h[c].map(n => `<bdi>${escapeHtml(n)}</bdi>`).join(' + ')).join(' · ');
+const hotelNamesHtml = (h) => ['makkah', 'madinah'].filter(c => (h[c] || []).length).map(c => HOTEL_ICON[c] + ' ' + h[c].map(n => `<bdi>${escapeHtml(n)}</bdi>`).join(' + ')).join((sep()));
 
 
 // Change how many people a room takes (not below the people already in it).
@@ -2218,7 +2235,7 @@ async function renderUnpaid(){
 
   const current = tripSel.value;
   tripSel.innerHTML = `<option value="">${escapeHtml(t('up.allTrips'))}</option>` + data.trips.map(x =>
-    `<option value="${escapeAttr(x._id)}" ${x._id === current ? 'selected' : ''}>${escapeHtml(x.destination)} · ${fmtDate(x.start)} (${localizeNumber(x.count)})</option>`).join('');
+    `<option value="${escapeAttr(x._id)}" ${x._id === current ? 'selected' : ''}>${escapeHtml(x.destination)}${sep()}${fmtDate(x.start)} (${localizeNumber(x.count)})</option>`).join('');
   if(current && !data.trips.some(x => x._id === current)) tripSel.value = '';
 
   document.getElementById('unpaidTiles').innerHTML = `
@@ -2245,8 +2262,8 @@ async function renderUnpaid(){
           return `
           <tr class="${r.departed ? 'is-departed' : ''}" onclick="openUnpaid(${jsArg(r.contractNo)}, ${jsArg(r._id)})">
             <td><b><bdi>${escapeHtml(r.clientName)}</bdi></b>
-              <div class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(r.contractNo))}${r.phone ? ` · <span dir="ltr">${escapeHtml(r.phone)}</span>` : ''}</div></td>
-            <td>${escapeHtml(r.destination)}<div class="ct-muted">${fmtDate(r.start)} · ${ico('user')} ${localizeNumber(r.travelers)}
+              <div class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(localizeNumber(r.contractNo))}${r.phone ? `${sep()}<span dir="ltr">${escapeHtml(r.phone)}</span>` : ''}</div></td>
+            <td>${escapeHtml(r.destination)}<div class="ct-muted">${fmtDate(r.start)}${sep()}${ico('user')} ${localizeNumber(r.travelers)}
               ${r.departed ? `<span class="up-late">${escapeHtml(t('up.departed'))}</span>` : ''}</div></td>
             <td class="num">${fmtMoney(r.due)}</td>
             <td class="num up-paid">${fmtMoney(r.paid)}<div class="up-mini"><span style="width:${pct}%"></span></div></td>
@@ -2332,11 +2349,11 @@ function travelersSummaryHtml(r){
   const kids = list.filter(x => x.age === 'child').length, babies = list.filter(x => x.age === 'infant').length;
   return `
     <div class="bk-trav-sum">
-      <span class="bk-trav-count">${ico('user')} ${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(list.length)))}${kids || babies ? ` <small>(${[kids ? localizeNumber(kids) + ' ' + t('age.child') : '', babies ? localizeNumber(babies) + ' ' + t('age.infant') : ''].filter(Boolean).map(escapeHtml).join(' · ')})</small>` : ''}</span>
+      <span class="bk-trav-count">${ico('user')} ${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(list.length)))}${kids || babies ? ` <small>(${[kids ? localizeNumber(kids) + ' ' + t('age.child') : '', babies ? localizeNumber(babies) + ' ' + t('age.infant') : ''].filter(Boolean).map(escapeHtml).join((sep()))})</small>` : ''}</span>
       ${hotelNamesHtml(hotelNamesOf(r)) ? `<span class="bk-extra-pill">${hotelNamesHtml(hotelNamesOf(r))}</span>` : ''}
-      ${r.nights ? `<span class="bk-extra-pill">${ico('moon')} ${escapeHtml(t('bk.nightsN').replace('{n}', localizeNumber(r.nights)))}${r.extraNights ? ' + ' + escapeHtml(t('bk.extraNightsN').replace('{n}', localizeNumber(r.extraNights))) : ''}</span>` : ''}
+      ${r.nights ? `<span class="bk-extra-pill">${ico('moon')} ${escapeHtml(nightsWord(r.nights))}${r.extraNights ? ' + ' + escapeHtml(t('bk.extraNightsN').replace('{n}', localizeNumber(r.extraNights))) : ''}</span>` : ''}
       ${extraPersons ? `<span class="bk-extra-pill">${ico('plus')} ${escapeHtml(t('bk.extraPersonN').replace('{n}', localizeNumber(extraPersons)))}</span>` : ''}
-      ${r.room && r.room.number ? `<span class="bk-room-pill ${escapeAttr(r.room.gender || '')}">${ico('bed')} ${escapeHtml(t('rm.room').replace('{n}', localizeNumber(r.room.number)))} · ${escapeHtml(t('rm.g.' + (r.room.gender || 'men')))}</span>` : ''}
+      ${r.room && r.room.number ? `<span class="bk-room-pill ${escapeAttr(r.room.gender || '')}">${ico('bed')} ${escapeHtml(t('rm.room').replace('{n}', localizeNumber(r.room.number)))}${sep()}${escapeHtml(t('rm.g.' + (r.room.gender || 'men')))}</span>` : ''}
       ${r.extrasTotal ? `<span class="bk-fee-pill">${escapeHtml(t('bk.totalFees'))}: ${r.discountAmount
         ? `<s>${fmtMoney(r.extrasTotal)}</s> ${fmtMoney(r.extrasTotal - r.discountAmount)}`
         : fmtMoney(r.extrasTotal)}</span>` : ''}
@@ -2347,7 +2364,7 @@ function travelersSummaryHtml(r){
         if(!m.due || r.status === 'rejected') return '';
         return m.done
           ? `<span class="bk-pay-pill is-done">✓ ${escapeHtml(t('pay.fullyPaid'))}</span>`
-          : `<span class="bk-pay-pill">${escapeHtml(t('pay.paid'))} ${fmtMoney(m.paid)} · ${escapeHtml(t('pay.remaining'))} ${fmtMoney(m.remaining)}</span>`;
+          : `<span class="bk-pay-pill">${escapeHtml(t('pay.paid'))} ${fmtMoney(m.paid)}${sep()}${escapeHtml(t('pay.remaining'))} ${fmtMoney(m.remaining)}</span>`;
       })()}
       ${counts.map(([k, n]) => { const xi = bookingXInfo(r, k); return `<span class="bk-extra-pill" title="${escapeAttr(xi.name)}">${escapeHtml(xi.icon)} ${escapeHtml(xi.name)} ${fmtNum(n)}</span>`; }).join('')}
     </div>
@@ -2374,7 +2391,7 @@ async function renderMyBookings(){
     <div class="bk-row-wrap">
       <div class="bk-row">
         <div class="bk-trip"><b>${escapeHtml(r.destination)}</b><span class="ct-muted">${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span></div>
-        <div class="bk-client"><span><bdi>${escapeHtml(r.clientName)}</bdi></span><span class="ct-muted mono">${[r.contractNo ? escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(r.contractNo) : '', r.username ? '@' + escapeHtml(r.username) : ''].filter(Boolean).join(' · ')}</span></div>
+        <div class="bk-client"><span><bdi>${escapeHtml(r.clientName)}</bdi></span><span class="ct-muted mono">${[r.contractNo ? escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(r.contractNo) : '', r.username ? '@' + escapeHtml(r.username) : ''].filter(Boolean).join((sep()))}</span></div>
         <div class="bk-when ct-muted">${fmtDate((r.createdAt || '').slice(0, 10))}</div>
         <div>${reservationBadge(r.status)}</div>
       </div>
@@ -2395,11 +2412,11 @@ let bkSearchTimer = null;
 // One line about a trip: nights, airline and hotels (whatever is filled in).
 function tripFactsHtml(s){
   const bits = [];
-  if(s.tripNights) bits.push(`${escapeHtml(t('bk.nightsN').replace('{n}', localizeNumber(s.tripNights)))}`);
-  if(s.tripNo) bits.push(`#${escapeHtml(s.tripNo)}`);
+  if(s.tripNights) bits.push(`${escapeHtml(nightsWord(s.tripNights))}`);
+  if(s.tripNo) bits.push(`<bdi dir="ltr">#${escapeHtml(s.tripNo)}</bdi>`);
   if(s.airline) bits.push(`${escapeHtml(airlineName(s.airline))}`);
   ['makkah', 'madinah'].forEach(city => { if(s[city] && s[city].nights) bits.push(`${HOTEL_ICON[city]} ${escapeHtml(t('city.' + city))} (${localizeNumber(s[city].nights)})`); });
-  return bits.length ? `<span class="bk-facts">${bits.join(' · ')}</span>` : '';
+  return bits.length ? `<span class="bk-facts">${bits.join((sep()))}</span>` : '';
 }
 const airlineName = (a) => a === 'egyptair' ? t('air.egyptair') : a === 'saudia' ? t('air.saudia') : a;
 
@@ -2475,8 +2492,8 @@ function renderBkContractBox(){
         <span class="bk-avatar">${escapeHtml((c.clientName || '?').trim().charAt(0).toUpperCase())}</span>
         <span class="bk-cc-info">
           <b>${c.gift ? '' : ''}<bdi>${escapeHtml(c.clientName)}</bdi></b>
-          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(c.contractNo)}${c.ref ? ' · ' + escapeHtml(t('ct.refShort')) + ' ' + escapeHtml(c.ref) : ''}${c.phone ? ' · ' + escapeHtml(c.phone) : ''}</span>
-          ${c.nights ? `<span class="bk-nights-left ${c.nights.balance <= 0 ? 'is-out' : ''}">${ico('moon')} ${escapeHtml(t('bk.nightsLeft').replace('{n}', localizeNumber(c.nights.balance)).replace('{t}', localizeNumber(c.nights.total)))}</span>` : ''}
+          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(c.contractNo)}${c.ref ? (sep()) + escapeHtml(t('ct.refShort')) + ' ' + escapeHtml(c.ref) : ''}${c.phone ? (sep()) + escapeHtml(c.phone) : ''}</span>
+          ${c.nights ? `<span class="bk-nights-left ${c.nights.balance <= 0 ? 'is-out' : ''}">${ico('moon')} ${escapeHtml(t('bk.nightsLeft').replace('{n}', localizeNumber(c.nights.balance)).replace('{t}', nightsWord(c.nights.total)))}</span>` : ''}
           ${owedAlertHtml(c.owed, c.gift)}
           ${c.blocked ? `<span class="bk-blocked">${ico('ban')} ${escapeHtml(t('blk.isBlocked'))}${c.blocked.reason ? ': ' + escapeHtml(c.blocked.reason) : ''}</span>` : ''}
           ${c.hasAccount ? '' : `<span class="bk-no-account">${escapeHtml(t('bk.noAccountNote'))}</span>`}
@@ -2504,7 +2521,7 @@ function bkSearchContracts(){
       <button type="button" class="bk-client-opt" onclick="bkPickContract(${jsArg(r.contractNo)})">
         <span class="bk-avatar">${escapeHtml((r.clientName || '?').trim().charAt(0).toUpperCase())}</span>
         <span><bdi>${escapeHtml(r.clientName || '—')}</bdi>
-          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}${r.phone ? ' · ' + escapeHtml(r.phone) : ''}</span></span>
+          <span class="ct-muted mono">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}${r.phone ? (sep()) + escapeHtml(r.phone) : ''}</span></span>
         ${r.blocked ? `<span class="badge badge-blocked">${ico('ban')} ${escapeHtml(t('blk.badge'))}</span>` : ''}
         ${contractStatusBadge(r.status)}
       </button>`).join('') : `<p class="empty-state" style="margin:0;">${escapeHtml(t('ct.noResults'))}</p>`;
@@ -2567,7 +2584,7 @@ function bkReadTravelers(){
 }
 
 // Prices of an extra for the three ages, for the column heading's tooltip.
-const bkPriceTitle = (it) => BK_AGES.map(a => `${t('age.' + a)}: ${Math.round(it.prices[a] || 0)}`).join(' · ') + (it.unit === 'night' ? ' · ' + t('ep.perNight') : '');
+const bkPriceTitle = (it) => BK_AGES.map(a => `${t('age.' + a)}: ${Math.round(it.prices[a] || 0)}`).join((sep())) + (it.unit === 'night' ? (sep()) + t('ep.perNight') : '');
 
 function renderBkTravelers(){
   const box = document.getElementById('bkTravelers');
@@ -2696,7 +2713,7 @@ function owedAlertHtml(owed, gift){
   if(!owed || !owed.any) return '';
   const lines = [];
   if(owed.hasInstallments) lines.push(owed.installments !== undefined
-    ? t('owe.inst').replace('{a}', fmtMoney(owed.installments)) + (owed.overdueCount ? ' · ' + t('owe.overdue').replace('{n}', localizeNumber(owed.overdueCount)).replace('{a}', fmtMoney(owed.overdueAmount)) : '')
+    ? t('owe.inst').replace('{a}', fmtMoney(owed.installments)) + (owed.overdueCount ? (sep()) + t('owe.overdue').replace('{n}', localizeNumber(owed.overdueCount)).replace('{a}', fmtMoney(owed.overdueAmount)) : '')
     : t('owe.instNoAmount'));
   if(owed.hasExtras) lines.push(owed.extras !== undefined ? t('owe.extras').replace('{a}', fmtMoney(owed.extras)) : t('owe.extrasNoAmount'));
   return `<div class="owe-alert" role="alert"><b>${ico('alert')} ${escapeHtml(gift ? t('owe.titleGift').replace('{no}', owed.contractNo) : t('owe.title'))}</b>
@@ -2787,7 +2804,7 @@ function bkUpdateTrips(){
     if(tooFew && input.checked) input.checked = false;
     card.querySelector('.bk-meta').innerHTML = (seats <= 0
       ? `<b class="ct-neg">${escapeHtml(t('dash.soldOut'))}</b>`
-      : `${fmtNum(seats)} ${escapeHtml(t('admin.seatsLeftLabel'))}${tooFew ? ` · <b class="ct-neg">${escapeHtml(t('bk.notEnough'))}</b>` : ''}`)
+      : `${fmtNum(seats)} ${escapeHtml(t('admin.seatsLeftLabel'))}${tooFew ? `${sep()}<b class="ct-neg">${escapeHtml(t('bk.notEnough'))}</b>` : ''}`)
       + (tooFew ? preqBtn(input.value, { need: need - Math.max(0, seats) }) : '');
   });
 }
@@ -2803,15 +2820,15 @@ function bkUpdateSummary(){
   const nightsShort = client && client.nights && client.nights.total > 0 && trip && need > client.nights.balance;
   document.getElementById('bkSubmit').disabled = !(client && trip) || blocked || nightsShort; // names can be added later
   document.getElementById('bkSummary').innerHTML = client || trip
-    ? `${client ? `<b><bdi>${escapeHtml(client.clientName)}</bdi></b> <span class="ct-muted">(${escapeHtml(t('ct.col.no'))} ${escapeHtml(client.contractNo)} · ${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(bkTravelers.length)))})</span>` : `<span class="ct-muted">${escapeHtml(t('bk.pickContract'))}</span>`}
+    ? `${client ? `<b><bdi>${escapeHtml(client.clientName)}</bdi></b> <span class="ct-muted">(${escapeHtml(t('ct.col.no'))} ${escapeHtml(client.contractNo)}${sep()}${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(bkTravelers.length)))})</span>` : `<span class="ct-muted">${escapeHtml(t('bk.pickContract'))}</span>`}
        <span class="bk-arrow">→</span>
-       ${trip ? `<b>${escapeHtml(loc(trip.destination))}</b> <span class="ct-muted">${fmtDate(trip.start)}${trip.tripNights ? ' · ' + localizeNumber(trip.tripNights) : ''}</span>` : `<span class="ct-muted">${escapeHtml(t('bk.pickTrip'))}</span>`}
+       ${trip ? `<b>${escapeHtml(loc(trip.destination))}</b> <span class="ct-muted">${fmtDate(trip.start)}${trip.tripNights ? (sep()) + localizeNumber(trip.tripNights) : ''}</span>` : `<span class="ct-muted">${escapeHtml(t('bk.pickTrip'))}</span>`}
        ${client ? `<span class="bk-sum-fees">${escapeHtml(t('bk.totalFees'))}: <b>${fmtMoney(bkTotal())}</b></span>` : ''}
        ${hotelNamesHtml(bkHotels) ? `<span class="ct-muted">${hotelNamesHtml(bkHotels)}</span>` : ''}
        ${client && client.owed && client.owed.any ? `<span class="bk-sum-warn">${ico('alert')} ${escapeHtml(t(client.gift ? 'owe.shortGift' : 'owe.short'))}</span>` : ''}
        ${client && !namesOk ? `<span class="ct-muted">${ico('pen')} ${escapeHtml(t('bk.namesLaterNote'))}</span>` : ''}
        ${blocked ? `<span class="bk-sum-warn">${ico('ban')} ${escapeHtml(t('blk.cantBook'))}</span>` : ''}
-       ${trip && need ? `<span class="ct-muted">${ico('moon')} ${escapeHtml(t('bk.nightsUse').replace('{n}', localizeNumber(need)))}</span>` : ''}
+       ${trip && need ? `<span class="ct-muted">${ico('moon')} ${escapeHtml(t('bk.nightsUse').replace('{n}', nightsWord(need)))}</span>` : ''}
        ${nightsShort ? `<span class="bk-sum-warn">${ico('ban')} ${escapeHtml(t(client.nights.balance > 0 ? 'bk.nightsNotEnough' : 'bk.contractFinished').replace('{n}', localizeNumber(client.nights.balance)).replace('{t}', localizeNumber(need)))}</span>` : ''}`
     : '';
   bkUpdateFees();
@@ -2844,7 +2861,7 @@ async function submitReservation(e){
         <div class="bk-check">✓</div>
         <h3>${escapeHtml(t('bk.doneTitle'))}</h3>
         <p class="role-note">${escapeHtml(t('bk.doneText'))}</p>
-        ${(made.warnings || []).length ? `<p class="bk-sum-warn">${ico('alert')} ${escapeHtml(t('bk.nightsWent').replace('{n}', localizeNumber(made.nightsLeft)))}</p>` : ''}
+        ${(made.warnings || []).length ? `<p class="bk-sum-warn">${ico('alert')} ${escapeHtml(t('bk.nightsWent').replace('{n}', nightsWord(made.nightsLeft)))}</p>` : ''}
         <div class="ct-form-actions" style="justify-content:center;">
           <button class="btn btn-primary" onclick="closeModal('reserveModal'); cdTab = 'bookings'; cdTabFor = ${jsArg(bookedOn)}; openContract(${jsArg(bookedOn)})">${escapeHtml(t('bk.backToContract'))}</button>
           <button class="btn btn-ghost" onclick="openReserveModal()">${escapeHtml(t('bk.another'))}</button>
@@ -2884,12 +2901,12 @@ async function renderContractSummary(){
     </div>`;
   box.innerHTML = [
     card(t('ct.total'), fmtNum(s.count),
-      `${fmtNum(st.active||0)} ${escapeHtml(t('ct.status.active'))} · ${fmtNum(st.paid||0)} ${escapeHtml(t('ct.status.paid'))} · ${fmtNum(st.expired||0)} ${escapeHtml(t('ct.status.expired'))} · ${fmtNum(st.cancelled||0)} ${escapeHtml(t('ct.status.cancelled'))}`),
+      `${fmtNum(st.active||0)} ${escapeHtml(t('ct.status.active'))}${sep()}${fmtNum(st.paid||0)} ${escapeHtml(t('ct.status.paid'))}${sep()}${fmtNum(st.expired||0)} ${escapeHtml(t('ct.status.expired'))}${sep()}${fmtNum(st.cancelled||0)} ${escapeHtml(t('ct.status.cancelled'))}`),
     card(t('ct.sold'), fmtMoney(s.purchasePrice), `${escapeHtml(t('ct.deposits'))}: ${fmtMoney(s.deposits)}`),
     card(t('ct.collected'), fmtMoney(s.collected), `${fmtNum(collectedPct)}% ${escapeHtml(t('ct.ofSold'))}`),
     card(t('ct.outstanding'), fmtMoney(s.balance),
       s.overdueContracts
-        ? `<button class="ct-link-btn" onclick="showOverdueContracts()">${escapeHtml(t('ct.overdueContracts').replace('{n}', localizeNumber(s.overdueContracts)))} · ${fmtMoney(s.overdueAmount)}</button>`
+        ? `<button class="ct-link-btn" onclick="showOverdueContracts()">${escapeHtml(t('ct.overdueContracts').replace('{n}', localizeNumber(s.overdueContracts)))}${sep()}${fmtMoney(s.overdueAmount)}</button>`
         : escapeHtml(t('ct.noOverdue')),
       s.overdueContracts ? 'ct-stat-warn' : ''),
     card(t('ct.nights'), `${fmtNum(s.nightsBalance)} <small>/ ${fmtNum(s.nights)}</small>`,
@@ -2923,7 +2940,7 @@ function fillContractFilters(){
   document.getElementById('ctFilterTrip').innerHTML = opt('', t('ct.allTrips'), ctQuery.trip) +
     opt('any', t('ct.tripAny'), ctQuery.trip) + opt('none', t('ct.tripNone'), ctQuery.trip) +
     (trips.length ? `<optgroup label="${escapeAttr(t('ct.tripOne'))}">${trips.map(x => opt(x._id,
-      `${x.destination} · ${x.start ? fmtDate(x.start) : ''}${x.start && x.start < today ? ' (' + t('ct.tripDeparted') + ')' : ''} — ${t('ct.tripContracts').replace('{n}', localizeNumber(x.contracts))}`,
+      `${x.destination}${sep()}${x.start ? fmtDate(x.start) : ''}${x.start && x.start < today ? ' (' + t('ct.tripDeparted') + ')' : ''} — ${t('ct.tripContracts').replace('{n}', localizeNumber(x.contracts))}`,
       ctQuery.trip)).join('')}</optgroup>` : '');
   document.getElementById('ctFilterOverdue').checked = !!ctQuery.overdue;
   const search = document.getElementById('ctSearch');
@@ -3051,7 +3068,7 @@ async function renderContractTable(){
   // Columns this department may see (the server leaves the rest out of the data too).
   const S = canReadSection;
   const COLS = [
-    { head: th('contractNo', t('ct.col.no')), cell: r => `<td class="mono">${escapeHtml(localizeNumber(r.contractNo))}${r.username ? ` <span class="ct-linked" title="@${escapeAttr(r.username)}">●</span>` : ''}${r.ref ? `<div class="ct-muted">${escapeHtml(t('ct.refShort'))} ${escapeHtml(localizeNumber(r.ref))}</div>` : ''}</td>` },
+    { head: th('contractNo', t('ct.col.no')), cell: r => `<td class="mono">${escapeHtml(localizeNumber(r.contractNo))}${r.username ? ` <span class="ct-linked" title="⁦@${escapeAttr(r.username)}⁩">●</span>` : ''}${r.ref ? `<div class="ct-muted">${escapeHtml(t('ct.refShort'))} ${escapeHtml(localizeNumber(r.ref))}</div>` : ''}</td>` },
     { head: th('clientName', t('ct.col.client')), cell: r => `<td><div class="ct-name"><bdi>${escapeHtml(r.clientName || '—')}</bdi></div>${r.phone ? `<div class="ct-muted mono" dir="ltr" style="text-align:start;">${escapeHtml(r.phone)}</div>` : ''}</td>` },
     { show: S('team'), head: th('office', t('ct.col.office')), cell: r => `<td><bdi>${escapeHtml(r.office || '—')}</bdi></td>` },
     { show: S('team'), head: th('', t('ct.f.collector')), cell: r => `<td>${r.collector ? `<bdi>${escapeHtml(r.collector)}</bdi>` : '<span class="ct-muted">—</span>'}</td>` },
@@ -3227,7 +3244,7 @@ function contractCommentsHtml(c){
     </form>
     ${list.length ? `<ul class="cm-list">${list.map(m => `
       <li class="cm-item"><p dir="auto">${escapeHtml(m.text)}</p>
-        <span class="cd-meta">${escapeHtml(m.byName || '')} @${escapeHtml(m.by || '?')} · ${m.at ? fmtDate(new Date(m.at).toLocaleDateString('en-CA')) + ' ' + new Date(m.at).toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}
+        <span class="cd-meta">${escapeHtml(m.byName || '')} ${atUser(m.by || '?')}${sep()}${m.at ? fmtDate(new Date(m.at).toLocaleDateString('en-CA')) + ' ' + new Date(m.at).toLocaleTimeString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' }) : ''}
         ${session && (isAdminUser() || session.username === m.by) ? `<button type="button" class="rp-link" onclick="deleteContractComment(${jsArg(c.contractNo)}, ${jsArg(m._id)})">${escapeHtml(t('admin.remove'))}</button>` : ''}</span></li>`).join('')}</ul>`
       : `<p class="empty-state">${escapeHtml(t('cm.none'))}</p>`}`;
 }
@@ -3296,13 +3313,13 @@ async function renderContractModal(){
         <span class="cd-tile-sub">${fmtMoney(comp.totalPaid)} / ${fmtMoney(c.purchasePrice)}</span></div>
       </div>`);
     tiles.push(`<div class="cd-tile ${comp.overdueCount ? 'is-warn' : ''}"><span class="cd-tile-label">${escapeHtml(t('ct.f.balance'))}</span><b class="cd-count" data-to="${comp.installmentsBalance || 0}" data-kind="money">${fmtMoney(comp.installmentsBalance)}</b>
-      <span class="cd-tile-sub">${comp.overdueCount ? escapeHtml(t('ct.overdueN').replace('{n}', localizeNumber(comp.overdueCount))) + ' · ' + fmtMoney(comp.overdueAmount) : escapeHtml(t('ct.noOverdueShort'))}</span></div>`);
+      <span class="cd-tile-sub">${comp.overdueCount ? escapeHtml(t('ct.overdueN').replace('{n}', localizeNumber(comp.overdueCount))) + (sep()) + fmtMoney(comp.overdueAmount) : escapeHtml(t('ct.noOverdueShort'))}</span></div>`);
     tiles.push(`<div class="cd-tile"><span class="cd-tile-label">${escapeHtml(t('ct.f.nextDue'))}</span><b>${comp.nextDue ? fmtDate(comp.nextDue.date) : '—'}</b>
       <span class="cd-tile-sub">${comp.nextDue ? fmtMoney(comp.nextDue.amount) : escapeHtml(t(c.purchaseType === 'cash' ? 'ct.type.cash' : 'ct.state.paid'))}</span></div>`);
   }
   if(show('nights')){
     tiles.push(`<div class="cd-tile"><span class="cd-tile-label">${escapeHtml(t('ct.f.nightsBalance'))}</span><b class="cd-count ${comp.nightsBalance < 0 ? 'ct-neg' : ''}" data-to="${comp.nightsBalance || 0}" data-kind="num">${fmtNum(comp.nightsBalance)}</b>
-      <span class="cd-tile-sub">${escapeHtml(t('dash.ct.of').replace('{n}', localizeNumber(c.nights || 0)))} · ${escapeHtml(c.umrahStatus ? t('ct.umrah.' + c.umrahStatus) : '—')}</span></div>`);
+      <span class="cd-tile-sub">${escapeHtml(t('dash.ct.of').replace('{n}', localizeNumber(c.nights || 0)))}${sep()}${escapeHtml(c.umrahStatus ? t('ct.umrah.' + c.umrahStatus) : '—')}</span></div>`);
   }
   if(show('contract') && !c.gift){
     tiles.push(`<div class="cd-tile"><span class="cd-tile-label">${escapeHtml(t('ct.f.end'))}</span><b>${fmtDate(c.endOfContract)}</b>
@@ -3334,9 +3351,9 @@ async function renderContractModal(){
     row(t('ct.f.name'), txt(cl.name)),
     row(t('ct.col.status'), contractStatusBadge(comp.status))
   ];
-  if(c.gift) ov.splice(3, 0, row(t('gift.label'), `<span class="badge badge-gift">${ico('gift')} ${escapeHtml(t('ct.status.gift'))}</span>${c.giftNote ? ` <span dir="auto">${escapeHtml(c.giftNote)}</span>` : ''}${c.giftOf ? ` · ${escapeHtml(t('gift.withContract'))} <button class="rp-link mono" onclick="openContract(${jsArg(c.giftOf)})">${escapeHtml(c.giftOf)}</button>` : ''}${c.createdBy ? ` <span class="cd-muted">· @${escapeHtml(c.createdBy)}</span>` : ''}`));
+  if(c.gift) ov.splice(3, 0, row(t('gift.label'), `<span class="badge badge-gift">${ico('gift')} ${escapeHtml(t('ct.status.gift'))}</span>${c.giftNote ? ` <span dir="auto">${escapeHtml(c.giftNote)}</span>` : ''}${c.giftOf ? `${sep()}${escapeHtml(t('gift.withContract'))} <button class="rp-link mono" onclick="openContract(${jsArg(c.giftOf)})">${escapeHtml(c.giftOf)}</button>` : ''}${c.createdBy ? ` <span class="cd-muted">· ${atUser(c.createdBy)}</span>` : ''}`));
   // Gifts with this contract: how many it can bring, how many are used, and who.
-  if(!c.gift && ((c.giftGuests || []).length || c.giftsLimit || canQuickEdit())) ov.splice(3, 0, row(t('gift.guestsOf'), `<span class="gift-count ${(c.giftGuests || []).length >= (c.giftsLimit || 0) ? 'is-full' : ''}">${ico('gift')} ${escapeHtml(t('gift.usedOf').replace('{u}', localizeNumber((c.giftGuests || []).length)).replace('{n}', localizeNumber(c.giftsLimit || 0)))}</span>${canQuickEdit() ? ` <button type="button" class="small-btn" onclick="editGiftsAllowed(${jsArg(c.contractNo)}, ${c.giftsLimit || 0})" title="${escapeAttr(t('gift.change'))}">${ico('pen')}</button>` : ''}${(c.giftGuests || []).length ? ' · ' : ''}` + (c.giftGuests || []).map(g => `<button class="rp-link" onclick="openContract(${jsArg(g.contractNo)})">${ico('gift')} <bdi>${escapeHtml(g.name || g.contractNo)}</bdi> <span class="mono ct-muted">${escapeHtml(g.contractNo)}</span></button>`).join(' · ')));
+  if(!c.gift && ((c.giftGuests || []).length || c.giftsLimit || canQuickEdit())) ov.splice(3, 0, row(t('gift.guestsOf'), `<span class="gift-count ${(c.giftGuests || []).length >= (c.giftsLimit || 0) ? 'is-full' : ''}">${ico('gift')} ${escapeHtml(t('gift.usedOf').replace('{u}', localizeNumber((c.giftGuests || []).length)).replace('{n}', localizeNumber(c.giftsLimit || 0)))}</span>${canQuickEdit() ? ` <button type="button" class="small-btn" onclick="editGiftsAllowed(${jsArg(c.contractNo)}, ${c.giftsLimit || 0})" title="${escapeAttr(t('gift.change'))}">${ico('pen')}</button>` : ''}${(c.giftGuests || []).length ? (sep()) : ''}` + (c.giftGuests || []).map(g => `<button class="rp-link" onclick="openContract(${jsArg(g.contractNo)})">${ico('gift')} <bdi>${escapeHtml(g.name || g.contractNo)}</bdi> <span class="mono ct-muted">${escapeHtml(g.contractNo)}</span></button>`).join((sep()))));
   // How many people the contract covers per trip (one-person contracts can share a room).
   if(show('contract')) ov.splice(3, 0, row(t('ct.f.pax'), c.pax
     ? `<b class="cd-pax">${ico('user')} ${fmtNum(c.pax)}</b>${c.pax === 1 ? ` <span class="cd-muted">· ${escapeHtml(t('cd.paxSingle'))}</span>` : ''}`
@@ -3347,12 +3364,12 @@ async function renderContractModal(){
   if(show('nights')) ov.push(row(t('ct.f.nights'), `${fmtNum(c.nights)} <span class="cd-muted">(${escapeHtml(t('ct.f.umrahCount'))}: ${fmtNum(c.umrahCount)})</span>`));
   if(show('team')) ov.push(row(t('ct.f.office'), txt(c.office)));
   const meta = [];
-  if(c.source === 'manual') meta.push(`${escapeHtml(t('ct.addedBy').replace('{u}', '@' + (c.createdBy || '?')))} · ${fmtDate((c.createdAt || '').slice(0, 10))}`);
-  if(c.updatedBy) meta.push(`${escapeHtml(t('ct.editedBy').replace('{u}', '@' + c.updatedBy))} · ${fmtDate((c.updatedAt || '').slice(0, 10))}`);
+  if(c.source === 'manual') meta.push(`${escapeHtml(t('ct.addedBy').replace('{u}', '@' + (c.createdBy || '?')))}${sep()}${fmtDate((c.createdAt || '').slice(0, 10))}`);
+  if(c.updatedBy) meta.push(`${escapeHtml(t('ct.editedBy').replace('{u}', '@' + c.updatedBy))}${sep()}${fmtDate((c.updatedAt || '').slice(0, 10))}`);
   panels.overview = `
-    ${show('payments') && comp.overdueCount ? `<div class="cd-alert">${escapeHtml(t('cd.overdueAlert').replace('{n}', localizeNumber(comp.overdueCount)))} · ${fmtMoney(comp.overdueAmount)}</div>` : ''}
+    ${show('payments') && comp.overdueCount ? `<div class="cd-alert">${escapeHtml(t('cd.overdueAlert').replace('{n}', localizeNumber(comp.overdueCount)))}${sep()}${fmtMoney(comp.overdueAmount)}</div>` : ''}
     ${comp.status === 'cancelled' ? `<div class="cd-alert">✖ ${escapeHtml(t('cd.cancelAlert'))}</div>` : ''}
-    ${comp.nightsUsedUp && !c.gift && !['finished', 'cancelled'].includes(comp.status) ? `<div class="cd-alert">${ico('alert')} ${escapeHtml(t('owe.nightsUsed'))}${show('payments') && comp.installmentsBalance > 0 ? ' · ' + fmtMoney(comp.installmentsBalance) : ''}</div>` : ''}
+    ${comp.nightsUsedUp && !c.gift && !['finished', 'cancelled'].includes(comp.status) ? `<div class="cd-alert">${ico('alert')} ${escapeHtml(t('owe.nightsUsed'))}${show('payments') && comp.installmentsBalance > 0 ? (sep()) + fmtMoney(comp.installmentsBalance) : ''}</div>` : ''}
     ${table('', ov)}
     ${meta.length ? `<p class="cd-meta">${meta.join('<br>')}</p>` : ''}`;
 
@@ -3434,7 +3451,7 @@ async function renderContractModal(){
       ${table(t('cd.trips'), [
         row(t('ct.f.umrahCount'), fmtNum(c.umrahCount)),
         row(t('ct.f.umrahStatus'), c.umrahStatus ? `<span class="badge ${c.umrahStatus === 'used' ? 'badge-done' : 'badge-active'}">${escapeHtml(t('ct.umrah.' + c.umrahStatus))}</span>` : ''),
-        row(t('ct.f.lastTrip'), c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? `${c.lastTrip.no ? '#' + escapeHtml(localizeNumber(c.lastTrip.no)) + ' · ' : ''}${fmtDate(c.lastTrip.date)}` : ''),
+        row(t('ct.f.lastTrip'), c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? `${c.lastTrip.no ? '<bdi>#' + escapeHtml(localizeNumber(c.lastTrip.no)) + ('</bdi>' + sep()) : ''}${fmtDate(c.lastTrip.date)}` : ''),
         row(t('ct.f.lastUse'), c.lastUse ? fmtDate(c.lastUse) : ''),
         row(t('ct.f.umrahFees'), c.umrahFees && (c.umrahFees.total || c.umrahFees.paid) ? `${fmtMoney(c.umrahFees.paid)} / ${fmtMoney(c.umrahFees.total)}` : ''),
         row(t('ct.f.hajj'), c.hajj && (c.hajj.used || c.hajj.balance) ? `${fmtNum(c.hajj.used)} / ${fmtNum(c.hajj.balance)}` : ''),
@@ -3443,7 +3460,7 @@ async function renderContractModal(){
   }
 
   // Bookings tab: when this contract was used before the website (the old system kept only the last trip).
-  const lastTripTxt = c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? `${c.lastTrip.no ? '#' + escapeHtml(localizeNumber(c.lastTrip.no)) + ' · ' : ''}${fmtDate(c.lastTrip.date)}` : '';
+  const lastTripTxt = c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? `${c.lastTrip.no ? '<bdi>#' + escapeHtml(localizeNumber(c.lastTrip.no)) + ('</bdi>' + sep()) : ''}${fmtDate(c.lastTrip.date)}` : '';
   const oldTripsHtml = show('nights') && (lastTripTxt || c.lastUse || c.nightsUsed) ? `<div class="cd-old-trips">${table('' + t('cd.oldTrips'), [
     row(t('ct.f.lastTrip'), lastTripTxt),
     row(t('ct.f.lastUse'), c.lastUse ? fmtDate(c.lastUse) : ''),
@@ -3476,7 +3493,7 @@ async function renderContractModal(){
       <div class="cd-account">
         ${canPower('clients') || canPower('link') || canPower('logins') ? ffPhotoBox(c.linkedAccount.username, c.linkedAccount.name)
           : `<div class="cd-avatar" data-photo-of="${escapeAttr(c.linkedAccount.username)}">${escapeHtml((c.linkedAccount.name || '?').trim().charAt(0).toUpperCase())}</div>`}
-        <div class="cd-account-info"><b>${escapeHtml(c.linkedAccount.name)}</b><span class="mono">@${escapeHtml(c.linkedAccount.username)}</span>
+        <div class="cd-account-info"><b>${escapeHtml(c.linkedAccount.name)}</b><span class="mono">${atUser(c.linkedAccount.username)}</span>
           <span class="cd-muted">${escapeHtml(c.linkedAccount.phone || '')} ${c.linkedAccount.email ? '· ' + escapeHtml(c.linkedAccount.email) : ''}</span></div>
         ${canLink ? `<button class="small-btn" onclick="setContractLink(${jsArg(c.contractNo)}, '')">${escapeHtml(t('admin.unlink'))}</button>` : ''}
       </div>` : `
@@ -3485,12 +3502,12 @@ async function renderContractModal(){
         ${(c.suggestedAccounts || []).length ? `
           <div class="ct-suggest">
             <span class="cd-muted">${escapeHtml(t('ct.suggested'))}</span>
-            ${c.suggestedAccounts.map(a => `<button class="small-btn" onclick="setContractLink(${jsArg(c.contractNo)}, ${jsArg(a.username)})">${escapeHtml(a.name)} · @${escapeHtml(a.username)}</button>`).join('')}
+            ${c.suggestedAccounts.map(a => `<button class="small-btn" onclick="setContractLink(${jsArg(c.contractNo)}, ${jsArg(a.username)})">${escapeHtml(a.name)}${sep()}${atUser(a.username)}</button>`).join('')}
           </div>` : ''}
         <div class="ct-link-form">
           <select id="ctLinkSelect" style="flex:1;">
             <option value="">${escapeHtml(t('ct.pickAccount'))}</option>
-            ${accounts.map(a => `<option value="${escapeAttr(a.username)}">${escapeHtml(a.name)} · @${escapeHtml(a.username)} · ${escapeHtml(a.phone || '')}</option>`).join('')}
+            ${accounts.map(a => `<option value="${escapeAttr(a.username)}">${escapeHtml(a.name)}${sep()}⁦@${escapeHtml(a.username)}⁩${sep()}${escapeHtml(a.phone || '')}</option>`).join('')}
           </select>
           <button class="btn btn-ghost" onclick="setContractLink(${jsArg(c.contractNo)}, document.getElementById('ctLinkSelect').value)">${escapeHtml(t('admin.linkBtn'))}</button>
         </div>` : ''}`);
@@ -3542,7 +3559,7 @@ async function renderContractModal(){
             ${perms.quickEdit ? `<button class="cd-btn" onclick="startContractEdit()">${escapeHtml(t(perms.fullEdit ? 'ct.quickEdit' : 'ct.edit'))}</button>` : ''}
           </div>` : ''}
       </header>
-      ${c.blocked && c.blocked.at ? `<div class="cd-blocked-bar">${ico('ban')} <b>${escapeHtml(t('blk.isBlocked'))}</b>${c.blocked.reason ? ': <span dir="auto">' + escapeHtml(c.blocked.reason) + '</span>' : ''} <span class="ct-muted">· @${escapeHtml(c.blocked.by || '')} · ${fmtDate(String(c.blocked.at).slice(0, 10))}</span></div>` : ''}
+      ${c.blocked && c.blocked.at ? `<div class="cd-blocked-bar">${ico('ban')} <b>${escapeHtml(t('blk.isBlocked'))}</b>${c.blocked.reason ? ': <span dir="auto">' + escapeHtml(c.blocked.reason) + '</span>' : ''} <span class="ct-muted">· ${atUser(c.blocked.by || '')}${sep()}${fmtDate(String(c.blocked.at).slice(0, 10))}</span></div>` : ''}
 
       ${tiles.length ? `<div class="cd-tiles">${tiles.join('')}</div>` : ''}
 
@@ -3617,8 +3634,8 @@ function discountRequestHtml(d){
         <span class="badge ${DR_BADGE[d.status]}">${escapeHtml(t('dr.state.' + d.status))}</span>
       </div>
       <p dir="auto">${escapeHtml(d.reason)}</p>
-      <span class="ct-muted">${escapeHtml(t('dr.askedBy').replace('{u}', '@' + (d.requestedBy || '?')))} · ${fmtDate((d.requestedAt || '').slice(0, 10))}${
-        d.decidedBy ? ' · ' + escapeHtml(t('dr.decidedBy').replace('{u}', '@' + d.decidedBy)) : ''}</span>
+      <span class="ct-muted">${escapeHtml(t('dr.askedBy').replace('{u}', '@' + (d.requestedBy || '?')))}${sep()}${fmtDate((d.requestedAt || '').slice(0, 10))}${
+        d.decidedBy ? (sep()) + escapeHtml(t('dr.decidedBy').replace('{u}', '@' + d.decidedBy)) : ''}</span>
       ${d.note ? `<p class="dr-note" dir="auto">${ico('chat')} ${escapeHtml(d.note)}</p>` : ''}
     </div>`;
 }
@@ -3635,7 +3652,7 @@ function renderContractBookings(){
     return `
     <div class="cd-booking">
       <div class="cd-booking-top">
-        <div><b>${escapeHtml(r.destination)}</b><span class="ct-muted"> · ${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span></div>
+        <div><b>${escapeHtml(r.destination)}</b><span class="ct-muted">${sep()}${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span></div>
         ${reservationBadge(r.status)}
       </div>
       ${travelersSummaryHtml(r)}
@@ -3652,7 +3669,7 @@ function renderContractBookings(){
           <button type="button" class="btn btn-ghost" onclick="cdNamesEdit = null; renderContractBookings()">${escapeHtml(t('ct.cancelEdit'))}</button>
           <span class="auth-error" id="cdNamesErr" style="margin:0;"></span></div></div>`
         : `<button type="button" class="rp-link cd-hotel-btn ${r.travelers.some(x => !(x.name || '').trim() || !(x.brought && x.brought.passport && x.brought.photo)) ? 'is-missing' : ''}" onclick="cdNamesEdit = ${jsArg(r._id)}; renderContractBookings()">${ico('pen')} ${escapeHtml(t(r.travelers.some(x => !(x.name || '').trim()) ? 'bk.addNames' : 'bk.editNames'))}</button>`) : ''}
-      <div class="cd-meta">${r.createdBy ? escapeHtml(t('bk.bookedBy').replace('{u}', '@' + r.createdBy)) + ' · ' : ''}${fmtDate((r.createdAt || '').slice(0, 10))}${r.notes ? ' · <span dir="auto">' + escapeHtml(r.notes) + '</span>' : ''}</div>
+      <div class="cd-meta">${r.createdBy ? escapeHtml(t('bk.bookedBy').replace('{u}', '@' + r.createdBy)) + (sep()) : ''}${fmtDate((r.createdAt || '').slice(0, 10))}${r.notes ? (sep() + '<span dir="auto">') + escapeHtml(r.notes) + '</span>' : ''}</div>
       ${cdCurrent && cdCurrent.client && (cdCurrent.client.phones || [])[0] && r.status !== 'rejected' ? `<div class="wa-row">${waBtn(cdCurrent.client.phones[0], WA.booking(r))}</div>` : ''}
       ${paymentsBoxHtml(r)}
       ${clientBookingDocsHtml(r)}
@@ -3705,7 +3722,7 @@ function paymentsBoxHtml(r){
               <td>${escapeHtml(t('pay.m.' + (p.method || 'cash')))}</td>
               <td class="mono">${escapeHtml(p.receiptNo || '—')}</td>
               <td dir="auto">${escapeHtml(p.note || '')}</td>
-              <td class="ct-muted">@${escapeHtml(p.recordedBy || '?')}</td>
+              <td class="ct-muted">${atUser(p.recordedBy || '?')}</td>
               <td><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick="printBookingReceipt(${jsArg(r._id)}, ${jsArg(p._id)})">${ico('receipt')}</button></td>
               ${canPower('deletePayments') ? `<td><button class="pay-del" title="${escapeAttr(t('pay.delete'))}" onclick="deletePayment(${jsArg(r._id)}, ${jsArg(p._id)})">×</button></td>` : ''}
             </tr>`).join('')}</tbody>
@@ -3861,14 +3878,14 @@ async function renderDiscountRequests(){
     <div class="dr-admin-row" id="dr-${key}">
       <div class="dr-admin-info">
         <div><b><bdi>${escapeHtml(x.clientName)}</bdi></b> <span class="ct-muted mono">${x.contractNo ? escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(x.contractNo) : ''}</span></div>
-        <span class="ct-muted">${escapeHtml(x.destination)} · ${fmtDate(x.start)} ${rarr()} ${fmtDate(x.end)} · ${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(x.travelers.length)))}</span>
+        <span class="ct-muted">${escapeHtml(x.destination)}${sep()}${fmtDate(x.start)} ${rarr()} ${fmtDate(x.end)}${sep()}${escapeHtml(t('bk.travelersN').replace('{n}', localizeNumber(x.travelers.length)))}</span>
         <div class="dr-admin-money">
           <span>${escapeHtml(t('bk.totalFees'))}: <b>${fmtMoney(x.extrasTotal)}</b></span>
           <span>${escapeHtml(t('dr.asked'))}: <b>${d.kind === 'percent' ? fmtNum(d.value) + '% = ' : ''}${fmtMoney(d.amount)}</b></span>
           ${x.discountAmount ? `<span>${escapeHtml(t('dr.current'))}: ${fmtMoney(x.discountAmount)}</span>` : ''}
         </div>
         <p class="dr-reason" dir="auto">“${escapeHtml(d.reason)}”</p>
-        <span class="ct-muted">${escapeHtml(t('dr.askedBy').replace('{u}', '@' + (d.requestedBy || '?')))} · ${fmtDate((d.requestedAt || '').slice(0, 10))}</span>
+        <span class="ct-muted">${escapeHtml(t('dr.askedBy').replace('{u}', '@' + (d.requestedBy || '?')))}${sep()}${fmtDate((d.requestedAt || '').slice(0, 10))}</span>
       </div>
       <div class="dr-admin-act">
         <label>${escapeHtml(t('dr.approveAmount'))}
@@ -3933,7 +3950,7 @@ async function printContract(){
     [t('ct.f.name'), v(cl.name)], [t('ct.f.spouse'), v(cl.spouseName)], [t('ct.f.job'), v(cl.job)],
     [t('ct.f.nationality'), v(cl.nationality)], [t('ct.f.idType'), v(cl.idType)], [t('ct.f.idNumber'), v(cl.idNumber)]
   ])}${rows([
-    [t('ct.f.phones'), (cl.phones || []).length ? `<span dir="ltr">${cl.phones.map(escapeHtml).join(' · ')}</span>` : '—'],
+    [t('ct.f.phones'), (cl.phones || []).length ? `<span dir="ltr">${cl.phones.map(escapeHtml).join((sep()))}</span>` : '—'],
     [t('ct.f.email'), v(cl.email)], [t('ct.f.address'), v(cl.address)], [t('ct.f.area'), v(cl.area)]
   ])}</div>`));
   parts.push(sec(t('cd.tab.overview'), `<div class="pr-cols">${rows([
@@ -3965,7 +3982,7 @@ async function printContract(){
     [t('ct.f.nightsBalance'), `<b>${fmtNum(comp.nightsBalance)}</b>`], [t('ct.f.reserved'), fmtNum(c.reservedNights)]
   ])}${rows([
     [t('ct.f.umrahCount'), fmtNum(c.umrahCount)], [t('ct.f.umrahStatus'), v(c.umrahStatus ? t('ct.umrah.' + c.umrahStatus) : '')],
-    [t('ct.f.lastTrip'), c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? `${c.lastTrip.no ? '#' + escapeHtml(c.lastTrip.no) + ' · ' : ''}${fmtDate(c.lastTrip.date)}` : '—'],
+    [t('ct.f.lastTrip'), c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? `${c.lastTrip.no ? '<bdi dir="ltr">#' + escapeHtml(c.lastTrip.no) + ('</bdi>' + sep()) : ''}${fmtDate(c.lastTrip.date)}` : '—'],
     [t('ct.f.active'), yn(c.isActive)], [t('ct.f.flags'), v(flags)]
   ])}</div>`));
   if(c.cancellation) parts.push(sec(t('ct.sec.cancel'), rows([
@@ -4031,7 +4048,7 @@ function contractPaymentsHtml(c, comp){
           <thead><tr><th>${escapeHtml(t('pay.date'))}</th><th>${escapeHtml(t('cpay.kind'))}</th><th class="num">${escapeHtml(t('pay.amount'))}</th><th>${escapeHtml(t('pay.method'))}</th><th>${escapeHtml(t('pay.receipt'))}</th><th>${escapeHtml(t('pay.by'))}</th><th></th></tr></thead>
           <tbody>${pays.map(p => `<tr>
             <td>${fmtDate(p.date)}</td><td>${escapeHtml(t('cpay.k.' + p.kind))}</td><td class="num"><b>${fmtMoney(p.amount)}</b></td>
-            <td>${escapeHtml(t('pay.m.' + (p.method || 'cash')))}</td><td class="mono">${escapeHtml(p.receiptNo || '—')}</td><td class="ct-muted">@${escapeHtml(p.recordedBy || '')}</td>
+            <td>${escapeHtml(t('pay.m.' + (p.method || 'cash')))}</td><td class="mono">${escapeHtml(p.receiptNo || '—')}</td><td class="ct-muted">${atUser(p.recordedBy || '')}</td>
             <td class="pay-acts"><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick='printContractReceipt(${jsArg(c.contractNo)}, ${jsArg(p._id)})'>${ico('receipt')}</button>
               ${canPower('deletePayments') && p.kind !== 'extension' ? `<button class="pay-del" title="${escapeAttr(t('pay.delete'))}" onclick="deleteContractPayment(${jsArg(c.contractNo)}, ${jsArg(p._id)})">×</button>` : ''}</td>
           </tr>`).join('')}</tbody>
@@ -4086,7 +4103,7 @@ function contractExtendHtml(c, comp){
             <span class="da-msg" id="cextMsg"></span></div>
         </form>` : ''}
       ${exts.length ? `<table class="pay-list"><thead><tr><th>${escapeHtml(t('cext.from'))}</th><th>${escapeHtml(t('cext.to'))}</th><th class="num">${escapeHtml(t('cext.fee'))}</th><th>${escapeHtml(t('pay.by'))}</th></tr></thead>
-        <tbody>${exts.map(x => `<tr><td>${fmtDate(x.fromEnd)}</td><td><b>${fmtDate(x.toEnd)}</b></td><td class="num">${fmtMoney(x.fee || 0)}</td><td class="ct-muted">@${escapeHtml(x.by || '')}</td></tr>`).join('')}</tbody></table>
+        <tbody>${exts.map(x => `<tr><td>${fmtDate(x.fromEnd)}</td><td><b>${fmtDate(x.toEnd)}</b></td><td class="num">${fmtMoney(x.fee || 0)}</td><td class="ct-muted">${atUser(x.by || '')}</td></tr>`).join('')}</tbody></table>
         ${canPower('deletePayments') ? `<button class="small-btn" onclick="undoContractExtension(${jsArg(c.contractNo)})">↩ ${escapeHtml(t('cext.undo'))}</button>` : ''}` : `<p class="cd-meta" style="margin:0;">${escapeHtml(t('cext.none'))}</p>`}
     </div>`;
 }
@@ -4162,7 +4179,7 @@ function printHajjReceipt(appId, paymentId){
   const p = a && (a.payments || []).find(x => x._id === paymentId);
   if(!p) return;
   printReceipt({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy,
-    client: a.applicants[0] && a.applicants[0].name, contractNo: a.contractNo, forWhat: `${t('rc.forHajj')} ${a.seasonYear || ''} — ${a.appNo} · ${hjPkgName(a.packageName)}`, remaining: a.remaining });
+    client: a.applicants[0] && a.applicants[0].name, contractNo: a.contractNo, forWhat: `${t('rc.forHajj')} ${a.seasonYear || ''} — ${a.appNo}${sep()}${hjPkgName(a.packageName)}`, remaining: a.remaining });
 }
 
 /* ---------- contract window animations ---------- */
@@ -4275,11 +4292,11 @@ function renderContractEditForm(c){
   const input = (id, label, value, type='text', extra='') => `
     <div class="field"><label>${escapeHtml(label)}</label><input type="${type}" id="${id}" value="${escapeAttr(value ?? '')}" ${extra}></div>`;
   return `
-    <h3>${escapeHtml(t('ct.edit'))} · ${escapeHtml(localizeNumber(c.contractNo))}</h3>
+    <h3>${escapeHtml(t('ct.edit'))}${sep()}${escapeHtml(localizeNumber(c.contractNo))}</h3>
     <form onsubmit="return saveContractEdit(event, ${jsArg(c.contractNo)})">
       <div class="form-grid">
         ${input('ce-name', t('ct.f.name'), cl.name, 'text', 'dir="auto" required')}
-        ${input('ce-phones', t('ct.f.phones'), (cl.phones || []).join(', '), 'text', `placeholder="${escapeAttr(t('ct.phonesHint'))}"`)}
+        ${input('ce-phones', t('ct.f.phones'), (cl.phones || []).join(', '), 'text', `dir="ltr" placeholder="${escapeAttr(t('ct.phonesHint'))}"`)}
         ${input('ce-address', t('ct.f.address'), cl.address, 'text', 'dir="auto"')}
         ${input('ce-area', t('ct.f.area'), cl.area, 'text', 'dir="auto"')}
         ${input('ce-end', t('ct.f.end'), c.endOfContract, 'date')}
@@ -4585,7 +4602,7 @@ function renderNewContractForm(editing){
   const field = (path, label, { type='text', required=false, attrs='', hint='', list='', full=false } = {}) => `
     <div class="field ${full ? 'nc-full' : ''}" data-field="${path}">
       <label>${escapeHtml(label)}${required ? req : ''}</label>
-      <input type="${type}" data-path="${path}" ${required ? 'required' : ''} ${list ? `list="${list}"` : ''} ${attrs}>
+      <input type="${type}" data-path="${path}" ${type === 'tel' || type === 'email' ? 'dir="ltr"' : ''} ${required ? 'required' : ''} ${list ? `list="${list}"` : ''} ${attrs}>
       ${hint ? `<div class="role-note nc-hint">${escapeHtml(hint)}</div>` : ''}
       <div class="nc-err"></div>
     </div>`;
@@ -4788,11 +4805,11 @@ function ncRecalc(e){
   if(!price && !total){ check.innerHTML = ''; return; }
   const ok = total === should && total > 0;
   const first = ncVal('firstDueDate'), every = Number(ncVal('installmentEveryMonths')) || 0;
-  const info = (count && first && every) ? ` · ${escapeHtml(t('ct.form.planInfo').replace('{n}', localizeNumber(count)).replace('{d}', fmtDate(addMonthsStr(first, (count - 1) * every))))}` : '';
+  const info = (count && first && every) ? `${sep()}${escapeHtml(t('ct.form.planInfo').replace('{n}', localizeNumber(count)).replace('{d}', fmtDate(addMonthsStr(first, (count - 1) * every))))}` : '';
   check.className = 'nc-plan-check ' + (ok ? 'is-ok' : 'is-bad');
   check.innerHTML = ok
     ? `✓ ${escapeHtml(t('ct.form.planTotal'))}: ${fmtMoney(total)} = ${escapeHtml(t('ct.form.planShould'))}${info}`
-    : `${escapeHtml(t('ct.form.planTotal'))}: ${fmtMoney(total)} · ${escapeHtml(t('ct.form.planShould'))}: ${fmtMoney(should)}${info}`;
+    : `${escapeHtml(t('ct.form.planTotal'))}: ${fmtMoney(total)}${sep()}${escapeHtml(t('ct.form.planShould'))}: ${fmtMoney(should)}${info}`;
 }
 
 // Read the form into the nested JSON the server expects.
@@ -4897,11 +4914,11 @@ function switchAdminTab(tab){
   setTimeout(() => loadTab(tab), 0);
   if(SEEN_TABS.includes(tab) && session && session.type !== 'client'){ markSeen(tab); setTimeout(refreshAlerts, 300); }
   const tabs = document.querySelectorAll('#portal-admin .admin-tab');
-  tabs.forEach(b=>b.classList.remove('active'));
+  tabs.forEach(b=>{ b.classList.remove('active'); b.removeAttribute('aria-current'); });
   document.querySelectorAll('.admin-panel').forEach(p=>p.classList.remove('active'));
   // Highlight the matching tab button (works whether called from a click or from code).
   const btn = [...tabs].find(b => (b.getAttribute('onclick') || '').includes(`'${tab}'`));
-  if(btn) btn.classList.add('active');
+  if(btn){ btn.classList.add('active'); btn.setAttribute('aria-current', 'page'); }
   document.getElementById('adminPanel' + tab.charAt(0).toUpperCase() + tab.slice(1)).classList.add('active');
 }
 
@@ -5003,8 +5020,8 @@ async function renderAdminSchedule(){
   const departed = schedule.filter(s => s.start < today).sort((a,b)=> b.start.localeCompare(a.start));
   box.innerHTML = upcoming.concat(departed).map(s => `
     <div class="mini-row sc-row${s.start < today ? ' is-departed' : ''}">
-      <span class="sc-row-info">${escapeHtml(loc(s.destination))}${s.tripNo ? ` <b class="mono">#${escapeHtml(s.tripNo)}</b>` : ''}
-        <span class="sc-row-dates">${fmtDate(s.start)} ${rarr()} ${fmtDate(s.end)} · ${localizeNumber(s.seats)} ${escapeHtml(t('admin.seatsLeftLabel'))}</span>
+      <span class="sc-row-info">${escapeHtml(loc(s.destination))}${s.tripNo ? ` <b class="mono"><bdi dir="ltr">#${escapeHtml(s.tripNo)}</bdi></b>` : ''}
+        <span class="sc-row-dates">${fmtDate(s.start)} ${rarr()} ${fmtDate(s.end)}${sep()}${localizeNumber(s.seats)} ${escapeHtml(t('admin.seatsLeftLabel'))}</span>
         ${fmtHijri(s.start) ? `<span class="sc-row-dates hijri">${escapeHtml(fmtHijri(s.start))} ${rarr()} ${escapeHtml(fmtHijri(s.end))}</span>` : ''}
         ${tripFactsHtml(s)}
         ${s.start < today ? ` <span class="departed-tag">${escapeHtml(t('admin.departed'))}</span>` : ''}</span>
@@ -5111,7 +5128,7 @@ function drawReportFilters(){
   const parts = [];
   if(rep.filters.includes('trip')) parts.push(`<label>${escapeHtml(t('rp.f.trip'))}<select data-f="trip">
     ${rep.filters.includes('from') || rep.id === 'remaining' ? `<option value="">${escapeHtml(t('rp.f.allTrips'))}</option>` : ''}
-    ${rpTrips.map(s => `<option value="${escapeAttr(s._id)}" ${f.trip === s._id ? 'selected' : ''}>${escapeHtml(loc(s.destination))} · ${fmtDate(s.start)}${s.tripNo ? ' · #' + escapeHtml(s.tripNo) : ''}</option>`).join('')}</select></label>`);
+    ${rpTrips.map(s => `<option value="${escapeAttr(s._id)}" ${f.trip === s._id ? 'selected' : ''}>${escapeHtml(loc(s.destination))}${sep()}${fmtDate(s.start)}${s.tripNo ? (sep() + '#') + escapeHtml(s.tripNo) : ''}</option>`).join('')}</select></label>`);
   if(rep.filters.includes('season')) parts.push(`<label>${escapeHtml(t('hj.season'))}<select data-f="season"><option value="">${escapeHtml(t('hj.allSeasons'))}</option>${rpSeasons.map(x => `<option value="${escapeAttr(x._id)}" ${f.season === x._id ? 'selected' : ''}>${escapeHtml(x.year)}</option>`).join('')}</select></label>`);
   if(rep.filters.includes('from')) parts.push(`<label>${escapeHtml(t(rep.id === 'contracts' ? 'rp.f.contractFrom' : rep.id === 'revenue' ? 'rp.f.endFrom' : rep.id === 'usage' ? 'rp.f.usedFrom' : 'rp.f.from'))}<input type="date" data-f="from" value="${escapeAttr(f.from || '')}"></label>
     <label>${escapeHtml(t('rp.f.to'))}<input type="date" data-f="to" value="${escapeAttr(f.to || '')}"></label>`);
@@ -5198,7 +5215,7 @@ function reportHtml(data){
     ${(data.summary || []).length ? `<div class="rp-tiles">${data.summary.map(s => `
       <div class="rp-tile"><span>${escapeHtml(t('rp.c.' + s.key))}</span><b>${s.type === 'money' ? fmtMoney(s.value) : fmtNum(s.value)}</b></div>`).join('')}</div>` : ''}
     ${data.rows.length ? `
-      <div class="rp-meta ct-muted">${escapeHtml(t('rp.rowsN').replace('{n}', localizeNumber(data.rows.length)))}${data.truncated ? ' · ' + escapeHtml(t('rp.truncated')) : ''}</div>
+      <div class="rp-meta ct-muted">${escapeHtml(t('rp.rowsN').replace('{n}', localizeNumber(data.rows.length)))}${data.truncated ? (sep()) + escapeHtml(t('rp.truncated')) : ''}</div>
       <div class="rp-table-wrap" data-lenis-prevent>
         <table class="rp-table">
           <thead><tr>${cols.map(c => `<th class="${c.type === 'money' || c.type === 'num' || c.type === 'pct' ? 'num' : ''}">${escapeHtml(rpHead(c, data))}</th>`).join('')}</tr></thead>
@@ -5223,7 +5240,7 @@ function rpFilterText(){
   if(f.days) bits.push(t(Number(f.days) > 0 ? 'rp.f.nextDays' : 'rp.f.pastDays').replace('{n}', Math.abs(f.days)));
   if(f.months) bits.push(t('rp.f.nextMonths').replace('{n}', f.months));
   if(f.groupBy && rep) bits.push(`${t('rp.f.groupBy')}: ${t('rp.g.' + f.groupBy)}`);
-  return bits.join(' · ');
+  return bits.join((sep()));
 }
 
 function printReport(){
@@ -5323,7 +5340,7 @@ async function renderPublicHajj(){
             <div class="hj-price">${fmtMoney(p.price)} <small>${escapeHtml(t('hj.perPerson'))}</small></div>
             <div class="hj-pkg-meta">
               <span class="${p.seatsLeft > 0 ? '' : 'ct-neg'}">${p.seatsLeft > 0 ? escapeHtml(t('hj.seatsLeftN').replace('{n}', localizeNumber(p.seatsLeft))) : escapeHtml(t('dash.soldOut'))}</span>
-              <span>${[p.forLottery && l.enabled ? t('hj.lottery') : '', p.forDirect && s.direct && s.direct.enabled ? t('hj.direct') : ''].filter(Boolean).map(escapeHtml).join(' · ')}</span>
+              <span>${[p.forLottery && l.enabled ? t('hj.lottery') : '', p.forDirect && s.direct && s.direct.enabled ? t('hj.direct') : ''].filter(Boolean).map(escapeHtml).join((sep()))}</span>
             </div>
           </div>`).join('')}</div>` : ''}
       </div>`;
@@ -5354,10 +5371,10 @@ async function renderClientHajj(){
     ${mine.length ? mine.map(a => `
       <div class="hj-mine">
         <div class="hj-mine-head">
-          <b>${escapeHtml(t(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct'))} · ${escapeHtml(a.seasonYear || '')}</b>
+          <b>${escapeHtml(t(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct'))}${sep()}${escapeHtml(a.seasonYear || '')}</b>
           ${hjBadge(a.status)}
         </div>
-        <div class="ct-muted mono">${escapeHtml(a.appNo)} · ${escapeHtml(hjPkgName(a.packageName))} · ${ico('user')} ${localizeNumber(a.persons)}</div>
+        <div class="ct-muted mono">${escapeHtml(a.appNo)}${sep()}${escapeHtml(hjPkgName(a.packageName))}${sep()}${ico('user')} ${localizeNumber(a.persons)}</div>
         ${a.status === 'cancelled' ? `<div class="hj-mine-people">${a.applicants.map(p => `<span><bdi>${escapeHtml(p.name)}</bdi></span>`).join('')}</div>` : `
           ${a.docsMissing ? `<p class="hj-docs-warn">${ico('clip')} ${escapeHtml(t('hj.papersMissing').replace('{n}', localizeNumber(a.docsMissing)))}</p>` : `<p class="hj-docs-ok">${ico('clip')} ${escapeHtml(t('hj.papersDone'))}</p>`}
           <div class="hj-mine-docs">${a.applicants.map((p, i) => `<div class="hj-mine-person"><b><bdi>${escapeHtml(p.name)}</bdi></b>${hjDocsHtml(a, i, p, { view: true, edit: true })}</div>`).join('')}</div>`}
@@ -5465,9 +5482,9 @@ function drawHajjForm(){
         <label class="ct-check"><input type="checkbox" name="agree" ${hjForm.agree ? 'checked' : ''} onchange="hjForm.agree = this.checked"> ${escapeHtml(t('hj.agree'))}</label></div>` : ''}
 
       <div class="bk-summary">
-        ${pkg ? `<b>${escapeHtml(hjPkgName(pkg))}</b> · ${ico('user')} ${localizeNumber(n)}
+        ${pkg ? `<b>${escapeHtml(hjPkgName(pkg))}</b>${sep()}${ico('user')} ${localizeNumber(n)}
           <span class="bk-sum-fees">${hjForm.type === 'lottery'
-            ? `${escapeHtml(t('hj.feeNow'))}: <b>${fee ? fmtMoney(fee * n) : escapeHtml(t('hj.free'))}</b> · ${escapeHtml(t('hj.ifWin'))}: <b>${fmtMoney(pkg.price * n)}</b>`
+            ? `${escapeHtml(t('hj.feeNow'))}: <b>${fee ? fmtMoney(fee * n) : escapeHtml(t('hj.free'))}</b>${sep()}${escapeHtml(t('hj.ifWin'))}: <b>${fmtMoney(pkg.price * n)}</b>`
             : `${escapeHtml(t('hj.total'))}: <b>${fmtMoney(pkg.price * n)}</b>`}</span>` : ''}
       </div>
       <div class="ct-form-actions">
@@ -5712,7 +5729,7 @@ function drawClientBooking(){
     <form id="cbForm" onsubmit="return submitClientBooking(event)" novalidate>
       <div class="hj-grid">
         <label>${escapeHtml(t('cb.contract'))}<select onchange="cbRead(); cbState.contractNo = this.value; drawClientBooking()">
-          ${s.contracts.map(x => `<option value="${escapeAttr(x.contractNo)}" ${x.contractNo === s.contractNo ? 'selected' : ''}>${escapeHtml(x.contractNo)}${x.nights ? ' · ' + escapeHtml(t('bk.nightsLeft').replace('{n}', localizeNumber(x.nights.balance)).replace('{t}', localizeNumber(x.nights.total))) : ''}</option>`).join('')}</select></label>
+          ${s.contracts.map(x => `<option value="${escapeAttr(x.contractNo)}" ${x.contractNo === s.contractNo ? 'selected' : ''}>${escapeHtml(x.contractNo)}${x.nights ? (sep()) + escapeHtml(t('bk.nightsLeft').replace('{n}', localizeNumber(x.nights.balance)).replace('{t}', nightsWord(x.nights.total))) : ''}</option>`).join('')}</select></label>
       </div>
       ${c && c.pax === 1 && !c.gift && s.people.length === 1 ? `<div class="sr-pick"><b>${ico('bed')} ${escapeHtml(t('sr.title'))}</b><span class="role-note">${escapeHtml(t('sr.hint'))}</span>
         <label>${escapeHtml(t('sr.who'))} <select data-cb-gender onchange="cbRead()">${['', ...ddValues('roomGender', s.gender || c.roomGender)].map(g => `<option value="${g}" ${(s.gender || c.roomGender || '') === g ? 'selected' : ''}>${g ? escapeHtml(t('rm.g.' + g)) : '—'}</option>`).join('')}</select></label></div>` : ''}
@@ -5735,7 +5752,7 @@ function drawClientBooking(){
       <textarea id="cbNotes" rows="2" maxlength="500" dir="auto" class="bk-notes" placeholder="${escapeAttr(t('bk.notesPh'))}">${escapeHtml(s.notes || '')}</textarea>
       <div class="bk-summary">
         <span>${ico('user')} ${localizeNumber(s.people.length)}</span>
-        ${need ? `<span>${ico('moon')} ${escapeHtml(t('bk.nightsUse').replace('{n}', localizeNumber(need)))}</span>` : ''}
+        ${need ? `<span>${ico('moon')} ${escapeHtml(t('bk.nightsUse').replace('{n}', nightsWord(need)))}</span>` : ''}
         ${short ? `<span class="bk-sum-warn">${ico('ban')} ${escapeHtml(t(c.nights.balance > 0 ? 'bk.nightsNotEnough' : 'bk.contractFinished').replace('{n}', localizeNumber(c.nights.balance)).replace('{t}', localizeNumber(need)))}</span>` : ''}
       </div>
       <div class="ct-form-actions">
@@ -5783,7 +5800,7 @@ async function submitClientBooking(e){
     }
     document.getElementById('hajjBody').innerHTML = `
       <div class="bk-done"><div class="bk-check">✓</div><h3>${escapeHtml(t('cb.done'))}</h3>
-        <p class="role-note">${escapeHtml(loc(cbState.trip.destination))} · ${fmtDate(made.start)} · ${ico('user')} ${localizeNumber(made.travelers.length)}</p>
+        <p class="role-note">${escapeHtml(loc(cbState.trip.destination))}${sep()}${fmtDate(made.start)}${sep()}${ico('user')} ${localizeNumber(made.travelers.length)}</p>
         <p class="role-note">${escapeHtml(t('cb.waitApproval'))}</p>
         ${failed.length ? `<p class="bk-sum-warn">${failed.map(escapeHtml).join('<br>')}<br>${escapeHtml(t('cb.uploadLater'))}</p>`
           : cbState.people.some(p => CB_KINDS.some(k => !p.files[k])) ? `<p class="role-note">${escapeHtml(t('cb.photosLater'))}</p>` : ''}
@@ -5852,7 +5869,7 @@ async function loadHajjSeasons(){
   catch(err){ document.getElementById('hjList').innerHTML = `<p class="auth-error">${escapeHtml(err.message)}</p>`; return; }
   if(!hjState.seasons.some(s => s._id === hjState.season)) hjState.season = hjState.seasons[0] ? hjState.seasons[0]._id : '';
   document.getElementById('hjSeason').innerHTML = hjState.seasons.length
-    ? hjState.seasons.map(s => `<option value="${escapeAttr(s._id)}" ${s._id === hjState.season ? 'selected' : ''}>${escapeHtml(s.year)}${loc(s.title) ? ' · ' + escapeHtml(loc(s.title)) : ''}${s.active ? '' : ' (' + escapeHtml(t('hj.hidden')) + ')'}</option>`).join('')
+    ? hjState.seasons.map(s => `<option value="${escapeAttr(s._id)}" ${s._id === hjState.season ? 'selected' : ''}>${escapeHtml(s.year)}${loc(s.title) ? (sep()) + escapeHtml(loc(s.title)) : ''}${s.active ? '' : ' (' + escapeHtml(t('hj.hidden')) + ')'}</option>`).join('')
     : `<option value="">${escapeHtml(t('hj.noSeasonStaff'))}</option>`;
   renderHajjWorkspace();
 }
@@ -5923,7 +5940,7 @@ async function renderHajjWorkspace(){
           <tr class="${hjState.open === a._id ? 'is-open' : ''}" onclick="toggleHajjRow(${jsArg(a._id)})">
             <td class="mono">${escapeHtml(a.appNo)}</td>
             <td><b><bdi>${escapeHtml(a.applicants[0] ? a.applicants[0].name : '—')}</bdi></b>${a.persons > 1 ? ` <span class="ct-muted">+${localizeNumber(a.persons - 1)}</span>` : ''}${a.status !== 'cancelled' ? (a.docsMissing ? ` <span class="hj-docs-chip" title="${escapeAttr(t('hj.papersMissing').replace('{n}', a.docsMissing))}">${ico('clip')} ${localizeNumber(a.docsMissing)}</span>` : ` <span class="hj-docs-chip is-ok" title="${escapeAttr(t('hj.papersDone'))}">${ico('clip')} ✓</span>`) : ''}
-              <div class="ct-muted">${a.applicants[0] && a.applicants[0].phone ? `<span dir="ltr">${escapeHtml(a.applicants[0].phone)}</span>` : ''}${a.contractNo ? ' · ' + escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(a.contractNo) : ''}</div></td>
+              <div class="ct-muted">${a.applicants[0] && a.applicants[0].phone ? `<span dir="ltr">${escapeHtml(a.applicants[0].phone)}</span>` : ''}${a.contractNo ? (sep()) + escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(a.contractNo) : ''}</div></td>
             <td>${escapeHtml(t(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct'))}</td>
             <td>${escapeHtml(hjPkgName(a.packageName))}</td>
             <td>${hjBadge(a.status)}${a.wonByDraw ? ' <span title="' + escapeAttr(t('hj.byDraw')) + '"></span>' : ''}</td>
@@ -5959,18 +5976,18 @@ function hajjDetailHtml(a, data){
       </table>
       <div class="hj-detail-meta">
         ${a.performedBefore ? `<span>✓ ${escapeHtml(t('hj.performedBefore'))}</span>` : ''}
-        ${a.username ? `<span>@${escapeHtml(a.username)}</span>` : ''}
+        ${a.username ? `<span>${atUser(a.username)}</span>` : ''}
         ${a.contractNo ? `<button class="rp-link" onclick="openContract(${jsArg(a.contractNo)})">${escapeHtml(t('ct.col.no'))} ${escapeHtml(a.contractNo)}</button>` : ''}
         ${a.notes ? `<span dir="auto">${ico('note')} ${escapeHtml(a.notes)}</span>` : ''}
         ${a.decidedBy ? `<span class="ct-muted">${escapeHtml(t('hj.decidedBy').replace('{u}', '@' + a.decidedBy))}</span>` : ''}
-        ${a.status === 'cancelled' ? `<span class="ct-neg">${escapeHtml(a.cancelReason || '')} · @${escapeHtml(a.cancelledBy || '')}</span>` : ''}
+        ${a.status === 'cancelled' ? `<span class="ct-neg">${escapeHtml(a.cancelReason || '')}${sep()}${atUser(a.cancelledBy || '')}</span>` : ''}
         ${!data.showIds ? `<span class="ct-muted">${escapeHtml(t('hj.idsHidden'))}</span>` : ''}
       </div>
       ${actions.length ? `<div class="hj-actions">${actions.join('')}</div>` : ''}
       <div class="hj-pay">
         <b>${ico('card')} ${escapeHtml(t('hj.payments'))}</b>
         ${(a.payments || []).length ? `<table class="pay-list"><thead><tr><th>${escapeHtml(t('pay.date'))}</th><th class="num">${escapeHtml(t('pay.amount'))}</th><th>${escapeHtml(t('pay.method'))}</th><th>${escapeHtml(t('pay.receipt'))}</th><th>${escapeHtml(t('pay.by'))}</th><th></th>${isAdminUser() ? '<th></th>' : ''}</tr></thead>
-          <tbody>${a.payments.map(p => `<tr><td>${fmtDate(p.date)}</td><td class="num"><b>${fmtMoney(p.amount)}</b></td><td>${escapeHtml(t('pay.m.' + (p.method || 'cash')))}</td><td class="mono">${escapeHtml(p.receiptNo || '—')}</td><td class="ct-muted">@${escapeHtml(p.recordedBy || '')}</td>
+          <tbody>${a.payments.map(p => `<tr><td>${fmtDate(p.date)}</td><td class="num"><b>${fmtMoney(p.amount)}</b></td><td>${escapeHtml(t('pay.m.' + (p.method || 'cash')))}</td><td class="mono">${escapeHtml(p.receiptNo || '—')}</td><td class="ct-muted">${atUser(p.recordedBy || '')}</td>
             <td><button class="pay-print" title="${escapeAttr(t('rc.print'))}" onclick="printHajjReceipt(${jsArg(a._id)}, ${jsArg(p._id)})">${ico('receipt')}</button></td>
             ${canPower('deletePayments') ? `<td><button class="pay-del" title="${escapeAttr(t('pay.delete'))}" onclick="deleteHajjPayment(${jsArg(a._id)}, ${jsArg(p._id)})">×</button></td>` : ''}</tr>`).join('')}</tbody></table>` : `<span class="ct-muted">${escapeHtml(t(a.due ? 'hj.noPayments' : 'hj.nothingDue'))}</span>`}
         ${canPayHere ? (hjState.payOpen === a._id ? `
@@ -6157,7 +6174,7 @@ async function renderAdminReservations(){
       ? `<button onclick="cancelReservation(${jsArg(r._id)})">${escapeHtml(t('admin.cancelBooking'))}</button>` : '';
     return `
     <div class="mini-row">
-      <span>${escapeHtml(r.clientName)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${[r.contractNo ? escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(r.contractNo) : '', r.username ? '@' + escapeHtml(r.username) : ''].filter(Boolean).join(' · ')} · ${escapeHtml(r.destination)} · ${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span>
+      <span>${escapeHtml(r.clientName)} <span style="color:#8a8175; font-family:var(--mono); font-size:0.75rem;">${[r.contractNo ? escapeHtml(t('ct.col.no')) + ' ' + escapeHtml(r.contractNo) : '', r.username ? '@' + escapeHtml(r.username) : ''].filter(Boolean).join((sep()))}${sep()}${escapeHtml(r.destination)}${sep()}${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}</span>
         ${r.createdBy ? `<span class="bk-by">${escapeHtml(t('bk.bookedBy').replace('{u}', '@' + r.createdBy))}</span>` : ''}
         ${r.notes ? `<span class="bk-note" dir="auto">${escapeHtml(r.notes)}</span>` : ''}
         ${travelersSummaryHtml(r)}</span>
@@ -6189,7 +6206,7 @@ async function renderAdminInbox(){
   if(!messages.length){ box.innerHTML = `<p class="empty-state">${escapeHtml(t('admin.noMessages'))}</p>`; return; }
   box.innerHTML = messages.map(m => `
     <div class="msg-card">
-      <div class="meta">${escapeHtml(m.name)} · ${escapeHtml(m.email)} ${m.phone ? '· ' + escapeHtml(m.phone) : ''} · ${new Date(m.createdAt).toLocaleString(LANG==='ar' ? 'ar-EG' : 'en-US')}</div>
+      <div class="meta">${escapeHtml(m.name)}${sep()}${escapeHtml(m.email)} ${m.phone ? '· ' + escapeHtml(m.phone) : ''}${sep()}${new Date(m.createdAt).toLocaleString(LANG==='ar' ? 'ar-EG' : 'en-US')}</div>
       <div>${escapeHtml(m.message)}</div>
     </div>`).join('');
 }
@@ -6264,7 +6281,7 @@ async function renderAdminOffers(){
         <div class="of-thumb ${img ? '' : 'is-plain'}">${img ? `<img src="${escapeAttr(img)}" alt="">` : ''}</div>
         <div class="of-info">
           <b dir="auto">${escapeHtml(loc(o.title) || o.title.en || o.title.ar)}</b>
-          <span class="ct-muted">${[loc(o.badge), o.startDate ? fmtDate(o.startDate) + ' →' : '', o.endDate ? (o.startDate ? '' : '→ ') + fmtDate(o.endDate) : ''].filter(Boolean).map(escapeHtml).join(' · ') || '&nbsp;'}</span>
+          <span class="ct-muted">${[loc(o.badge), o.startDate ? fmtDate(o.startDate) + ' ' + rarr() : '', o.endDate ? (o.startDate ? '' : rarr() + ' ') + fmtDate(o.endDate) : ''].filter(Boolean).map(escapeHtml).join((sep())) || '&nbsp;'}</span>
         </div>
         <span class="badge ${cls}">${escapeHtml(t('of.state.' + state))}</span>
         <div class="of-actions">
@@ -6390,7 +6407,7 @@ function epTripPickerHtml(){
     <label><b>${escapeHtml(t('ep.pricesFor'))}</b>
       <select onchange="epPickTrip(this.value)">
         <option value="">${escapeHtml(t('ep.allTrips'))}</option>
-        ${epTrips.map(s => `<option value="${escapeAttr(s._id)}" ${s._id === epTrip ? 'selected' : ''}>${escapeHtml(loc(s.destination))} · ${fmtDate(s.start)}${s.tripNo ? ' · #' + escapeHtml(s.tripNo) : ''}</option>`).join('')}
+        ${epTrips.map(s => `<option value="${escapeAttr(s._id)}" ${s._id === epTrip ? 'selected' : ''}>${escapeHtml(loc(s.destination))}${sep()}${fmtDate(s.start)}${s.tripNo ? (sep() + '#') + escapeHtml(s.tripNo) : ''}</option>`).join('')}
       </select></label>
     <span class="role-note">${escapeHtml(t(epTrip ? 'ep.tripHint' : 'ep.allHint'))}</span>
   </div>`;
@@ -6537,7 +6554,7 @@ function staffRowHtml(s){
   return `
     <div class="st-row ${s.active ? '' : 'is-stopped'}" data-user="${escapeAttr(key)}">
       <div class="st-who">
-        <b>${escapeHtml(s.name || key)}</b> <span class="ct-muted mono">@${escapeHtml(key)}</span>
+        <b>${escapeHtml(s.name || key)}</b> <span class="ct-muted mono">${atUser(key)}</span>
         <span class="role-badge st-position ${s.level === 'manager' ? 'is-manager' : ''}">${escapeHtml(staffPosition(s) || t('st.noPosition'))}</span>
         ${s.builtIn ? `<span class="role-badge">${escapeHtml(t('st.builtIn'))}</span>` : ''}
         ${s.active ? '' : `<span class="role-badge st-stopped">${escapeHtml(t('st.stopped'))}</span>`}
@@ -6651,7 +6668,7 @@ function fmtHM(hm){
 }
 function workHoursLabel(wh){
   if(!wh || !wh.from) return '';
-  const days = wh.days && wh.days.length && wh.days.length < 7 ? ' · ' + WH_DAYS.filter(d => wh.days.includes(d)).map(d => t('wh.d' + d)).join(LANG === 'ar' ? '، ' : ', ') : '';
+  const days = wh.days && wh.days.length && wh.days.length < 7 ? (sep()) + WH_DAYS.filter(d => wh.days.includes(d)).map(d => t('wh.d' + d)).join(LANG === 'ar' ? '، ' : ', ') : '';
   return `${fmtHM(wh.from)} ${rarr()} ${fmtHM(wh.to)}${days}`;
 }
 function offHoursText(wh){
@@ -6687,8 +6704,8 @@ function staffDetailsHtml(s){
         <div class="field"><label>${escapeHtml(t('st.department'))}</label><select name="department" required>${deptOptionsHtml(s.department || guessPosition(s.jobTitle).department)}</select>
           ${!s.department && s.jobTitle ? `<div class="role-note">${escapeHtml(t('st.oldTitle').replace('{t}', s.jobTitle))}</div>` : ''}</div>
         <div class="field"><label>${escapeHtml(t('st.level'))}</label><select name="level" required>${levelOptionsHtml(s.level || guessPosition(s.jobTitle).level)}</select></div>
-        <div class="field"><label>${escapeHtml(t('portal.email'))}</label><input name="email" type="email" value="${escapeAttr(s.email || '')}" required></div>
-        <div class="field"><label>${escapeHtml(t('portal.phone'))}</label><input name="phone" value="${escapeAttr(s.phone || '')}" required></div>
+        <div class="field"><label>${escapeHtml(t('portal.email'))}</label><input name="email" type="email" dir="ltr" value="${escapeAttr(s.email || '')}" required></div>
+        <div class="field"><label>${escapeHtml(t('portal.phone'))}</label><input name="phone" dir="ltr" inputmode="tel" value="${escapeAttr(s.phone || '')}" required></div>
         <div class="field"><label>${escapeHtml(t('portal.address'))}</label><input name="address" value="${escapeAttr(s.address || '')}"></div>
         <div class="field"><label>${escapeHtml(t('st.newPassword'))}</label><input name="password" type="password" autocomplete="new-password" placeholder="${escapeAttr(t('st.newPasswordPh'))}"></div>
       </div>
@@ -6843,6 +6860,31 @@ const WA = {
 };
 
 /* ---------- Database backups (Admin) ---------- */
+/* ---- Security log (Admin) ---- */
+let auditKind = '';
+const AUDIT_KINDS = ['', 'login', 'password', 'staff', 'data'];
+async function renderAudit(kind){
+  if(kind !== undefined) auditKind = kind;
+  const box = document.getElementById('auditList'), filter = document.getElementById('auditFilter');
+  if(!box || !isAdminUser()) return;
+  filter.innerHTML = AUDIT_KINDS.map(k => `<button type="button" class="small-btn ${k === auditKind ? 'ct-primary' : ''}" onclick="renderAudit('${k}')">${escapeHtml(t('au.k.' + (k || 'all')))}</button>`).join('');
+  let rows;
+  try{ rows = await apiFetch('/audit' + (auditKind ? '?kind=' + auditKind : '')); }
+  catch(err){ box.innerHTML = `<p class="auth-error">${escapeHtml(err.message)}</p>`; return; }
+  if(!rows.length){ box.innerHTML = `<p class="empty-state">${escapeHtml(t('au.none'))}</p>`; return; }
+  const when = (d) => new Date(d).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const bad = (a) => /^login\.(fail|locked|offHours)$/.test(a);
+  box.innerHTML = `<div class="au-wrap"><table class="pay-list au-table">
+    <thead><tr><th>${escapeHtml(t('au.when'))}</th><th>${escapeHtml(t('au.what'))}</th><th>${escapeHtml(t('au.who'))}</th><th>${escapeHtml(t('au.target'))}</th><th>${escapeHtml(t('au.detail'))}</th><th>${escapeHtml(t('au.ip'))}</th></tr></thead>
+    <tbody>${rows.map(r => `<tr class="${bad(r.action) ? 'au-bad' : ''}">
+      <td class="mono">${escapeHtml(when(r.at))}</td>
+      <td>${escapeHtml(t('au.a.' + r.action) !== 'au.a.' + r.action ? t('au.a.' + r.action) : r.action)}</td>
+      <td><bdi>${escapeHtml(r.by || '—')}</bdi></td>
+      <td><bdi>${escapeHtml(r.target || '—')}</bdi></td>
+      <td><bdi>${escapeHtml(r.detail || '')}</bdi></td>
+      <td class="mono ct-muted"><bdi>${escapeHtml(r.ip || '')}</bdi></td></tr>`).join('')}</tbody></table></div>`;
+}
+
 async function renderBackups(){
   const box = document.getElementById('backupList');
   if(!box || !canPower('backups')) return;
@@ -6914,7 +6956,7 @@ async function refreshAlerts(){
   Object.entries(ALERT_TABS).forEach(([tab, keys]) => {
     const n = keys.reduce((sum, k) => sum + (a[k] || 0), 0);
     total += n;
-    setTabBadge(tab, n, keys.filter(k => a[k]).map(k => t('al.' + k).replace('{n}', localizeNumber(a[k]))).join(' · '));
+    setTabBadge(tab, n, keys.filter(k => a[k]).map(k => t('al.' + k).replace('{n}', localizeNumber(a[k]))).join((sep())));
   });
   document.title = (total ? `(${total}) ` : '') + BASE_TITLE;
 }
@@ -6969,7 +7011,7 @@ function openForgotPassword(){
     <h3>${ico('key')} ${escapeHtml(t('fp.title'))}</h3>
     <p class="role-note">${escapeHtml(t('fp.hint'))}</p>
     <form onsubmit="return sendForgotPassword(event)">
-      <div class="field"><label>${escapeHtml(t('portal.email'))}</label><input type="email" name="email" required autocomplete="email"></div>
+      <div class="field"><label>${escapeHtml(t('portal.email'))}</label><input type="email" name="email" dir="ltr" required autocomplete="email"></div>
       <div class="ct-form-actions"><button type="submit" class="btn btn-primary">${escapeHtml(t('fp.send'))}</button><span class="auth-error fp-msg" style="margin:0;"></span></div>
     </form>`;
 }
@@ -7018,6 +7060,8 @@ function escapeHtml(str){
   return String(str ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function escapeAttr(str){ return escapeHtml(str); }
+// "@username" kept in one piece, with the @ in front, also inside Arabic text.
+function atUser(u){ return `<bdi dir="ltr">@${escapeHtml(u)}</bdi>`; }
 
 /* ============================================================
    REFRESH KEEPS THE PLACE — the open page (website or dashboard), the staff tab and the scroll
@@ -7194,7 +7238,7 @@ function pushDeviceLabel(){
   const ua = navigator.userAgent;
   const os = /Android/.test(ua) ? 'Android' : isIOS() ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Device';
   const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
-  return [os, br].filter(Boolean).join(' · ');
+  return [os, br].filter(Boolean).join((sep()));
 }
 function b64ToBytes(s){
   const pad = '='.repeat((4 - s.length % 4) % 4);
@@ -7296,7 +7340,7 @@ function privateRoomHtml(b){
     const a = b.roomPlan && b.roomPlan[city];
     if(!a || !a.some(n => n > 0)) return '';
     const parts = a.map((n, i) => n ? t('rm.planLine').replace('{n}', localizeNumber(n)).replace('{b}', localizeNumber(i + 1)) : '').filter(Boolean);
-    return `<span>${escapeHtml(HOTEL_ICON[city] + ' ' + t('city.' + city))}: ${escapeHtml(parts.join(' · '))}</span>`;
+    return `<span>${escapeHtml(HOTEL_ICON[city] + ' ' + t('city.' + city))}: ${escapeHtml(parts.join((sep())))}</span>`;
   }).filter(Boolean);
   const hotels = hotelNamesHtml(hotelNamesOf(b));
   return `
@@ -7408,7 +7452,7 @@ async function renderMyPlaceRequests(){
       <h3>${ico('mail')} ${escapeHtml(t('preq.mineTitle'))}</h3>
       ${list.map(r => `<div class="preq-row">
         <div><b>${escapeHtml(r.destination)}</b> <span class="ct-muted">${fmtDate(r.start)}</span>
-          <div class="ct-muted">${escapeHtml(preqWhat(r))}${r.clientName ? ' · <bdi>' + escapeHtml(r.clientName) + '</bdi>' : ''}</div>
+          <div class="ct-muted">${escapeHtml(preqWhat(r))}${r.clientName ? (sep() + '<bdi>') + escapeHtml(r.clientName) + '</bdi>' : ''}</div>
           ${r.reply ? `<div class="preq-reply">${ico('chat')} <span dir="auto">${escapeHtml(r.reply)}</span></div>` : ''}</div>
         <span class="badge ${r.status === 'done' ? 'badge-active' : r.status === 'declined' ? 'badge-done' : 'badge-upcoming'}">${escapeHtml(t('preq.st.' + r.status))}</span>
       </div>`).join('')}
@@ -7435,10 +7479,10 @@ async function renderPlaceRequests(){
   box.innerHTML = list.length ? list.map(r => `
     <div class="preq-item" id="preq-${escapeAttr(r._id)}">
       <div class="preq-main">
-        <div><b>${escapeHtml(r.destination)}</b> <span class="ct-muted">${fmtDate(r.start)} · ${escapeHtml(t('preq.leftN').replace('{n}', localizeNumber(Math.max(0, r.seatsLeft || 0))))}</span></div>
+        <div><b>${escapeHtml(r.destination)}</b> <span class="ct-muted">${fmtDate(r.start)}${sep()}${escapeHtml(t('preq.leftN').replace('{n}', localizeNumber(Math.max(0, r.seatsLeft || 0))))}</span></div>
         <div class="preq-what">${r.kind === 'room' ? '' : ''} ${escapeHtml(preqWhat(r))}</div>
-        <div class="ct-muted">${escapeHtml(t('preq.by').replace('{u}', '@' + r.requestedBy))} · ${fmtDate((r.createdAt || '').slice(0, 10))}
-          ${r.contractNo ? ` · <button class="rp-link mono" onclick="openContract(${jsArg(r.contractNo)})">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}</button>` : ''}${r.clientName ? ' · <bdi>' + escapeHtml(r.clientName) + '</bdi>' : ''}</div>
+        <div class="ct-muted">${escapeHtml(t('preq.by').replace('{u}', '@' + r.requestedBy))}${sep()}${fmtDate((r.createdAt || '').slice(0, 10))}
+          ${r.contractNo ? `${sep()}<button class="rp-link mono" onclick="openContract(${jsArg(r.contractNo)})">${escapeHtml(t('ct.col.no'))} ${escapeHtml(r.contractNo)}</button>` : ''}${r.clientName ? (sep() + '<bdi>') + escapeHtml(r.clientName) + '</bdi>' : ''}</div>
         ${r.note ? `<p class="bk-note" dir="auto">${escapeHtml(r.note)}</p>` : ''}
       </div>
       <div class="preq-actions">
@@ -7561,7 +7605,7 @@ function contractCancelHtml(c, comp, { row, table, txt }){
         row(t('cx.usedNightsCost'), fmtMoney(x.usedNightsCost || 0)),
         row(t('cx.refund'), `<b class="cx-refund">${fmtMoney(x.refunded || 0)}</b>`),
         ...(x.bookingsCancelled ? [row(t('cx.bookingsCancelled'), fmtNum(x.bookingsCancelled))] : []),
-        row(t('cx.by'), x.by ? `<span class="ct-muted">@${escapeHtml(x.by)}</span>` : '')
+        row(t('cx.by'), x.by ? `<span class="ct-muted">${atUser(x.by)}</span>` : '')
       ]).replace('cd-block', 'cd-block cd-block-cancel')}
       ${fromSite ? '' : `<p class="cd-meta">${escapeHtml(t('cx.fromSheet'))}</p>`}
       ${isAdminUser() ? `<button type="button" class="small-btn" onclick="undoContractCancel(${jsArg(c.contractNo)})">↩ ${escapeHtml(t('cx.undo'))}</button>` : ''}`;
@@ -7607,7 +7651,7 @@ async function loadCancelInfo(contractNo){
     const paidEl = document.getElementById('cxPaid');
     if(paidEl && Number(paidEl.dataset.paid) !== info.totalPaid){ paidEl.dataset.paid = info.totalPaid; paidEl.innerHTML = fmtMoney(info.totalPaid); cxUpdateRefund(); }
     box.innerHTML = info.bookings.length
-      ? `<b class="cx-warn">${ico('alert')} ${escapeHtml(t('cx.bookingsWarn'))}</b><ul>${info.bookings.map(b => `<li><bdi>${escapeHtml(b.destination || '')}</bdi> · ${fmtDate(b.start)} → ${fmtDate(b.end)} · ${ico('user')} ${fmtNum(b.seats || 1)}</li>`).join('')}</ul>`
+      ? `<b class="cx-warn">${ico('alert')} ${escapeHtml(t('cx.bookingsWarn'))}</b><ul>${info.bookings.map(b => `<li><bdi>${escapeHtml(b.destination || '')}</bdi>${sep()}${fmtDate(b.start)} → ${fmtDate(b.end)}${sep()}${ico('user')} ${fmtNum(b.seats || 1)}</li>`).join('')}</ul>`
       : `<span class="cd-meta">${escapeHtml(t('cx.noBookings'))}</span>`;
   }catch(err){ box.innerHTML = `<span class="ct-neg">${escapeHtml(err.message)}</span>`; }
 }
@@ -7682,7 +7726,7 @@ async function renderBellPanel(){
     ${newest.length ? newest.slice(0, 8).map(r => `
       <button type="button" class="nb-row ${bellSeenAt && String(r.createdAt) > bellSeenAt ? 'is-new' : ''}" onclick="openBookingRequests(${jsArg(r._id)})">
         <b><bdi>${escapeHtml(r.clientName || '')}</bdi> — ${escapeHtml(r.destination || '')}</b>
-        <span>${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)} · ${escapeHtml(t('nb.seats').replace('{n}', localizeNumber(r.seats || 1)))} · ${ago(r.createdAt)}</span>
+        <span>${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}${sep()}${escapeHtml(t('nb.seats').replace('{n}', localizeNumber(r.seats || 1)))}${sep()}${ago(r.createdAt)}</span>
       </button>`).join('') : `<p class="nb-empty">${escapeHtml(t('nb.none'))}</p>`}
     ${newest.length ? `<button type="button" class="btn btn-primary" onclick="openBookingRequests()">${escapeHtml(t('nb.openAll'))}</button>` : ''}`;
 }
@@ -7770,7 +7814,7 @@ function ncSameRender(){
           <span class="mono ns-no">${escapeHtml(localizeNumber(x.contractNo))}</span>
           <bdi class="ns-name">${escapeHtml(x.client.name || '—')}</bdi>
           ${x.by.map(tag).join('')}
-          <span class="ns-acc">${x.account ? `@${escapeHtml(x.account.username)}` : `<span class="ct-muted">${escapeHtml(t('ns.noAccount'))}</span>`}</span>
+          <span class="ns-acc">${x.account ? `${atUser(x.account.username)}` : `<span class="ct-muted">${escapeHtml(t('ns.noAccount'))}</span>`}</span>
         </div>
         <button type="button" class="small-btn" onclick="ncUseClient(${i})">⤵ ${escapeHtml(t('ns.useDetails'))}</button>
       </li>`).join('')}</ul>
@@ -7778,7 +7822,7 @@ function ncSameRender(){
       <div class="ns-link">
         <b>${escapeHtml(t('ns.linkQ'))}</b>
         ${accounts.map(a => `<label class="ns-opt"><input type="radio" name="ncLinkTo" value="${escapeAttr(a.username)}" ${ncSame.link === a.username ? 'checked' : ''} onchange="ncSame.link = this.value; ncSame.chosen = true">
-          ${escapeHtml(t('ns.linkTo'))} <b>@${escapeHtml(a.username)}</b> <bdi class="ct-muted">(${escapeHtml(a.name || '')})</bdi></label>`).join('')}
+          ${escapeHtml(t('ns.linkTo'))} <b>${atUser(a.username)}</b> <bdi class="ct-muted">(${escapeHtml(a.name || '')})</bdi></label>`).join('')}
         <label class="ns-opt"><input type="radio" name="ncLinkTo" value="" ${!ncSame.link ? 'checked' : ''} onchange="ncSame.link = ''; ncSame.chosen = true"> ${escapeHtml(t('ns.noLink'))}</label>
         <p class="cd-meta" style="margin:4px 0 0;">${escapeHtml(t('ns.linkHint'))}</p>
       </div>` : ''}`;
@@ -8047,7 +8091,7 @@ const STAFF_LEVELS = ['manager', 'employee'];
 // "Sales · Manager" in the site's language; older employees: the title typed before.
 function staffPosition(s){
   if(!s) return '';
-  if(s.department && s.level) return t('dept.' + s.department) + ' · ' + t('lvl.' + s.level);
+  if(s.department && s.level) return t('dept.' + s.department) + (sep()) + t('lvl.' + s.level);
   return s.jobTitle || '';
 }
 // Older typed titles: a best guess to pre-fill the lists (the Admin confirms by saving).
@@ -8097,7 +8141,7 @@ async function renderTripLive(){
   const today = new Date().toLocaleDateString('en-CA');
   const now = trips.filter(x => x.start <= today && x.end >= today);
   if(!tlTripId || !trips.some(x => x._id === tlTripId)) tlTripId = (now[0] || trips.find(x => x.start >= today) || trips[trips.length - 1] || {})._id || '';
-  const opt = (x) => `<option value="${escapeAttr(x._id)}" ${x._id === tlTripId ? 'selected' : ''}>${x.start <= today && x.end >= today ? '' : ''}${escapeHtml(loc(x.destination))}${x.tripNo ? ' #' + escapeHtml(x.tripNo) : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · ${localizeNumber(x.people)}${x.scheduled ? ' · ' + localizeNumber(x.scheduled) : ''}</option>`;
+  const opt = (x) => `<option value="${escapeAttr(x._id)}" ${x._id === tlTripId ? 'selected' : ''}>${x.start <= today && x.end >= today ? '' : ''}${escapeHtml(loc(x.destination))}${x.tripNo ? ' ⁦#' + escapeHtml(x.tripNo) + '⁩' : ''}${sep()}${fmtDate(x.start)} ${rarr()} ${fmtDate(x.end)}${sep()}${localizeNumber(x.people)}${x.scheduled ? (sep()) + localizeNumber(x.scheduled) : ''}</option>`;
   sel.innerHTML = trips.length ? trips.map(opt).join('') : `<option value="">${escapeHtml(t('tl.noTrips'))}</option>`;
   if(tlTripId) tlOpen(tlTripId); else document.getElementById('tlBody').innerHTML = '';
 }
@@ -8159,10 +8203,10 @@ async function tlOpen(id){
 function tlItem(u, waiting){
   const what = u.kind === 'status' ? `<b>${ico('bus')} ${escapeHtml(tlLabel(u) || t('tl.kStatus'))}</b>${u.text ? ` <span dir="auto">— ${escapeHtml(u.text)}</span>` : ''}` : `<b>${ico('mail')}</b> <span dir="auto">${escapeHtml(u.text || '')}</span>`;
   const meta = waiting
-    ? `${escapeHtml(tlTime(u.sendAt))}${u.state === 'sending' ? ' · ' + escapeHtml(t('tl.sending')) : ''}`
-    : `${escapeHtml(tlTime(u.sentAt))} · ${escapeHtml(t('tl.reached').replace('{a}', localizeNumber(u.sentTo || 0)).replace('{d}', localizeNumber(u.devices || 0)))}`;
+    ? `${escapeHtml(tlTime(u.sendAt))}${u.state === 'sending' ? (sep()) + escapeHtml(t('tl.sending')) : ''}`
+    : `${escapeHtml(tlTime(u.sentAt))}${sep()}${escapeHtml(t('tl.reached').replace('{a}', localizeNumber(u.sentTo || 0)).replace('{d}', localizeNumber(u.devices || 0)))}`;
   return `<li class="tl-item ${waiting ? 'is-waiting' : ''}"><div class="tl-what">${what}</div>
-    <div class="tl-meta ct-muted">${meta}${u.byName || u.by ? ' · ' + escapeHtml(u.byName || '@' + u.by) : ''}</div>
+    <div class="tl-meta ct-muted">${meta}${u.byName || u.by ? (sep()) + escapeHtml(u.byName || '@' + u.by) : ''}</div>
     ${u.state === 'sending' ? '' : `<button type="button" class="tl-del" title="${escapeAttr(t(waiting ? 'tl.cancel' : 'tl.remove'))}" onclick="tlDelete(${jsArg(u._id)}, ${waiting})">${waiting ? escapeHtml(t('tl.cancel')) : '×'}</button>`}</li>`;
 }
 function tlGuideRow(g){
@@ -8228,7 +8272,7 @@ async function renderTripLiveList(){
     const trips = await apiFetch('/trip-live');
     const sel = document.getElementById('tlTrip');
     const today = new Date().toLocaleDateString('en-CA');
-    [...sel.options].forEach(o => { const x = trips.find(tr => tr._id === o.value); if(x) o.textContent = `${x.start <= today && x.end >= today ? '' : ''}${loc(x.destination)}${x.tripNo ? ' #' + x.tripNo : ''} · ${fmtDate(x.start)} → ${fmtDate(x.end)} · ${localizeNumber(x.people)}${x.scheduled ? ' · ' + localizeNumber(x.scheduled) : ''}`; });
+    [...sel.options].forEach(o => { const x = trips.find(tr => tr._id === o.value); if(x) o.textContent = `${x.start <= today && x.end >= today ? '' : ''}${loc(x.destination)}${x.tripNo ? ' ⁦#' + x.tripNo + '⁩' : ''}${sep()}${fmtDate(x.start)} ${rarr()} ${fmtDate(x.end)}${sep()}${localizeNumber(x.people)}${x.scheduled ? (sep()) + localizeNumber(x.scheduled) : ''}`; });
   }catch(e){}
 }
 async function tlDelete(id, waiting){

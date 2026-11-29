@@ -9,7 +9,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // A trip as sent to the browser, with the nights it uses worked out.
 const view = (s) => {
-  const { extraPrices, ...o } = s.toObject ? s.toObject() : s; // trip prices are staff only
+  // Trip prices are staff only. Tour guides' names and phones go only to clients booked on the trip
+  // (/api/me/trip-now) and to staff (/api/trip-live), never to this public list.
+  const { extraPrices, guides, ...o } = s.toObject ? s.toObject() : s;
   return { ...o, tripNights: Schedule.tripNights(o) }; // hotels are chosen on each booking, not on the trip
 };
 

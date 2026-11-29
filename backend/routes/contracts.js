@@ -513,6 +513,7 @@ router.post('/import', need('import'), (req, res, next) => {
   const dryRun = req.query.dryRun === 'true' || req.query.dryRun === '1';
   try {
     const report = await importContracts(req.file.buffer, { dryRun });
+    if (!dryRun) require('../lib/audit').audit(req, 'contracts.import', { detail: (() => { const n = (v) => (Array.isArray(v) ? v.length : Number(v) || 0); return `${n(report.toCreate)} new, ${n(report.toUpdate)} updated`; })() });
     res.json(report);
   } catch (err) {
     res.status(400).json({ error: 'Could not read that file: ' + err.message });
@@ -576,6 +577,7 @@ router.get('/export', need('export'), wrap(async (req, res) => {
   const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="contracts-${today}.xlsx"`);
+  require('../lib/audit').audit(req, 'contracts.export', { detail: `${rows.length} contracts` });
   res.send(buf);
 }));
 
@@ -913,6 +915,7 @@ router.post('/logins/bulk', requireRole('admin'), wrap(async (req, res) => {
     .then((out) => {
       job.file = bulkExcel(out.rows); job.created = out.created; job.reset = out.reset; job.accounts = out.rows.length;
       console.log(`[login] @${job.by} created ${out.created} client logins (${out.reset} new passwords)`); // no names or passwords in logs
+      require('../lib/audit').audit(req, 'client.loginsBulk', { by: job.by, detail: `${out.created} created, ${out.reset} new passwords` });
     })
     .catch((err) => { job.error = err.message; console.error('[login] bulk failed:', err.message); })
     .finally(() => { job.finished = true; setTimeout(() => loginJobs.delete(id), 60 * 60 * 1000); });
@@ -930,6 +933,7 @@ router.get('/logins/bulk/:id/file', requireRole('admin'), (req, res) => {
   if (!j || !j.file) return res.status(404).json({ error: 'The file is no longer available (kept for one hour). Make new passwords to get a new list.' });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="client-logins-${new Date().toLocaleDateString('en-CA')}.xlsx"`);
+  require('../lib/audit').audit(req, 'client.loginsFile', { detail: 'downloaded the list of temporary passwords' });
   res.send(j.file);
 });
 

@@ -96,8 +96,8 @@
     <div class="field" id="setPhotoBox"></div>
     <form onsubmit="return saveMyProfile(event)">
       <div class="field"><label data-i18n="portal.fullname">Full name</label><input type="text" id="set-name" required></div>
-      <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="set-email" required></div>
-      <div class="field"><label data-i18n="portal.phone">Phone number</label><input type="tel" id="set-phone" required></div>
+      <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="set-email" dir="ltr" required></div>
+      <div class="field"><label data-i18n="portal.phone">Phone number</label><input type="tel" id="set-phone" dir="ltr" required></div>
       <div class="field"><label data-i18n="portal.address">Address</label><input type="text" id="set-address" required></div>
       <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;" data-i18n="settings.saveProfile">Save Changes</button>
       <div class="auth-error" id="settingsProfileMsg"></div>
@@ -323,9 +323,9 @@
         <h2 data-i18n="contact.heading">Let's plan something</h2>
         <p data-i18n="contact.sub">Tell us where you'd like to go — a consultant replies within one business day.</p>
         <ul class="contact-info-list">
-          <li><span><span class="ci-label" data-i18n="contact.phone">Phone</span><a href="tel:+201033221266">+20 103 322 1266</a></span></li>
-          <li><span><span class="ci-label" data-i18n="contact.whatsapp">WhatsApp</span><a href="https://wa.me/201033221266" target="_blank" rel="noopener">+20 103 322 1266</a></span></li>
-          <li><span><span class="ci-label" data-i18n="contact.email">Email</span><a href="mailto:info@fourferrets.net">info@fourferrets.net</a></span></li>
+          <li><span><span class="ci-label" data-i18n="contact.phone">Phone</span><a href="tel:+201033221266" dir="ltr">+20 103 322 1266</a></span></li>
+          <li><span><span class="ci-label" data-i18n="contact.whatsapp">WhatsApp</span><a href="https://wa.me/201033221266" target="_blank" rel="noopener" dir="ltr">+20 103 322 1266</a></span></li>
+          <li><span><span class="ci-label" data-i18n="contact.email">Email</span><a href="mailto:info@fourferrets.net" dir="ltr">info@fourferrets.net</a></span></li>
           <li><span><span class="ci-label" data-i18n="contact.headoffice">Head office</span><span data-i18n="contact.headofficeAddr">2 Mohsen Roshdy St., Nasr City, Cairo</span></span></li>
         </ul>
         <div class="social-row">
@@ -336,8 +336,8 @@
       </div>
       <form id="contactForm" onsubmit="return submitContactForm(event)">
         <div class="field"><label data-i18n="contact.formName">Full name</label><input type="text" id="cf-name" required></div>
-        <div class="field"><label data-i18n="contact.formEmail">Email</label><input type="email" id="cf-email" required></div>
-        <div class="field"><label data-i18n="contact.formPhone">Phone</label><input type="tel" id="cf-phone"></div>
+        <div class="field"><label data-i18n="contact.formEmail">Email</label><input type="email" id="cf-email" dir="ltr" required></div>
+        <div class="field"><label data-i18n="contact.formPhone">Phone</label><input type="tel" id="cf-phone" dir="ltr"></div>
         <div class="field"><label data-i18n="contact.formMessage">Message</label><textarea id="cf-message" rows="4" required data-i18n-placeholder="contact.formPlaceholder" placeholder="Tell us about the trip you're dreaming of..."></textarea></div>
         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; border-radius:2px;" data-i18n="contact.formSend">Send Message</button>
         <div class="form-msg" id="cfMsg"></div>
@@ -369,7 +369,7 @@
 
         <div class="auth-panel active" id="panelLogin">
           <form onsubmit="return handleLogin(event)">
-            <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="li-username" required autocomplete="username"></div>
+            <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="li-username" dir="ltr" required autocomplete="username"></div>
             <div class="field"><label data-i18n="portal.password">Password</label><input type="password" id="li-password" required autocomplete="current-password"></div>
             <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;" data-i18n="portal.loginBtn">Log In</button>
             <div class="auth-error" id="loginError"></div>
@@ -381,14 +381,14 @@
         <div class="auth-panel" id="panelSignup">
           <form onsubmit="return handleSignup(event)">
             <div class="field"><label data-i18n="portal.fullname">Full name</label><input type="text" id="su-name" required></div>
-            <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="su-username" required></div>
+            <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="su-username" dir="ltr" required></div>
             <div class="field">
               <label data-i18n="portal.password">Password</label>
               <input type="password" id="su-password" required minlength="8">
               <div class="role-note" data-i18n="portal.passwordHint">At least 8 characters, with uppercase, lowercase, a number and a special character.</div>
             </div>
-            <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="su-email" required></div>
-            <div class="field"><label data-i18n="portal.phone">Phone number</label><input type="tel" id="su-phone" required></div>
+            <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="su-email" dir="ltr" required></div>
+            <div class="field"><label data-i18n="portal.phone">Phone number</label><input type="tel" id="su-phone" dir="ltr" required></div>
             <div class="field"><label data-i18n="portal.address">Address</label><input type="text" id="su-address" required></div>
             <p class="role-note" data-i18n="portal.clientOnlyNote">Sign-up is for clients. Four Ferrets staff accounts are created by the Admin.</p>
             <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;" data-i18n="portal.signupBtn">Create Account</button>
@@ -435,7 +435,7 @@
     <!-- STAFF PORTAL: the Admin and every employee. Each tab shows only for those with the access
          (set per employee by the Admin in the Staff tab). -->
     <div id="portal-admin" class="hidden">
-      <div class="admin-tabs">
+      <nav class="admin-tabs" aria-label="Dashboard sections" data-i18n-aria="portal.sections">
         <button class="admin-tab hidden" id="tabBtn-clients" onclick="switchAdminTab('clients')"><i data-ico="users"></i><span class="admin-tab-label" data-i18n="admin.tabClients">Client Users</span></button>
         <button class="admin-tab hidden" id="tabBtn-contracts" onclick="switchAdminTab('contracts')"><i data-ico="note"></i><span class="admin-tab-label" data-i18n="admin.tabContracts">Contracts</span></button>
         <button class="admin-tab hidden" id="tabBtn-chat" onclick="switchAdminTab('chat')"><i data-ico="chat"></i><span class="admin-tab-label" data-i18n="support.conversations">Conversations</span></button>
@@ -447,7 +447,7 @@
         <button class="admin-tab hidden" id="tabBtn-hajj" onclick="switchAdminTab('hajj')"><i data-ico="landmark"></i><span class="admin-tab-label" data-i18n="hj.tab">Hajj</span></button>
         <button class="admin-tab hidden" id="tabBtn-reports" onclick="switchAdminTab('reports')"><i data-ico="chart"></i><span class="admin-tab-label" data-i18n="rp.tab">Reports</span></button>
         <button class="admin-tab hidden" id="tabBtn-staff" onclick="switchAdminTab('staff')"><i data-ico="idcard"></i><span class="admin-tab-label" data-i18n="admin.tabStaff">Staff</span></button>
-      </div>
+      </nav>
       <div class="dash-card hidden" id="staffNoAccess">
         <p class="empty-state" data-i18n="st.noAccess">Your account doesn't have any access yet. Ask the Admin to give you access.</p>
       </div>
@@ -808,14 +808,14 @@
               <div class="field"><label data-i18n="portal.fullname">Full name</label><input type="text" id="hr-name" required></div>
               <div class="field"><label data-i18n="st.department">Department</label><select id="hr-dept" class="st-dept-select" required></select></div>
               <div class="field"><label data-i18n="st.level">Level</label><select id="hr-level" class="st-level-select" required></select></div>
-              <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="hr-username" required pattern="[A-Za-z0-9._\-]{3,30}" autocomplete="off"></div>
+              <div class="field"><label data-i18n="portal.username">Username</label><input type="text" id="hr-username" dir="ltr" required pattern="[A-Za-z0-9._\-]{3,30}" autocomplete="off"></div>
               <div class="field">
                 <label data-i18n="portal.password">Password</label>
                 <input type="password" id="hr-password" required minlength="8" autocomplete="new-password">
                 <div class="role-note" data-i18n="portal.passwordHint">At least 8 characters, with uppercase, lowercase, a number and a special character.</div>
               </div>
-              <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="hr-email" required></div>
-              <div class="field"><label data-i18n="portal.phone">Phone number</label><input type="tel" id="hr-phone" required></div>
+              <div class="field"><label data-i18n="portal.email">Email</label><input type="email" id="hr-email" dir="ltr" required></div>
+              <div class="field"><label data-i18n="portal.phone">Phone number</label><input type="tel" id="hr-phone" dir="ltr" required></div>
             </div>
             <h4 class="st-access-title" data-i18n="wh.title">Working hours</h4>
             <p class="role-note" data-i18n="wh.hint" style="margin:-4px 0 10px;">Outside these hours this person can't log in or see the system. Leave the times empty for any time.</p>
@@ -833,6 +833,14 @@
           <p class="role-note" data-i18n="bu.hint" style="margin-bottom:16px;">A copy of the whole database is saved automatically every day (the last 30 are kept, encrypted). Download one now and then and keep it somewhere safe.</p>
           <div class="ct-form-actions" style="margin:0 0 12px;"><button type="button" class="btn btn-primary" data-i18n="bu.now" onclick="backupNow(this)">Back up now</button><span class="da-msg" id="backupMsg"></span></div>
           <div id="backupList"></div>
+        </div>
+
+        <!-- Admin only: security log (failed logins, password and access changes, exports, backups) -->
+        <div class="dash-card hidden" id="auditCard" style="margin-top:26px;">
+          <h3><i data-ico="lock"></i> <span data-i18n="au.title">Security log</span></h3>
+          <p class="role-note" data-i18n="au.hint" style="margin-bottom:12px;">Logins, wrong passwords, password and access changes, exports and backups. Kept for one year. Times are Egypt time.</p>
+          <div class="au-filter" id="auditFilter"></div>
+          <div id="auditList"></div>
         </div>
 
         <!-- Admin only: the hotels in Makkah and Madinah (bookings and rooms choose from them) -->

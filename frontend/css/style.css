@@ -424,7 +424,7 @@ html[dir="rtl"] .admin-tab{font-family:var(--sans-ar); text-transform:none;}
 .support-panel.active{display:block;}
 .support-panel.two-col.active{display:grid;}
 .two-col{display:grid; grid-template-columns:1fr 1.4fr; gap:26px;}
-.mini-list{display:grid; gap:10px; max-height:420px; overflow-y:auto; padding-right:6px;}
+.mini-list{display:grid; gap:10px; max-height:420px; overflow-y:auto; padding-inline-end:6px;}
 .mini-row{display:flex; justify-content:space-between; align-items:center; padding:11px 14px; background:var(--parchment); border-radius:4px; border:1px solid var(--line); font-size:0.9rem; gap:10px;}
 .mini-row.selected{border-color:var(--red); background:rgba(163,31,46,0.06);}
 .mini-row button{background:none;border:none;font-family:var(--sans);font-size:0.72rem;color:var(--red);text-transform:none; flex-shrink:0;}
@@ -2402,7 +2402,7 @@ html[dir="rtl"] footer, html[dir="rtl"] footer *{font-family:var(--sans-ar);}
 /* ---- scrolling lists in the staff screens (departures and the like): thin quiet scrollbar,
        one font for the dates, a soft fade so a cut row reads as "more below" ---- */
 .mini-list{
-  max-height:560px; gap:8px; padding:2px 8px 24px 2px;
+  max-height:560px; gap:8px; padding-block:2px 24px; padding-inline:2px 8px; align-content:start;
   scrollbar-width:thin; scrollbar-color:rgba(60,50,40,.22) transparent;
   -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
           mask-image:linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
@@ -2452,3 +2452,11 @@ html[dir="rtl"] footer, html[dir="rtl"] footer *{font-family:var(--sans-ar);}
   .admin-tabs .admin-tab.hidden{display:none;}
   .admin-tabs .admin-tab .tab-badge{margin-inline-start:auto;}
 }
+
+/* Security log (Staff tab, Admin) */
+.au-filter{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px;}
+.au-wrap{max-height:480px; overflow:auto; border:1px solid var(--line-soft); border-radius:var(--r-md);}
+.au-table{width:100%; font-size:.84rem; font-variant-numeric:tabular-nums;}
+.au-table th{position:sticky; top:0; background:#fffdf8; z-index:1;}
+.au-table td{vertical-align:top;}
+.au-table tr.au-bad td:nth-child(2){color:var(--red); font-weight:500;}

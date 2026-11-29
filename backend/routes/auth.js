@@ -5,6 +5,7 @@ const User = require('../models/User');
 const { setSessionCookie, clearSessionCookie, authLimit } = require('../lib/security');
 
 const router = express.Router();
+const { audit } = require('../lib/audit'); // security log (Admin: Staff tab)
 // Logging in, signing up and password resets: limited per network address (stops guessing).
 router.use(['/login', '/signup', '/forgot', '/reset', '/session'], authLimit);
 
@@ -21,7 +22,8 @@ const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule
 
 function signToken(user) {
   return jwt.sign(
-    { username: user.username, role: user.role, name: user.name, position: user.jobTitle || undefined, department: user.department || undefined, level: user.level || undefined },
+    { username: user.username, role: user.role, name: user.name, position: user.jobTitle || undefined, department: user.department || undefined, level: user.level || undefined,
+      tv: user.tokenVersion || 0 }, // password version: a changed password ends older logins
     process.env.JWT_SECRET,
     { expiresIn: '30d' }
   );
@@ -55,6 +57,24 @@ function sameText(a, b) {
   const h = (s) => require('crypto').createHash('sha256').update(String(s)).digest();
   return require('crypto').timingSafeEqual(h(a), h(b));
 }
+// Over a whole day, one username (not the built-in Admin) gets at most 50 wrong tries from all
+// networks together, then it's locked until the day is over (stops slow guessing from many places).
+const dayFails = new Map(); // username → { n, since }
+const DAY_MS = 24 * 60 * 60 * 1000, DAY_MAX = 50;
+function dayLocked(uname) {
+  const f = dayFails.get(uname);
+  if (f && Date.now() - f.since > DAY_MS) { dayFails.delete(uname); return false; }
+  return !!(f && f.n >= DAY_MAX);
+}
+function noteDayFail(uname) {
+  const f = dayFails.get(uname) || { n: 0, since: Date.now() };
+  f.n += 1;
+  dayFails.set(uname, f);
+}
+// Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
+// (the answer time doesn't tell which usernames exist).
+const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-' + Date.now(), 10);
+
 function noteFail(uname) {
   const f = loginFails.get(uname) || { n: 0 };
   f.n += 1;
@@ -120,44 +140,59 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Username and password are required.' });
     }
     const uname = String(username).trim().toLowerCase();
-    // The built-in Admin: wrong tries lock only the network they come from, so a stranger
-    // guessing can't lock the real Admin out. Every other username is locked as a whole.
+    // 5 wrong tries lock this username only for the network they come from, so a stranger guessing
+    // can't lock a real employee or client out (they log in from their own network as usual).
     const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
-    const lockKey = uname === bootstrapUsername ? uname + '|' + req.ip : uname;
+    const isBootstrap = uname === bootstrapUsername;
+    const lockKey = uname + '|' + req.ip;
     const wait = lockedFor(lockKey);
     if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
+    if (!isBootstrap && dayLocked(uname)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
+    // A wrong try is logged with the username only when that account exists (what was typed into the
+    // username box could be a password typed in the wrong place, so unknown names are never written).
+    const fail = (exists) => {
+      noteFail(lockKey); if (!isBootstrap) noteDayFail(uname);
+      const locked = lockedFor(lockKey) > 0;
+      audit(req, locked ? 'login.locked' : 'login.fail', { by: '', target: exists ? uname : '(unknown username)' });
+    };
 
     // The one Admin login comes from .env. With no BOOTSTRAP_ADMIN_PASSWORD set, Admin login is off.
     const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || '';
     if (bootstrapPassword && uname === bootstrapUsername && sameText(password, bootstrapPassword)) {
       loginFails.delete(lockKey);
       const token = jwt.sign(
-        { username: bootstrapUsername, role: 'admin', name: 'Admin' },
+        { username: bootstrapUsername, role: 'admin', name: 'Admin', av: require('../middleware/auth').adminVersion() },
         process.env.JWT_SECRET,
         { expiresIn: '30d' }
       );
       setSessionCookie(res, token);
+      audit(req, 'login.ok', { by: bootstrapUsername, target: bootstrapUsername });
       return res.json({ token, user: { username: bootstrapUsername, name: 'Admin', role: 'admin' } });
     }
 
     const user = await User.findOne({ username: uname });
     if (!user) {
-      noteFail(lockKey);
+      await bcrypt.compare(password, DUMMY_HASH); // same time as a wrong password
+      fail(isBootstrap);
       return res.status(401).json({ error: 'Incorrect username or password.' });
     }
     const passwordOk = await bcrypt.compare(password, user.passwordHash);
     if (!passwordOk) {
-      noteFail(lockKey);
+      fail(true);
       return res.status(401).json({ error: 'Incorrect username or password.' });
     }
-    loginFails.delete(uname);
+    loginFails.delete(lockKey);
 
     if (user.role !== 'client' && user.isApproved === false) {
       return res.status(403).json({ error: 'Your account has been stopped. Please contact the Admin.' });
     }
     // Employees can log in only inside the working hours the Admin set for them.
     const wh = user.role !== 'client' && user.workHours && user.workHours.from ? user.workHours : null;
-    if (wh && !isWorkingNow(wh)) return res.status(403).json({ error: offHoursMessage(wh), offHours: true, workHours: wh });
+    if (wh && !isWorkingNow(wh)) {
+      audit(req, 'login.offHours', { by: '', target: user.username, detail: `${wh.from}-${wh.to}` });
+      return res.status(403).json({ error: offHoursMessage(wh), offHours: true, workHours: wh });
+    }
+    if (user.role !== 'client') audit(req, 'login.ok', { by: user.username, target: user.username }); // employees only (clients are many)
 
     const token = signToken(user);
     setSessionCookie(res, token);
@@ -240,7 +275,10 @@ router.post('/reset', async (req, res) => {
     user.passwordHash = await bcrypt.hash(password, 10);
     user.resetTokenHash = undefined;
     user.resetExpires = undefined;
+    user.tokenVersion = (user.tokenVersion || 0) + 1; // every older login stops working
     await user.save();
+    require('../middleware/auth').forgetEmployee(user.username);
+    audit(req, 'password.reset', { by: '', target: user.username, detail: 'by email link' });
     res.json({ ok: true });
   } catch (err) {
     console.error('Reset password error:', err.message);

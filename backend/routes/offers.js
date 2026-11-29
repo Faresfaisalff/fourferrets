@@ -13,23 +13,24 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 // Offer pictures are saved in backend/uploads/offers and served at /uploads/offers/<file>.
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'offers');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
-const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 
-const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOAD_DIR,
-    // Random name + extension from the checked file type (never the uploaded name).
-    filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex') + IMAGE_TYPES[file.mimetype])
-  }),
-  limits: { fileSize: 4 * 1024 * 1024, files: 1 },
-  fileFilter: (req, file, cb) => {
-    const ok = !!IMAGE_TYPES[file.mimetype];
-    cb(ok ? null : Object.assign(new Error('The picture must be a JPG, PNG, WEBP or GIF.'), { status: 400 }), ok);
-  }
-});
+// The picture is kept in memory first; its type is read from its first bytes (not from what the
+// browser says), then it's saved with a random name and that type's extension.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } });
+function imageType(buf) {
+  if (buf && buf.length >= 6 && /^GIF8[79]a$/.test(buf.slice(0, 6).toString('ascii'))) return '.gif';
+  const t = require('../lib/privateDocs').sniff(buf);
+  return t && t.mime !== 'application/pdf' ? '.' + t.ext : null;
+}
 const withUpload = (req, res, next) => upload.single('image')(req, res, (err) => {
-  if (err) return res.status(err.status || 400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'The picture must be 4 MB or smaller.' : err.message });
-  next();
+  if (err) return res.status(err.status || 400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'The picture must be 4 MB or smaller.' : 'Could not read the picture.' });
+  if (!req.file) return next();
+  const ext = imageType(req.file.buffer);
+  if (!ext) return res.status(400).json({ error: 'The picture must be a JPG, PNG, WEBP or GIF.' });
+  const filename = crypto.randomBytes(12).toString('hex') + ext;
+  fs.promises.writeFile(path.join(UPLOAD_DIR, filename), req.file.buffer)
+    .then(() => { req.file.filename = filename; req.file.buffer = null; next(); })
+    .catch(next);
 });
 
 function removeImage(file) {

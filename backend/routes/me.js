@@ -73,6 +73,7 @@ router.delete('/', requireRole('client'), wrap(async (req, res) => {
   await User.deleteOne({ _id: user._id });
   await require('./photos').removePhotosOf(user._id);
   require('../lib/security').clearSessionCookie(res);
+  require('../lib/audit').audit(req, 'account.delete', { target: u, detail: 'client deleted own account' });
   res.json({ ok: true });
 }));
 
@@ -99,6 +100,7 @@ router.post('/first-login', wrap(async (req, res) => {
   user.username = newName;
   user.passwordHash = await bcrypt.hash(password, 10);
   user.mustChangeLogin = false;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   await user.save();
   await renameClient(old, newName);
   const { signToken, publicUser } = require('./auth');
@@ -168,8 +170,15 @@ router.put('/password', wrap(async (req, res) => {
   if (!ok) return res.status(401).json({ error: 'Current password is incorrect.' });
 
   user.passwordHash = await bcrypt.hash(newPassword, 10);
+  user.tokenVersion = (user.tokenVersion || 0) + 1; // logs out every other device
   await user.save();
-  res.json({ success: true });
+  require('../middleware/auth').forgetEmployee(user.username);
+  // This device stays logged in with a fresh login.
+  const { signToken } = require('./auth');
+  const token = signToken(user);
+  require('../lib/security').setSessionCookie(res, token);
+  require('../lib/audit').audit(req, 'password.change', { target: user.username });
+  res.json({ success: true, token });
 }));
 
 // GET /api/me/contract - clients only: the most recent contract linked to this account.

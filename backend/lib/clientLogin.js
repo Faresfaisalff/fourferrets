@@ -91,6 +91,7 @@ async function createLogin(contractNo, byUsername) {
   // Bookings already made on these contracts now show in the client's account.
   await Reservation.updateMany({ contractNo: { $in: nos }, $or: [{ username: null }, { username: '' }, { username: { $exists: false } }] }, { $set: { username } });
   console.log(`[login] @${byUsername} created a login for contract ${c.contractNo}`); // no password in logs
+  require('./audit').audit(null, 'client.login', { by: byUsername, target: username, detail: 'contract ' + c.contractNo });
   return { status: 201, body: { username, password, contracts: nos, phone } };
 }
 
@@ -104,8 +105,11 @@ async function resetLogin(contractNo, byUsername) {
   user.passwordHash = await bcrypt.hash(password, 10);
   user.mustChangeLogin = true;
   user.resetTokenHash = undefined; user.resetExpires = undefined;
+  user.tokenVersion = (user.tokenVersion || 0) + 1; // the client's older logins stop working
   await user.save();
+  require('../middleware/auth').forgetEmployee(user.username);
   console.log(`[login] @${byUsername} gave a new password to @${user.username}`);
+  require('./audit').audit(null, 'client.newPassword', { by: byUsername, target: user.username, detail: 'contract ' + contractNo });
   return { status: 200, body: { username: user.username, password, phone: user.phone || ((c.client && c.client.phones) || [])[0] || '' } };
 }
 

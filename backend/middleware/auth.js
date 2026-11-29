@@ -1,25 +1,42 @@
 const jwt = require('jsonwebtoken');
 const { isWorkingNow, offHoursMessage } = require('../lib/workHours');
 
-// Employees' sessions are checked against their account, so stopping or removing an employee takes
-// effect right away (not only when their 30-day login runs out). Remembered for 15 seconds.
-const ACTIVE_MS = 15000;
-const activeCache = new Map(); // username → { ok, at }
+const crypto = require('crypto');
 
-async function employeeState(username) {
+// Every login (client or employee) is checked against its account, so a changed password, a stopped or
+// removed account take effect right away (not only when the 30-day login runs out). Remembered 15 seconds.
+const ACTIVE_MS = 15000;
+const activeCache = new Map(); // username → { exists, role, ok, workHours, tv, at }
+
+async function accountState(username) {
   const hit = activeCache.get(username);
   if (hit && Date.now() - hit.at < ACTIVE_MS) return hit;
   const User = require('../models/User');
-  const u = await User.findOne({ username }).select('role isApproved workHours').lean();
-  const ok = !!(u && u.role !== 'client' && u.isApproved !== false);
-  const wh = u && u.workHours && u.workHours.from ? u.workHours : null;
-  const state = { ok, workHours: wh, at: Date.now() };
+  const u = await User.findOne({ username }).select('role isApproved workHours tokenVersion').lean();
+  const state = {
+    exists: !!u,
+    role: u && u.role,
+    ok: !!(u && u.role !== 'client' && u.isApproved !== false), // an employee whose account is active
+    workHours: u && u.workHours && u.workHours.from ? u.workHours : null,
+    tv: (u && u.tokenVersion) || 0,
+    at: Date.now()
+  };
   activeCache.set(username, state);
   return state;
 }
 
-/** Forget a cached answer (after the Admin stops, allows or removes an employee). */
+/** Forget a cached answer (after a password change, or the Admin stops, allows or removes someone). */
 const forgetEmployee = (username) => activeCache.delete(String(username || '').toLowerCase());
+
+/**
+ * The built-in Admin has no database record: its logins carry this short code made from the
+ * Admin password in .env, so changing BOOTSTRAP_ADMIN_PASSWORD ends every older Admin login.
+ */
+function adminVersion() {
+  return crypto.createHmac('sha256', String(process.env.JWT_SECRET || ''))
+    .update('admin-password:' + String(process.env.BOOTSTRAP_ADMIN_PASSWORD || '')).digest('base64').slice(0, 16);
+}
+const ENDED = 'Your session has ended (the password was changed or the account was removed). Please log in again.';
 
 /**
  * Checks the login and attaches the decoded payload ({ username, role, name }) to req.user.
@@ -46,13 +63,22 @@ async function requireAuth(req, res, next) {
   } catch (err) {
     return res.status(401).json({ error: 'Invalid or expired session. Please log in again.' });
   }
-  // Employees (anyone not a client or the Admin) must still have an active account.
-  if (user.role !== 'admin' && user.role !== 'client') {
+  if (user.role === 'admin') {
+    // The built-in Admin: valid only while the Admin password is the one the login was made with.
+    if (user.av !== adminVersion()) return res.status(401).json({ error: ENDED });
+  } else {
     try {
-      const state = await employeeState(user.username);
-      if (!state.ok) return res.status(401).json({ error: 'Your account was stopped or removed. Please contact the Admin.' });
-      // Outside their working hours the session stops working (the site logs them out).
-      if (!isWorkingNow(state.workHours)) return res.status(401).json({ error: offHoursMessage(state.workHours), offHours: true, workHours: state.workHours });
+      const state = await accountState(user.username);
+      // Removed account, or the password changed since this login was made.
+      if (!state.exists || (user.tv || 0) !== state.tv || (user.role === 'client') !== (state.role === 'client')) {
+        return res.status(401).json({ error: ENDED });
+      }
+      // Employees (anyone not a client) must still have an active account.
+      if (user.role !== 'client') {
+        if (!state.ok) return res.status(401).json({ error: 'Your account was stopped or removed. Please contact the Admin.' });
+        // Outside their working hours the session stops working (the site logs them out).
+        if (!isWorkingNow(state.workHours)) return res.status(401).json({ error: offHoursMessage(state.workHours), offHours: true, workHours: state.workHours });
+      }
     } catch (e) { return next(e); }
   }
   req.user = user;
@@ -72,4 +98,4 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { requireAuth, requireRole, forgetEmployee };
+module.exports = { requireAuth, requireRole, forgetEmployee, adminVersion };

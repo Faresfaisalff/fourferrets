@@ -36,7 +36,10 @@ const LOCAL_SITE = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}
 // The phone app (Capacitor) shows the site from inside the app at these addresses. It logs in with a
 // token (never the cookie), so letting these talk to the server gives nothing to other websites.
 const APP_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://localhost'];
-const corsOrigin = corsOrigins.includes('*') ? true
+// On the live server "*" (or no CORS_ORIGIN) is never used: only the listed sites, the phone app,
+// and pages from this same server (those don't need CORS). While developing, "*" still allows all.
+const anyOrigin = corsOrigins.includes('*') && process.env.NODE_ENV !== 'production';
+const corsOrigin = anyOrigin ? true
   : (origin, cb) => cb(null, !origin || corsOrigins.includes(origin) || APP_ORIGINS.includes(origin) || (process.env.NODE_ENV !== 'production' && LOCAL_SITE.test(origin)));
 app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use('/api', apiLimit);
@@ -67,6 +70,7 @@ app.use('/api/place-requests', require('./routes/placeRequests'));
 app.use('/api/trip-live', require('./routes/tripLive'));
 app.use('/api/guide', require('./routes/guide'));
 app.use('/api/photos', require('./routes/photos'));
+app.use('/api/audit', require('./routes/audit'));
 
 // Uploaded pictures (offers). nosniff so a file is never treated as anything but its image type.
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
@@ -104,6 +108,9 @@ function checkSettings() {
   const problems = [];
   const secret = process.env.JWT_SECRET || '';
   const adminPw = process.env.BOOTSTRAP_ADMIN_PASSWORD || '';
+  if (!process.env.CORS_ORIGIN || process.env.CORS_ORIGIN.includes('*')) {
+    console.warn('Note: CORS_ORIGIN is not set to the site address. On the live server only this server’s own pages and the phone app can use the API.');
+  }
   if (secret.length < 32 || /change[_-]?me/i.test(secret)) problems.push('JWT_SECRET must be a long random value (32+ characters). Make one with: openssl rand -hex 48');
   if (adminPw && (/change[_-]?me/i.test(adminPw) || adminPw === 'FourFerrets#2026' || !require('./routes/auth').isStrongPassword(adminPw) || adminPw.length < 12)) {
     problems.push('BOOTSTRAP_ADMIN_PASSWORD must be a new strong password (12+ characters, upper and lower case, a number and a symbol).');
