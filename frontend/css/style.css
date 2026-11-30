@@ -2535,3 +2535,9 @@ input::placeholder, textarea::placeholder{color:#736b60; opacity:1;}
   .nav-hl{transition:opacity var(--t-menu) var(--ease);}
   .nav-hl.is-gliding{transition:opacity var(--t-menu) var(--ease), transform .3s var(--ease), width .3s var(--ease), height .3s var(--ease);}
 }
+
+/* App opening: the logo video (the code animation stays as the fallback) */
+.ff-intro-video{display:none;}
+.ff-intro.has-video{background:#f3eee1;}
+.ff-intro.has-video .ff-intro-video{display:block; width:min(92vw, 560px); height:auto; aspect-ratio:1/1;}
+.ff-intro.has-video > :not(.ff-intro-video){display:none;}

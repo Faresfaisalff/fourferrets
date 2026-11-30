@@ -8168,7 +8168,23 @@ function ffIntroEnd(){
 (function(){
   if(!document.documentElement.classList.contains('ff-intro-on')){ const el = document.getElementById('ffIntro'); if(el) el.remove(); return; }
   const quick = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const go = () => { const el = document.getElementById('ffIntro'); if(!el) return; el.classList.add('is-go'); setTimeout(ffIntroEnd, quick ? 600 : 1900); };
+  const codeIntro = () => { const el = document.getElementById('ffIntro'); if(!el) return; el.classList.remove('has-video'); el.classList.add('is-go'); setTimeout(ffIntroEnd, quick ? 600 : 1900); };
+  // The logo video plays when the phone can play it (about 3 s: it ends once the words have appeared);
+  // otherwise, or with reduced motion, the code animation runs as before.
+  const go = () => {
+    const el = document.getElementById('ffIntro'), v = document.getElementById('ffIntroVideo');
+    if(!el) return;
+    if(quick || !v || !v.canPlayType || !v.canPlayType('video/mp4')){ codeIntro(); return; }
+    el.classList.add('has-video');
+    v.addEventListener('timeupdate', () => { if(v.currentTime >= 3) ffIntroEnd(); });
+    v.addEventListener('ended', ffIntroEnd);
+    v.addEventListener('error', codeIntro);
+    const p = v.play();
+    if(p && p.catch) p.catch(codeIntro);
+  };
+  // Show the video's (cream) first frame from the start, so the old animation never flashes first.
+  { const el = document.getElementById('ffIntro'), v = document.getElementById('ffIntroVideo');
+    if(el && v && !quick && v.canPlayType && v.canPlayType('video/mp4')) el.classList.add('has-video'); }
   if(document.readyState === 'complete') go(); else window.addEventListener('load', go);
   setTimeout(ffIntroEnd, 7000);
 })();
