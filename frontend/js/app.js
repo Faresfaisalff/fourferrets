@@ -61,6 +61,7 @@ const FF_ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   chart: '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/>'
 };
@@ -125,6 +126,32 @@ function clearStoredAuth(){
 /* ============================================================
    API HELPER
    ============================================================ */
+/* Pulse to confirm: when a save works, the button that sent it pulses once and its label cross-fades
+   (with a little blur) into a check mark, then back. Only buttons that save: form submit buttons and
+   the main (dark) buttons. */
+let ffLastAction = null; // { el, at }
+document.addEventListener('submit', (e) => {
+  const b = e.submitter || (e.target.querySelector && e.target.querySelector('[type="submit"]'));
+  if(b) ffLastAction = { el: b, at: Date.now() };
+}, true);
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('button.btn-primary, button.ct-primary, button.cd-btn-gold');
+  if(b && b.type !== 'submit') ffLastAction = { el: b, at: Date.now() };
+}, true);
+// The pulse alone, for something that was redrawn after saving (e.g. the saved card).
+function ffPulseEl(el){ el.classList.remove('ff-pulse'); void el.offsetWidth; el.classList.add('ff-pulse'); setTimeout(() => el.classList.remove('ff-pulse'), 800); }
+function ffConfirmPulse(el){
+  if(!el || !el.isConnected || el.classList.contains('ff-ok') || !el.offsetWidth) return;
+  const html = el.innerHTML;
+  el.innerHTML = `<span class="ffok"><span class="ffok-a">${html}</span><span class="ffok-b" aria-hidden="true">${ico('check')}</span></span>`;
+  el.classList.add('ff-ok');
+  setTimeout(() => {
+    if(!el.querySelector('.ffok')) return;              // the button was redrawn meanwhile
+    el.classList.replace('ff-ok', 'ff-ok-out');
+    setTimeout(() => { if(el.querySelector('.ffok')) el.innerHTML = html; el.classList.remove('ff-ok-out'); }, 240);
+  }, 1100);
+}
+
 async function apiFetch(path, options = {}){
   const token = getToken();
   // File uploads (FormData) must let the browser set its own multipart Content-Type.
@@ -154,6 +181,10 @@ async function apiFetch(path, options = {}){
     const u = getStoredUser();
     if(u && !u.mustChangeLogin){ u.mustChangeLogin = true; setStoredAuth(token, u); renderPortal(); }
   }
+  if(res.ok && !/^(GET|HEAD)$/i.test(options.method || 'GET') && ffLastAction && Date.now() - ffLastAction.at < 8000){
+    const el = ffLastAction.el; ffLastAction = null;
+    requestAnimationFrame(() => ffConfirmPulse(el));
+  }
   if(!res.ok){
     const message = (data && data.error) ? data.error : ('Request failed (' + res.status + ')');
     const err = new Error(message);
@@ -172,6 +203,7 @@ async function apiFetch(path, options = {}){
    ============================================================ */
 function setLang(lang){
   LANG = lang;
+  try{ localStorage.setItem('ff_lang', lang); }catch(e){} // remembered for the next visit / refresh
   document.getElementById('htmlRoot').setAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
   document.getElementById('htmlRoot').setAttribute('lang', lang);
   document.getElementById('langBtnEn').classList.toggle('active', lang === 'en');
@@ -185,7 +217,6 @@ function setLang(lang){
   document.querySelectorAll('[data-num]').forEach(el => { el.textContent = localizeNumber(el.getAttribute('data-num')); });
   renderAbout();
   renderLocations();
-  renderTestimonials();
   renderFaq();
   renderPublicSchedule();
   renderOffers();
@@ -212,10 +243,6 @@ function renderLocations(){
       <div class="meta"><a href="${mapsUrl}" target="_blank" rel="noopener" class="btn btn-ghost" style="width:100%; justify-content:center; text-decoration:none; box-sizing:border-box;">${escapeHtml(t('locations.openMap'))}</a></div>
     </div>`;
   }).join('');
-}
-function renderTestimonials(){
-  document.getElementById('testimonialsGrid').innerHTML = TESTIMONIALS.map(x => `
-    <div class="testi-card"><span class="quote-mark">"</span><p>${escapeHtml(loc(x.q))}</p><div class="who">— ${escapeHtml(loc(x.who))}</div></div>`).join('');
 }
 function renderFaq(){
   document.getElementById('faqList').innerHTML = FAQS.map(f => `
@@ -341,6 +368,7 @@ function ddOptionsHtml(key, current){
    VIEW SWITCHING
    ============================================================ */
 function goSite(){
+  guidePageOn = false;
   stopAllChatPolling();
   appTabActive('home');
   document.getElementById('view-site').classList.add('active-view');
@@ -353,7 +381,9 @@ function goSiteAnchor(id){
 }
 function scrollToTop(){ window.scrollTo({top:0, behavior:'smooth'}); }
 
+let guidePageOn = false; // the guide page is showing in the portal view
 function goPortal(){
+  guidePageOn = false;
   appTabActive('account');
   document.getElementById('view-site').classList.remove('active-view');
   document.getElementById('view-portal').classList.add('active-view');
@@ -375,6 +405,16 @@ function renderPortal(){
   stopAllChatPolling();
   const authBox = document.getElementById('portal-auth');
   const clientBox = document.getElementById('portal-client');
+  // The Makkah & Madinah guide page (from the side menu): shown instead of the dashboard.
+  const guideBox = document.getElementById('portal-guide');
+  if(guideBox) guideBox.classList.toggle('hidden', !(session && guidePageOn));
+  if(session && guidePageOn){
+    ['portal-auth', 'portal-client', 'portal-admin'].forEach(id => document.getElementById(id).classList.add('hidden'));
+    showFirstLogin(false);
+    document.getElementById('portalTitle').textContent = t('gd.title');
+    renderGuidePage();
+    return;
+  }
   const adminBox = document.getElementById('portal-admin');
   const logoutBtn = document.getElementById('logoutBtn');
   const title = document.getElementById('portalTitle');
@@ -500,37 +540,78 @@ function loadTab(tab){
   if(!tab || tabsLoaded.has(tab) || !staffTabs[tab]) return;
   tabsLoaded.add(tab);
   const admin = isAdminUser();
+  // Everything a tab starts loading; the skeleton stays until all of it has arrived.
+  const jobs = [];
+  const w = (p) => { jobs.push(Promise.resolve(p)); };
   const loaders = {
-    clients: () => renderAdminClients(),
-    contracts: () => renderAdminContracts(),
-    chat: () => renderSupportConversations(),
+    clients: () => w(renderAdminClients()),
+    contracts: () => w(renderAdminContracts()),
+    chat: () => w(renderSupportConversations()),
     reservations: () => {
-      if(canPower('approve') || canPower('bookingAlerts')){ renderAwaiting(); renderPushBox(); }
-      if(canPower('reserve')){ renderMyBookings(); renderMyPlaceRequests(); loadBkCatalog().then(() => loadRoomTrips()); }
-      if(canPower('payment')) renderUnpaid();
-      if(canPower('bookings')) renderAdminReservations();
-      if(canPower('prices')) renderExtraPrices();
-      if(canPower('approveDiscount')) renderDiscountRequests();
+      if(canPower('approve') || canPower('bookingAlerts')){ w(renderAwaiting()); w(renderPushBox()); }
+      if(canPower('reserve')){ w(renderMyBookings()); w(renderMyPlaceRequests()); w(loadBkCatalog().then(() => loadRoomTrips())); }
+      if(canPower('payment')) w(renderUnpaid());
+      if(canPower('bookings')) w(renderAdminReservations());
+      if(canPower('prices')) w(renderExtraPrices());
+      if(canPower('approveDiscount')) w(renderDiscountRequests());
     },
-    schedule: () => { renderAdminSchedule(); renderPlaceRequests(); },
-    triplive: () => { loadDropdowns().then(renderTripLive); renderGuideAdmin(); },
-    inbox: () => renderAdminInbox(),
-    offers: () => renderAdminOffers(),
-    hajj: () => loadHajjSeasons(),
-    reports: () => loadReportsList(),
+    schedule: () => { w(renderAdminSchedule()); w(renderPlaceRequests()); },
+    triplive: () => { w(loadDropdowns().then(renderTripLive)); w(renderGuideAdmin()); },
+    inbox: () => w(renderAdminInbox()),
+    offers: () => w(renderAdminOffers()),
+    hajj: () => w(loadHajjSeasons()),
+    reports: () => w(loadReportsList()),
     staff: () => {
       ['staffEmployeesCard', 'staffCreateCard'].forEach(id => { const el = document.getElementById(id); if(el) el.classList.toggle('hidden', !admin); });
       document.getElementById('backupsCard').classList.toggle('hidden', !canPower('backups'));
       document.getElementById('ddCard').classList.toggle('hidden', !admin);
       document.getElementById('hotelsCard').classList.toggle('hidden', !admin);
       document.getElementById('auditCard').classList.toggle('hidden', !admin);
-      if(admin) renderAudit();
-      if(admin) loadDropdowns().then(() => renderHotelsAdmin());
-      renderAdminStaff(); renderBackups();
-      if(admin) renderDropdownAdmin();
+      if(admin) w(renderAudit());
+      if(admin) w(loadDropdowns().then(() => renderHotelsAdmin()));
+      w(renderAdminStaff()); w(renderBackups());
+      if(admin) w(renderDropdownAdmin());
     }
   };
-  if(loaders[tab]) loaders[tab]();
+  if(!loaders[tab]) return;
+  const done = panelSkeleton(tab);
+  try{ loaders[tab](); }catch(e){ jobs.push(Promise.reject(e)); }
+  Promise.allSettled(jobs).then(done);
+}
+
+/* Skeleton while a dashboard section loads for the first time: grey shapes in the section's own
+   layout (list + details, or a table) that shimmer, then the real content fades in. */
+const PANEL_SK_SPLIT = ['clients', 'chat'];
+function panelSkeleton(tab){
+  const panel = document.getElementById('adminPanel' + tab.charAt(0).toUpperCase() + tab.slice(1));
+  if(!panel) return () => {};
+  const line = (w, cls = '') => `<span class="sk ${cls}" style="width:${w}%"></span>`;
+  const rows = (n) => Array.from({ length: n }, (_, i) => `<div class="psk-row"><span class="sk psk-dot"></span>
+      <span class="psk-cells">${line([62, 48, 70, 55, 44, 66, 52][i % 7])}${line([34, 28, 40, 30][i % 4], 'psk-sub')}</span>${line(14, 'psk-end')}</div>`).join('');
+  const card = (inner) => `<div class="dash-card psk-card">${inner}</div>`;
+  const head = `${line(28, 'psk-title')}<div class="psk-tools">${line(22, 'psk-pill')}${line(14, 'psk-pill')}${line(12, 'psk-pill')}</div>`;
+  const html = PANEL_SK_SPLIT.includes(tab)
+    ? `<div class="two-col">${card(line(40, 'psk-title') + rows(6))}${card(line(50, 'psk-title') + line(80) + line(65) + line(72) + '<span class="sk psk-block"></span>')}</div>`
+    : (tab === 'contracts' ? `<div class="psk-tiles">${card(line(45) + line(60, 'psk-big')).repeat(4)}</div>` : '')
+      + card(head + rows(7));
+  const sk = document.createElement('div');
+  sk.className = 'panel-sk'; sk.setAttribute('aria-hidden', 'true'); sk.innerHTML = html;
+  panel.prepend(sk);
+  panel.classList.add('is-loading'); panel.setAttribute('aria-busy', 'true');
+  const shownAt = Date.now();
+  let finished = false;
+  const finish = () => {
+    if(finished) return; finished = true;
+    // Keep it at least a moment so a fast load doesn't flash.
+    setTimeout(() => {
+      sk.remove();
+      panel.classList.remove('is-loading'); panel.removeAttribute('aria-busy');
+      panel.classList.add('just-loaded');
+      setTimeout(() => panel.classList.remove('just-loaded'), 400);
+    }, Math.max(0, 300 - (Date.now() - shownAt)));
+  };
+  setTimeout(finish, 15000); // never stuck if the server doesn't answer
+  return finish;
 }
 
 // Which tabs this person sees (the Admin sees all), then draw what they may open.
@@ -683,12 +764,15 @@ function updateNavAuthUI(){
     avatarBtn.removeAttribute('data-photo-of'); avatarBtn.style.backgroundImage = ''; avatarBtn.classList.remove('has-photo');
     authBtns.classList.remove('hidden');
     userMenu.classList.add('hidden');
+    const topLang = document.querySelector('.nav .lang-toggle'); if(topLang) topLang.classList.remove('hidden'); // visitors need it
     updateChatWidgetVisibility();
     return;
   }
 
   authBtns.classList.add('hidden');
   userMenu.classList.remove('hidden');
+  // Logged in: the language switch is in the side menu, so the one in the top bar is hidden.
+  const topLang = document.querySelector('.nav .lang-toggle'); if(topLang) topLang.classList.add('hidden');
   updateChatWidgetVisibility();
 
   const label = session.displayName || session.username;
@@ -723,7 +807,8 @@ function renderSideNav(){
   const item = (key, icon, label, current, extra = '') =>
     `<button type="button" class="sn-item ${current ? 'is-current' : ''}" ${current ? 'aria-current="page"' : ''} data-sn="${key}">${ico(icon)}<span>${escapeHtml(label)}</span>${extra}</button>`;
   main.innerHTML = item('home', 'home', t('sn.home'), !onPortal)
-    + item('dashboard', 'grid', t('menu.dashboard'), onPortal && !onNotif)
+    + item('dashboard', 'grid', t('menu.dashboard'), onPortal && !onNotif && !guidePageOn)
+    + item('guide', 'map', t('gd.title'), onPortal && guidePageOn)
     + (staff ? item('notifications', 'bell', t('sn.notifications'), onNotif,
         n ? `<span class="sn-badge" aria-label="${escapeAttr(tn('sn.waitingN', n))}">${escapeHtml(n > 99 ? '99+' : localizeNumber(n))}</span>` : '') : '');
 }
@@ -735,6 +820,7 @@ document.addEventListener('click', (e) => {
   if(go === 'home'){ goSite(); scrollToTop(); }
   else if(go === 'dashboard') goPortal();
   else if(go === 'notifications') openNotifications();
+  else if(go === 'guide') openGuidePage();
 });
 function toggleUserMenu(e){
   if(e) e.stopPropagation();
@@ -1479,7 +1565,7 @@ function openTripGallery(id, i){
   box.innerHTML = `
     <div class="tg-box" role="dialog" aria-label="${escapeAttr(g.title)}">
       <button type="button" class="tg-close" onclick="closeTripGallery()" aria-label="${escapeAttr(t('ct.close'))}">×</button>
-      <img src="${escapeAttr(tripPhotoUrl(p.file))}" alt="${escapeAttr(p.caption || g.title)}">
+      <img src="${escapeAttr(p.url || tripPhotoUrl(p.file))}" alt="${escapeAttr(p.caption || g.title)}">
       <div class="tg-bar">
         ${g.photos.length > 1 ? `<button type="button" onclick="stepTripGallery(-1)" aria-label="‹">‹</button>` : ''}
         <span><b>${escapeHtml(g.title)}</b>${p.caption ? (sep() + '<span dir="auto">') + escapeHtml(p.caption) + '</span>' : ''} <span class="ct-muted">${localizeNumber(galleryAt.i + 1)} / ${localizeNumber(g.photos.length)}</span></span>
@@ -1487,6 +1573,34 @@ function openTripGallery(id, i){
       </div>
     </div>`;
   box.classList.add('is-open');
+  tgSwipe(box.querySelector('.tg-box img'));
+}
+/* Swipe between photos. Past the first or last photo the picture stretches less and less the further
+   you pull (a rubber band) and springs back when you let go. */
+function tgSwipe(img){
+  if(!img || !galleryAt) return;
+  const n = galleryTrips[galleryAt.id].photos.length, i = galleryAt.i;
+  let x0 = null, dx = 0;
+  img.draggable = false; img.style.touchAction = 'pan-y';
+  // Pulling left goes to the next photo in English and to the previous one in Arabic.
+  const nextIndex = () => i + (dx < 0 ? 1 : -1) * (LANG === 'ar' ? -1 : 1);
+  const isEdge = () => { const tg = nextIndex(); return n < 2 || tg < 0 || tg >= n; };
+  img.addEventListener('pointerdown', (e) => { x0 = e.clientX; dx = 0; img.setPointerCapture(e.pointerId); img.style.transition = 'none'; });
+  img.addEventListener('pointermove', (e) => {
+    if(x0 == null) return;
+    dx = e.clientX - x0;
+    const d = img.offsetWidth || 400;
+    const shown = isEdge() ? Math.sign(dx) * (1 - 1 / (Math.abs(dx) * 0.55 / d + 1)) * d : dx;
+    img.style.transform = `translateX(${shown}px)`;
+  });
+  const end = () => {
+    if(x0 == null) return;
+    x0 = null;
+    if(!isEdge() && Math.abs(dx) > 60){ openTripGallery(galleryAt.id, nextIndex()); return; }
+    img.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'transform .5s cubic-bezier(.34,1.56,.64,1)';
+    img.style.transform = '';
+  };
+  img.addEventListener('pointerup', end); img.addEventListener('pointercancel', end);
 }
 function stepTripGallery(d){
   if(!galleryAt) return;
@@ -3010,6 +3124,9 @@ function fillContractFilters(){
       `${x.destination}${sep()}${x.start ? fmtDate(x.start) : ''}${x.start && x.start < today ? ' (' + t('ct.tripDeparted') + ')' : ''} — ${tn('ct.tripContracts', (x.contracts))}`,
       ctQuery.trip)).join('')}</optgroup>` : '');
   document.getElementById('ctFilterOverdue').checked = !!ctQuery.overdue;
+  ctFiltersCount();
+  let keepOpen = false; try{ keepOpen = localStorage.getItem('ff_ct_filters') === '1'; }catch(e){}
+  if(keepOpen) ctToggleFilters(true);
   const search = document.getElementById('ctSearch');
   if(document.activeElement !== search) search.value = ctQuery.q;
 }
@@ -3066,6 +3183,20 @@ function syncSearchField(){
   input.placeholder = t(f === 'all' ? (canReadSection('client') ? 'ct.search' : 'ct.searchNoPhone') : 'ct.searchBy.' + f);
   input.inputMode = f === 'phone' || f === 'contractNo' || f === 'ref' ? 'numeric' : 'text';
 }
+function ctFiltersCount(){
+  const n = ['status', 'office', 'collector', 'purchaseType', 'umrahStatus', 'trip'].filter(k => ctQuery[k]).length + (ctQuery.overdue ? 1 : 0);
+  const badge = document.getElementById('ctFilterN'), btn = document.getElementById('ctFilterBtn');
+  if(!badge || !btn) return;
+  badge.textContent = localizeNumber(n); badge.classList.toggle('hidden', !n);
+  btn.setAttribute('aria-label', t('ct.filters') + (n ? sep() + tn('ct.filtersOn', n) : ''));
+}
+function ctToggleFilters(force){
+  const box = document.getElementById('ctFilters'), btn = document.getElementById('ctFilterBtn');
+  const open = typeof force === 'boolean' ? force : !box.classList.contains('is-open');
+  box.classList.toggle('is-open', open); btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  try{ localStorage.setItem('ff_ct_filters', open ? '1' : '0'); }catch(e){}
+  if(open){ const first = box.querySelector('select:not(.hidden)'); if(first && typeof force !== 'boolean') first.focus(); }
+}
 function onContractFilter(){
   ctQuery.status = document.getElementById('ctFilterStatus').value;
   ctQuery.office = document.getElementById('ctFilterOffice').value;
@@ -3075,6 +3206,7 @@ function onContractFilter(){
   ctQuery.trip = document.getElementById('ctFilterTrip').value;
   ctQuery.overdue = document.getElementById('ctFilterOverdue').checked;
   ctQuery.page = 1;
+  ctFiltersCount();
   renderContractTable();
 }
 function sortContracts(key){
@@ -7375,7 +7507,10 @@ function restoreView(){
   }
   showCookieNotice();
   fillStaticIcons();
-  setLang('en');
+  // The language chosen last time (English the first time).
+  let savedLang = 'en';
+  try{ savedLang = localStorage.getItem('ff_lang') === 'ar' ? 'ar' : 'en'; }catch(e){}
+  setLang(savedLang);
   loadDropdowns();
   const reset = /^#reset=([a-f0-9]{64})$/.exec(location.hash);
   if(reset) openResetPassword(reset[1]);
@@ -8587,10 +8722,109 @@ async function renderClientTripNow(){
 
 /* ============================================================
    MAKKAH & MADINAH GUIDE — places to visit, restaurants, hospitals, emergency numbers.
-   Clients on a trip: in "My trip now". Editors (Admin, "schedule", "tripUpdates"): Trip follow-up tab.
+   Everyone: side menu → guide page. Editors (Admin, "schedule", "tripUpdates"): on that page or in the Trip follow-up tab.
    ============================================================ */
-const GUIDE_CATS = ['visit', 'restaurant', 'hospital'];
-const GUIDE_ICON = { visit: '', restaurant: '', hospital: '', emergency: '' };
+const GUIDE_CATS = ['visit', 'restaurant', 'hospital', 'shopping', 'transport'];
+const GUIDE_CAT_ICON = { visit: 'landmark', restaurant: 'food', hospital: 'hospital', shopping: 'tag', transport: 'bus', emergency: 'phone' };
+const guidePicUrl = (file) => `${API_BASE.replace(/\/api$/, '')}/uploads/guide/${encodeURIComponent(file)}`;
+
+/* ---- The guide page (side menu → Makkah & Madinah guide): filter by city and type, cards with
+   the place's photo, logo, description, distance, Directions and Call. ---- */
+let gpCity = 'all', gpCat = 'all';
+async function openGuidePage(){
+  guidePlaces = null; // always the latest places
+  guideEditId = null;
+  goPortal();
+  guidePageOn = true;
+  renderPortal();
+  window.scrollTo({ top: 0 });
+}
+async function renderGuidePage(){
+  const box = document.getElementById('guidePage');
+  if(!box) return;
+  const editor = canEditGuide();
+  if(!guidePlaces){ box.innerHTML = `<p class="empty-state">…</p>`; await loadGuide(editor); }
+  const list = (guidePlaces || []).filter(p => editor || !p.hidden); // hidden places never show to clients
+  const emergency = list.filter(p => p.category === 'emergency');
+  const inCity = (p) => gpCity === 'all' || p.city === gpCity || p.city === 'both';
+  const branchesIn = (p) => (p.branches || []).filter(b => gpCity === 'all' || b.city === gpCity);
+  let here = list.filter(p => p.category !== 'emergency' && inCity(p) && (gpCat === 'all' || p.category === gpCat)
+    && !(gpCity !== 'all' && p.city === 'both' && (p.branches || []).length && !branchesIn(p).length));
+  const nearKm = (p) => { const br = branchesIn(p); const ds = (br.length ? br : [p]).map(kmTo).filter(d => d != null); return ds.length ? Math.min(...ds) : null; };
+  if(guideLoc) here = here.map(p => ({ p, d: nearKm(p) })).sort((a, b) => (a.d == null) - (b.d == null) || (a.d || 0) - (b.d || 0)).map(x => x.p);
+  const chip = (on, label, click, icon) => `<button type="button" class="gp-chip ${on ? 'is-on' : ''}" aria-pressed="${on}" onclick="${click}">${icon ? ico(icon) : ''}<span>${escapeHtml(label)}</span></button>`;
+  const cityLabel = (c) => t(c === 'both' ? 'gd.both' : 'gd.city.' + c);
+  const newForm = editor && guideEditId === 'new'
+    ? `<div class="gp-formwrap">${guideFormHtml({ city: gpCity === 'all' ? 'makkah' : gpCity, category: gpCat === 'all' ? 'visit' : gpCat, name: {}, about: {} })}</div>` : '';
+  box.innerHTML = `
+    <div class="gp">
+      <p class="gp-lede">${escapeHtml(t('gp.lede'))}</p>
+      ${editor ? `<div class="gp-editbar"><button type="button" class="btn btn-primary" onclick="guidePageEdit('new')">${ico('plus')} ${escapeHtml(t('gd.add'))}</button>
+        <span class="role-note">${escapeHtml(t('gp.editorNote'))}</span></div>` : ''}
+      ${emergency.length ? `<div class="gd-emergency">${emergency.map(p => `<a class="gd-sos" href="tel:${escapeAttr(p.phone || '')}"><b class="mono" dir="ltr">${escapeHtml(p.phone || '')}</b><span>${escapeHtml(gName(p))}</span></a>`).join('')}</div>` : ''}
+      <div class="gp-filters">
+        <div class="gp-row" role="group" aria-label="${escapeAttr(t('gd.city'))}">${chip(gpCity === 'all', t('gd.allCities'), "gpCity='all'; renderGuidePage()")}${['makkah', 'madinah'].map(c => chip(gpCity === c, t('gd.city.' + c), `gpCity='${c}'; renderGuidePage()`)).join('')}
+          <span class="gp-near">${guideLoc ? `<span class="gd-near-on">${ico('pin')} ${escapeHtml(t('gd.sortedNear'))}</span> <button type="button" class="rp-link" onclick="guideNearOff()">${escapeHtml(t('gd.nearOff'))}</button>`
+            : `<button type="button" class="btn btn-ghost gd-near" onclick="guideNearMe()">${ico('pin')} ${escapeHtml(t('gd.near'))}</button>`}</span></div>
+        <div class="gp-row" role="group" aria-label="${escapeAttr(t('gd.type'))}">${chip(gpCat === 'all', t('gd.allTypes'), "gpCat='all'; renderGuidePage()")}${GUIDE_CATS.map(k => chip(gpCat === k, t('gd.cat.' + k), `gpCat='${k}'; renderGuidePage()`, GUIDE_CAT_ICON[k])).join('')}</div>
+        ${guideLocMsg ? `<p class="gd-loc-note">${escapeHtml(guideLocMsg)}</p>` : ''}
+      </div>
+      ${here.length || newForm ? `<div class="gp-grid">${newForm}${here.map(p => {
+        if(editor && guideEditId === p._id) return `<div class="gp-formwrap">${guideFormHtml(p)}</div>`;
+        const photos = p.photos || [], br = branchesIn(p), km = guideLoc ? nearKm(p) : null;
+        if(photos.length) galleryTrips['g-' + p._id] = { title: gName(p), photos: photos.map(x => ({ ...x, url: guidePicUrl(x.file) })) };
+        const cityTag = p.city === 'both' ? (gpCity === 'all' ? cityLabel('both') : cityLabel(gpCity)) : cityLabel(p.city);
+        return `<article class="gp-card ${p.hidden ? 'is-hidden' : ''}" data-id="${escapeAttr(p._id)}">
+          ${photos.length ? `<button type="button" class="gp-cover" onclick="openTripGallery('g-${p._id}', 0)" aria-label="${escapeAttr(t('ph.view'))}">
+              <img src="${escapeAttr(guidePicUrl(photos[0].file))}" alt="" loading="lazy">${photos.length > 1 ? `<span class="gp-more">${ico('camera')} ${escapeHtml(localizeNumber(photos.length))}</span>` : ''}</button>`
+            : `<div class="gp-cover is-empty" aria-hidden="true">${ico(GUIDE_CAT_ICON[p.category] || 'map')}</div>`}
+          <div class="gp-body">
+            <div class="gp-head">
+              <span class="gp-logo">${p.logo ? `<img src="${escapeAttr(guidePicUrl(p.logo))}" alt="" loading="lazy">` : ico(GUIDE_CAT_ICON[p.category] || 'map')}</span>
+              <div class="gp-name"><h3 dir="auto">${escapeHtml(gName(p))}</h3>
+                <span class="gp-tags">${escapeHtml(t('gd.cat.' + p.category))}${sep()}${escapeHtml(cityTag)}${km != null ? sep() + escapeHtml(fmtKm(km)) : ''}</span></div>
+            </div>
+            ${gAbout(p) ? `<p class="gp-about" dir="auto">${escapeHtml(gAbout(p))}</p>` : ''}
+            ${br.length ? `<ul class="gp-branches">${br.map(b => `<li><span dir="auto">${escapeHtml(gBranchLabel(b))}${kmTo(b) != null ? ` <span class="gd-dist">${escapeHtml(fmtKm(kmTo(b)))}</span>` : ''}</span>
+                <a class="rp-link" href="${escapeAttr(guideBranchMap(p, b))}" target="_blank" rel="noopener">${ico('pin')} ${escapeHtml(t('gp.directions'))}</a>${b.phone ? ` <a class="rp-link" href="tel:${escapeAttr(b.phone)}">${ico('phone')} ${escapeHtml(t('tn.call'))}</a>` : ''}</li>`).join('')}</ul>`
+              : `<div class="gp-acts"><a class="btn btn-primary" href="${escapeAttr(guideMapUrl(p, gpCity === 'all' ? (p.city === 'madinah' ? 'madinah' : 'makkah') : gpCity))}" target="_blank" rel="noopener">${ico('pin')} ${escapeHtml(t('gp.directions'))}</a>
+                ${p.phone ? `<a class="btn btn-ghost" href="tel:${escapeAttr(p.phone)}">${ico('phone')} ${escapeHtml(t('tn.call'))}</a>` : ''}</div>`}
+            ${editor ? `<div class="gp-edit">${p.hidden ? `<span class="gd-badge gd-badge-off">${escapeHtml(t('gd.hiddenTag'))}</span>` : ''}
+              <button type="button" class="small-btn" onclick="guidePageEdit(${jsArg(p._id)})">${ico('pen')} ${escapeHtml(t('admin.edit'))}</button>
+              <button type="button" class="small-btn" onclick="guideToggleHidden(${jsArg(p._id)})">${escapeHtml(t(p.hidden ? 'gd.show' : 'gd.hide'))}</button>
+              <button type="button" class="tl-del" onclick="guideDelete(${jsArg(p._id)})" title="${escapeAttr(t('admin.remove'))}" aria-label="${escapeAttr(t('admin.remove'))}">×</button></div>` : ''}
+          </div></article>`; }).join('')}</div>`
+        : `<p class="empty-state">${escapeHtml(t('gp.none'))}</p>`}
+    </div>`;
+}
+const GUIDE_ICON = { visit: '', restaurant: '', hospital: '', shopping: '', transport: '', emergency: '' };
+// Who can add and edit places: the Admin, "schedule" and "tripUpdates" (the server checks the same).
+const canEditGuide = () => !!session && session.type !== 'client' && (canPower('schedule') || canPower('tripUpdates'));
+// Open the editor for one place (or 'new') on the guide page and bring it into view.
+async function guidePageEdit(id){
+  const card = document.querySelector(`#guidePage .gp-card[data-id="${CSS.escape(id)}"]`);
+  const from = card ? card.offsetHeight : 0;
+  guideEditId = id;
+  await renderGuidePage();
+  const f = document.querySelector('#guidePage .gp-formwrap');
+  if(!f) return;
+  ffGrow(f, from);
+  f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const first = f.querySelector('input[name="nameAr"]'); if(first) first.focus({ preventScroll: true });
+}
+// Grow an element from a height (the card it replaces, or nothing) to its full height.
+function ffGrow(el, fromH){
+  if(!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const to = el.offsetHeight;
+  el.style.overflow = 'hidden';
+  el.animate([{ height: (fromH || 0) + 'px', opacity: fromH ? 0.5 : 0 }, { height: to + 'px', opacity: 1 }],
+    { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => { el.style.overflow = ''; };
+}
+// After a change: redraw where the editor is (the guide page or the Trip follow-up tab).
+async function guideRefresh(){
+  if(guidePageOn){ await loadGuide(canEditGuide()); return renderGuidePage(); }
+  return renderGuideAdmin();
+}
 let guidePlaces = null, guideCity = 'makkah', guideCat = 'visit';
 const gName = (p) => (LANG === 'ar' ? (p.name.ar || p.name.en) : (p.name.en || p.name.ar)) || '';
 const gAbout = (p) => (p.about ? (LANG === 'ar' ? (p.about.ar || p.about.en) : (p.about.en || p.about.ar)) : '') || '';
@@ -8647,6 +8881,7 @@ function guideBranchMap(p, b){
 function guideRedraw(){
   const el = document.getElementById('clientGuide');
   if(el) el.outerHTML = guideClientHtml();
+  if(guidePageOn) renderGuidePage();
 }
 
 // ---- editors (Trip follow-up tab) ----
@@ -8665,7 +8900,7 @@ async function renderGuideAdmin(){
     </div>
     ${guideEditId === 'new' ? guideFormHtml({ city: guideAdminCity || 'makkah', category: guideAdminCat || 'visit', name: {}, about: {} }) : ''}
     <ul class="gd-admin-list">${list.map(p => guideEditId === p._id ? `<li>${guideFormHtml(p)}</li>` : `
-      <li class="gd-admin-item ${p.hidden ? 'is-hidden' : ''}">
+      <li class="gd-admin-item ${p.hidden ? 'is-hidden' : ''}" data-id="${escapeAttr(p._id)}">
         <span class="gd-badge">${GUIDE_ICON[p.category]} ${escapeHtml(t('gd.cat.' + p.category))}</span><span class="gd-badge gd-badge-city">${escapeHtml(cityName(p.city))}</span>
         <div class="gd-info"><b dir="auto">${escapeHtml(p.name.ar || p.name.en)}</b>${p.name.en && p.name.ar ? `<span class="ct-muted">${escapeHtml(p.name.en)}</span>` : ''}${p.phone ? `<span class="mono ct-muted" dir="ltr">${escapeHtml(p.phone)}</span>` : ''}</div>
         ${p.category === 'emergency' ? '' : hasAt(p) || (p.branches || []).some(hasAt) ? `<span class="gd-badge gd-badge-loc" title="${escapeAttr(coordText(p))}">${ico('pin')} ${escapeHtml(t('gd.hasLoc'))}</span>` : `<span class="gd-badge gd-badge-off">${ico('alert')} ${escapeHtml(t('gd.noLoc'))}</span>`}
@@ -8700,9 +8935,43 @@ function guideFormHtml(p){
       <div class="gd-br-rows">${(p.branches || []).map(guideBranchRow).join('')}</div>
       <button type="button" class="small-btn" onclick="this.previousElementSibling.insertAdjacentHTML('beforeend', guideBranchRow({ city: this.closest('form').city.value === 'madinah' ? 'madinah' : 'makkah', label: {} }))">+ ${escapeHtml(t('gd.addBranch'))}</button>
     </div>
+    ${guideMediaHtml(p)}
     <div class="ct-form-actions"><button type="submit" class="btn btn-primary">${escapeHtml(t('da.save'))}</button>
-      <button type="button" class="btn btn-ghost" onclick="guideEditId=null; renderGuideAdmin()">${escapeHtml(t('ct.cancelEdit'))}</button><span class="da-msg"></span></div>
+      <button type="button" class="btn btn-ghost" onclick="guideEditId=null; guideRefresh()">${escapeHtml(t('ct.cancelEdit'))}</button><span class="da-msg"></span></div>
   </form>`;
+}
+// The logo and photos of a place (only once the place is saved: they belong to it).
+function guideMediaHtml(p){
+  if(!p._id) return `<p class="role-note gd-media-note">${ico('camera')} ${escapeHtml(t('gp.saveFirst'))}</p>`;
+  const id = jsArg(p._id);
+  return `<div class="gd-media">
+    <div class="gd-media-col"><b>${escapeHtml(t('gp.logo'))}</b>
+      <div class="gd-logo-row"><span class="gp-logo gd-logo-prev">${p.logo ? `<img src="${escapeAttr(guidePicUrl(p.logo))}" alt="">` : ico(GUIDE_CAT_ICON[p.category] || 'map')}</span>
+        <label class="small-btn gd-up">${ico('camera')} ${escapeHtml(t(p.logo ? 'gp.changeLogo' : 'gp.addLogo'))}<input type="file" accept="image/jpeg,image/png,image/webp" onchange="guideUpload(${id}, 'logo', this)"></label>
+        ${p.logo ? `<button type="button" class="small-btn danger" onclick="guideRemovePic(${id}, 'logo')">${escapeHtml(t('admin.remove'))}</button>` : ''}</div></div>
+    <div class="gd-media-col"><b>${escapeHtml(t('gp.photos'))}</b> <span class="role-note">${escapeHtml(t('gp.photosHint'))}</span>
+      <div class="gd-thumbs">${(p.photos || []).map(x => `<span class="gd-thumb"><img src="${escapeAttr(guidePicUrl(x.file))}" alt="">
+          <button type="button" class="tl-del" onclick="guideRemovePic(${id}, ${jsArg(x._id)})" title="${escapeAttr(t('admin.remove'))}" aria-label="${escapeAttr(t('admin.remove'))}">×</button></span>`).join('')}
+        ${(p.photos || []).length < 10 ? `<label class="gd-thumb gd-thumb-add">${ico('plus')}<span>${escapeHtml(t('gp.addPhoto'))}</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple onchange="guideUpload(${id}, 'photos', this)"></label>` : ''}</div></div>
+    <span class="da-msg gd-media-msg"></span></div>`;
+}
+async function guideUpload(id, kind, input){
+  const files = [...(input.files || [])];
+  const msg = input.closest('.gd-media').querySelector('.gd-media-msg');
+  msg.textContent = t('gp.uploading'); msg.className = 'da-msg gd-media-msg';
+  try{
+    for(const f of (kind === 'logo' ? files.slice(0, 1) : files)){
+      const fd = new FormData(); fd.append('file', f);
+      await apiFetch('/guide/' + encodeURIComponent(id) + (kind === 'logo' ? '/logo' : '/photos'), { method: kind === 'logo' ? 'PUT' : 'POST', body: fd });
+    }
+    guideEditId = id; await guideRefresh();
+  }catch(err){ msg.textContent = err.message; msg.className = 'da-msg gd-media-msg is-error'; }
+}
+async function guideRemovePic(id, what){
+  if(!await ffConfirm(t('gp.removeConfirm'))) return;
+  try{ await apiFetch('/guide/' + encodeURIComponent(id) + (what === 'logo' ? '/logo' : '/photos/' + encodeURIComponent(what)), { method: 'DELETE' }); }
+  catch(err){ alert(err.message); return; }
+  guideEditId = id; guideRefresh();
 }
 async function guideSave(e, id){
   e.preventDefault();
@@ -8717,21 +8986,24 @@ async function guideSave(e, id){
   if(f.coords.value.trim() && !at){ msg.textContent = t('gd.badLoc'); msg.className = 'da-msg is-error'; return false; }
   body.lat = at ? at.lat : ''; body.lng = at ? at.lng : '';
   try{
-    await apiFetch('/guide' + (id ? '/' + encodeURIComponent(id) : ''), { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
-    guideEditId = null;
-    renderGuideAdmin();
+    const saved = await apiFetch('/guide' + (id ? '/' + encodeURIComponent(id) : ''), { method: id ? 'PUT' : 'POST', body: JSON.stringify(body) });
+    guideEditId = !id && saved && saved._id ? saved._id : null;
+    await guideRefresh();
+    if(guideEditId){ const m = document.querySelector('.gd-media'); if(m) m.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    else if(id){ const c = document.querySelector(`.gp-card[data-id="${CSS.escape(id)}"], .gd-admin-item[data-id="${CSS.escape(id)}"]`); if(c) ffPulseEl(c); }
   }catch(err){ msg.textContent = err.message; msg.className = 'da-msg is-error'; }
   return false;
 }
 async function guideToggleHidden(id){
   const p = (guidePlaces || []).find(x => x._id === id); if(!p) return;
   try{ await apiFetch('/guide/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify({ ...p, hidden: !p.hidden }) }); }catch(err){ alert(err.message); }
-  renderGuideAdmin();
+  guideRefresh();
 }
 async function guideDelete(id){
   if(!await ffConfirm(t('gd.deleteConfirm'))) return;
   try{ await apiFetch('/guide/' + encodeURIComponent(id), { method: 'DELETE' }); }catch(err){ alert(err.message); }
-  renderGuideAdmin();
+  if(guideEditId === id) guideEditId = null;
+  guideRefresh();
 }
 
 // One branch row in the guide editor: name (Arabic / English), city, phone, map link.

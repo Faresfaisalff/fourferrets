@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Four Ferrets">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-<title>Four Ferrets — Travel &amp; Hajj/Umrah Agency</title>
+<title>Four Ferrets · Travel &amp; Hajj/Umrah Agency</title>
 <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
 <link rel="icon" type="image/webp" href="assets/logo.webp">
 <!-- Fonts load in parallel with the page (not from inside the stylesheet) -->
@@ -22,6 +22,10 @@
 <link rel="stylesheet" href="vendor/lenis.css">
 </head>
 <body>
+<!-- The language chosen last time, applied before anything shows (no English flash in Arabic). -->
+<script>
+  (function(){ try{ if(localStorage.getItem('ff_lang') === 'ar'){ var h = document.documentElement; h.setAttribute('dir', 'rtl'); h.setAttribute('lang', 'ar'); } }catch(e){} })();
+</script>
 <!-- App opening animation (phone app / home-screen app only). Runs once, then removes itself. -->
 <script>
   (function(){
@@ -211,11 +215,11 @@
 <!-- ============ MARKETING SITE ============ -->
 <section id="view-site" class="view active-view">
 
-  <section class="hero paper-bg">
+  <section class="hero">
     <div>
       <div class="eyebrow" data-i18n="hero.eyebrow">Est. 2011 · Cairo, Egypt · Licensed Travel Agency</div>
-      <h1 data-i18n-html="hero.title">Four journeys.<br>One <em>promise</em> — <br>we handle the rest.</h1>
-      <p class="lede" data-i18n="hero.lede">Four Ferrets designs and manages every detail of your trip — from Hajj and Umrah programs to leisure travel — with a written contract and a private portal to track it all.</p>
+      <h1 data-i18n-html="hero.title">Four journeys.<br>One <em>promise</em>.<br>We handle the rest.</h1>
+      <p class="lede" data-i18n="hero.lede">Four Ferrets designs and manages every detail of your trip, from Hajj and Umrah programs to leisure travel, with a written contract and a private portal to track it all.</p>
       <div class="hero-ctas">
         <button class="btn btn-primary" data-i18n="hero.cta1" onclick="goPortal()">Access My Account →</button>
         <button class="btn btn-ghost" data-i18n="hero.cta2" onclick="goSiteAnchor('schedule')">View Schedule</button>
@@ -233,7 +237,7 @@
     <div class="stat"><b data-num="2011">2011</b><span data-i18n="stats.founded">Founded</span></div>
     <div class="stat"><b data-num="5">5</b><span data-i18n="stats.branches">Branches in Egypt</span></div>
     <div class="stat"><b data-i18n="stats.licenseValue">A</b><span data-i18n="stats.license">Ministry License Cat.</span></div>
-    <div class="stat"><b data-num="4.9">4.9</b><span data-i18n="stats.rating">Average Rating</span></div>
+    <div class="stat"><b data-num="4.5">4.5</b><span data-i18n="stats.rating">Rating on Google</span></div>
   </div>
 
   <!-- Offers & adverts (managed by the Admin; hidden when there are none) -->
@@ -269,8 +273,8 @@
       <div class="about-copy">
         <div class="tag" data-i18n="about.tag">About Us</div>
         <h2 style="font-family:var(--serif); font-size:clamp(1.9rem,3.4vw,2.6rem); margin:10px 0 18px;" data-i18n="about.heading">A licensed agency built on trust since 2011.</h2>
-        <p data-i18n="about.p1">Four Ferrets Travel was founded in 2011 in Nasr City, Cairo, and holds Egyptian Ministry of Tourism license No. 2283/2011 (Category A), licensed for religious tourism — Hajj and Umrah — as well as general leisure travel.</p>
-        <p data-i18n="about.p2">Every client gets a dedicated consultant, a written contract with clear terms, and a private portal to track their itinerary, payments and gifts — no surprises, no chasing paperwork.</p>
+        <p data-i18n="about.p1">Four Ferrets Travel was founded in 2011 in Nasr City, Cairo, and holds Egyptian Ministry of Tourism license No. 2283/2011 (Category A), licensed for religious tourism (Hajj and Umrah) as well as general leisure travel.</p>
+        <p data-i18n="about.p2">Every client gets a dedicated consultant, a written contract with clear terms, and a private portal to track their itinerary, payments and gifts. No surprises, no chasing paperwork.</p>
         <ul class="about-list" id="aboutList"></ul>
       </div>
       <div class="stamp">
@@ -306,19 +310,6 @@
     </div>
   </section>
 
-  <!-- Hidden until real client reviews are added -->
-  <section class="block hidden" id="testimonials">
-    <div class="block-inner">
-      <div class="section-head">
-        <div>
-          <div class="tag" data-i18n="testimonials.tag">Kind Words</div>
-          <h2 data-i18n="testimonials.heading">From recent travelers</h2>
-        </div>
-      </div>
-      <div class="testi-grid" id="testimonialsGrid"></div>
-    </div>
-  </section>
-
   <section class="block" id="faq" style="background:var(--cream);">
     <div class="block-inner">
       <div class="section-head">
@@ -336,7 +327,7 @@
       <div>
         <div class="tag" data-i18n="contact.tag">Contact</div>
         <h2 data-i18n="contact.heading">Let's plan something</h2>
-        <p data-i18n="contact.sub">Tell us where you'd like to go — a consultant replies within one business day.</p>
+        <p data-i18n="contact.sub">Tell us where you'd like to go and a consultant replies within one business day.</p>
         <ul class="contact-info-list">
           <li><span><span class="ci-label" data-i18n="contact.phone">Phone</span><a href="tel:+201033221266" dir="ltr">+20 103 322 1266</a></span></li>
           <li><span><span class="ci-label" data-i18n="contact.whatsapp">WhatsApp</span><a href="https://wa.me/201033221266" target="_blank" rel="noopener" dir="ltr">+20 103 322 1266</a></span></li>
@@ -449,6 +440,9 @@
 
     <!-- STAFF PORTAL: the Admin and every employee. Each tab shows only for those with the access
          (set per employee by the Admin in the Staff tab). -->
+    <!-- Makkah & Madinah guide (side menu → Guide), for everyone logged in -->
+    <div id="portal-guide" class="hidden"><div id="guidePage"></div></div>
+
     <div id="portal-admin" class="hidden">
       <nav class="admin-tabs" aria-label="Dashboard sections" data-i18n-aria="portal.sections">
         <button class="admin-tab hidden" id="tabBtn-clients" onclick="switchAdminTab('clients')"><i data-ico="users"></i><span class="admin-tab-label" data-i18n="admin.tabClients">Client Users</span></button>
@@ -525,6 +519,8 @@
               </div>
               <input type="search" id="ctSearch" class="ct-search" placeholder="Search by name, phone, contract no. or ref" oninput="onContractSearch()" onkeydown="onContractSearchKey(event)" autocomplete="off">
             </div>
+            <button type="button" class="small-btn ct-filter-btn" id="ctFilterBtn" aria-expanded="false" aria-controls="ctFilters" onclick="ctToggleFilters()"><i data-ico="filter"></i><span data-i18n="ct.filters">Filters</span><span class="ct-filter-n hidden" id="ctFilterN"></span></button>
+            <div class="ct-filters" id="ctFilters">
             <select id="ctFilterStatus" onchange="onContractFilter()"></select>
             <select id="ctFilterOffice" onchange="onContractFilter()"></select>
             <select id="ctFilterCollector" class="hidden" onchange="onContractFilter()"></select>
@@ -532,6 +528,7 @@
             <select id="ctFilterUmrah" onchange="onContractFilter()"></select>
             <select id="ctFilterTrip" class="hidden" onchange="onContractFilter()"></select>
             <label class="ct-check"><input type="checkbox" id="ctFilterOverdue" onchange="onContractFilter()"> <span data-i18n="ct.overdueOnly">Overdue only</span></label>
+            </div>
             <button class="small-btn ct-new hidden" id="ctNewBtn" data-i18n="ct.new" onclick="openNewContract()">+ New contract</button>
             <div class="ct-toolbar-actions" id="ctAdminActions">
               <button class="small-btn hidden" id="ctLoginsBtn" data-i18n="bl.btn" onclick="openBulkLogins()">Client logins</button>
@@ -889,7 +886,7 @@
 
 <footer>
   <div class="foot-inner">
-    <span>© <span id="footYear">2026</span> <b>Four Ferrets Travel</b> <span data-i18n="footer.text">— Licensed Travel & Hajj/Umrah Agency, Cairo, Egypt.</span></span>
+    <span>© <span id="footYear">2026</span> <b>Four Ferrets Travel</b> <span data-i18n="footer.text">· Licensed Travel & Hajj/Umrah Agency, Cairo, Egypt.</span></span>
     <nav class="foot-links" aria-label="Footer">
       <a href="#about" onclick="goSiteAnchor('about'); return false;" data-i18n="nav.about">About</a>
       <a href="#schedule" onclick="goSiteAnchor('schedule'); return false;" data-i18n="nav.schedule">Schedule</a>

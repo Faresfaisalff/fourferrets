@@ -1,6 +1,6 @@
 // Makkah & Madinah guide (places to visit, restaurants, hospitals, emergency numbers).
 // Anyone logged in can read it (clients see it in "My trip now"); the Admin, "schedule" or
-// "tripUpdates" (tour guides) edit it in the Trip follow-up tab.
+// "tripUpdates" (tour guides) edit it on the guide page or in the Trip follow-up tab.
 
 const express = require('express');
 const mongoose = require('mongoose');
@@ -12,7 +12,7 @@ const router = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const canEdit = requirePower('schedule', 'tripUpdates');
 const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
-const CITIES = ['makkah', 'madinah', 'both'], CATS = ['visit', 'restaurant', 'hospital', 'emergency'];
+const CITIES = ['makkah', 'madinah', 'both'], CATS = ['visit', 'restaurant', 'hospital', 'shopping', 'transport', 'emergency'];
 const MAP_RX = /^https:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i;
 const { coordsFromLink } = require('../lib/mapCoords');
 // "lat, lng" (numbers or text). Returns { lat, lng }, null (empty) or false (wrong).
@@ -98,8 +98,81 @@ router.put('/:id', requireAuth, canEdit, wrap(async (req, res) => {
 
 router.delete('/:id', requireAuth, canEdit, wrap(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ error: 'Not found.' });
-  await GuidePlace.deleteOne({ _id: req.params.id });
+  const gone = await GuidePlace.findOneAndDelete({ _id: req.params.id }).lean();
+  if (gone) [gone.logo, ...(gone.photos || []).map((p) => p.file)].filter(Boolean).forEach(removePic);
   res.json({ ok: true });
+}));
+
+/* ---------------- logo and photos of a place (public pictures, shown to clients) ---------------- */
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
+const { sniff } = require('../lib/privateDocs');
+const PIC_DIR = path.join(__dirname, '..', 'uploads', 'guide');
+const MAX_PHOTOS = 10;
+const picUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 6 * 1024 * 1024, files: 1 } });
+const removePic = (file) => fs.promises.unlink(path.join(PIC_DIR, path.basename(file))).catch(() => {});
+const withPic = (req, res, next) => picUpload.single('file')(req, res, (err) => (err
+  ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'The picture is too big (6 MB at most).' : 'Could not read the picture.' })
+  : next()));
+// Saves the uploaded picture (checked by its first bytes, not its name). Returns the file name or null.
+async function savePic(file) {
+  const type = file && sniff(file.buffer);
+  if (!type || type.mime === 'application/pdf') return null;
+  await fs.promises.mkdir(PIC_DIR, { recursive: true });
+  const name = crypto.randomBytes(12).toString('hex') + '.' + type.ext;
+  await fs.promises.writeFile(path.join(PIC_DIR, name), file.buffer);
+  return name;
+}
+const placeOr404 = async (req, res) => {
+  const p = mongoose.isValidObjectId(req.params.id) && await GuidePlace.findById(req.params.id);
+  if (!p) res.status(404).json({ error: 'Not found.' });
+  return p || null;
+};
+
+// PUT /api/guide/:id/logo (multipart: file) - a new logo replaces the old one. DELETE removes it.
+router.put('/:id/logo', requireAuth, canEdit, withPic, wrap(async (req, res) => {
+  const p = await placeOr404(req, res); if (!p) return;
+  const file = await savePic(req.file);
+  if (!file) return res.status(400).json({ error: 'Upload a picture (JPG, PNG or WEBP).' });
+  const old = p.logo;
+  p.logo = file; p.updatedBy = req.user.username;
+  await p.save();
+  if (old) removePic(old);
+  res.json(p.toObject());
+}));
+router.delete('/:id/logo', requireAuth, canEdit, wrap(async (req, res) => {
+  const p = await placeOr404(req, res); if (!p) return;
+  const old = p.logo;
+  p.logo = undefined; p.updatedBy = req.user.username;
+  await p.save();
+  if (old) removePic(old);
+  res.json(p.toObject());
+}));
+// POST /api/guide/:id/photos (multipart: file, caption) - at most 10 photos. DELETE .../photos/:photoId.
+router.post('/:id/photos', requireAuth, canEdit, withPic, wrap(async (req, res) => {
+  const p = await placeOr404(req, res); if (!p) return;
+  if ((p.photos || []).length >= MAX_PHOTOS) return res.status(400).json({ error: `A place can have up to ${MAX_PHOTOS} photos.` });
+  const file = await savePic(req.file);
+  if (!file) return res.status(400).json({ error: 'Upload a picture (JPG, PNG or WEBP).' });
+  const caption = str(req.body && req.body.caption, 120) || undefined;
+  const updated = await GuidePlace.findOneAndUpdate(
+    { _id: p._id, $expr: { $lt: [{ $size: { $ifNull: ['$photos', []] } }, MAX_PHOTOS] } },
+    { $push: { photos: { file, caption } }, $set: { updatedBy: req.user.username } }, { new: true }).lean();
+  if (!updated) { removePic(file); return res.status(400).json({ error: `A place can have up to ${MAX_PHOTOS} photos.` }); }
+  res.status(201).json(updated);
+}));
+router.delete('/:id/photos/:photoId', requireAuth, canEdit, wrap(async (req, res) => {
+  const p = await placeOr404(req, res); if (!p) return;
+  const photo = (p.photos || []).find((x) => String(x._id) === req.params.photoId);
+  if (!photo) return res.status(404).json({ error: 'Photo not found.' });
+  p.photos = p.photos.filter((x) => String(x._id) !== req.params.photoId);
+  if (!p.photos.length) p.photos = undefined;
+  p.updatedBy = req.user.username;
+  await p.save();
+  removePic(photo.file);
+  res.json(p.toObject());
 }));
 
 module.exports = router;

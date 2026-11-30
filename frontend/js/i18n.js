@@ -17,22 +17,16 @@ const ABOUT_LIST = [
 ];
 
 const LOCATIONS = [
-  {pin:{en:'Head office',ar:'المركز الرئيسي'}, name:{en:'Mohsen Rashdy',ar:'محسن رشدي'}, addr:{en:'2 Mohsen Rashdy St., 8th District, opposite the Faculty of Al-Alsun, Nasr City, Cairo — 2nd & 3rd floor',ar:'٢ محسن رشدي المنطقه الثامنه امام معهد الالسن مدينة نصر القاهره الدور الثاني والثالث'}, mapUrl:'https://maps.app.goo.gl/wACmD2jTCCacccGS9?g_st=iw'},
+  {pin:{en:'Head office',ar:'المركز الرئيسي'}, name:{en:'Mohsen Rashdy',ar:'محسن رشدي'}, addr:{en:'2 Mohsen Rashdy St., 8th District, opposite the Faculty of Al-Alsun, Nasr City, Cairo, 2nd & 3rd floor',ar:'٢ محسن رشدي المنطقه الثامنه امام معهد الالسن مدينة نصر القاهره الدور الثاني والثالث'}, mapUrl:'https://maps.app.goo.gl/wACmD2jTCCacccGS9?g_st=iw'},
   {pin:{en:'Branch',ar:'فرع'}, name:{en:'Makram',ar:'مكرم'}, addr:{en:'1 Abdel Hamid Lotfy St., off Samir Abdel Raouf, Makram Ebeid Extension, Nasr City, Cairo',ar:'١ عبدالحميد لطفي من سمير عبدالرؤوف امتداد مكرم عبيد مدينة نصر القاهره'}, mapUrl:'https://maps.app.goo.gl/D67UkqPxrjbZG8sK8?g_st=iw'},
-  {pin:{en:'Branch',ar:'فرع'}, name:{en:'Al-Alsun',ar:'الالسن'}, addr:{en:'2 Mohsen Rashdy St., 8th District, opposite the Faculty of Al-Alsun, Nasr City, Cairo — 4th floor',ar:'٢ محسن رشدي المنطقه الثامنه امام معهد الالسن مدينة نصر القاهره الدور الرابع'}, mapUrl:'https://maps.app.goo.gl/wACmD2jTCCacccGS9?g_st=iw'},
+  {pin:{en:'Branch',ar:'فرع'}, name:{en:'Al-Alsun',ar:'الالسن'}, addr:{en:'2 Mohsen Rashdy St., 8th District, opposite the Faculty of Al-Alsun, Nasr City, Cairo, 4th floor',ar:'٢ محسن رشدي المنطقه الثامنه امام معهد الالسن مدينة نصر القاهره الدور الرابع'}, mapUrl:'https://maps.app.goo.gl/wACmD2jTCCacccGS9?g_st=iw'},
   {pin:{en:'Branch',ar:'فرع'}, name:{en:'Alexandria',ar:'اسكندرية'}, addr:{en:'650 Abu Qir St., Gianaclis, Alexandria',ar:'٦٥٠ ابوقير جناكليس'}, mapUrl:'https://www.google.com/maps/place/31%C2%B014%2736.3%22N+29%C2%B058%2712.3%22E/@31.2434202,29.9675019,17z/data=!3m1!4b1!4m4!3m3!8m2!3d31.2434202!4d29.9700768?entry=ttu'},
   {pin:{en:'Branch',ar:'فرع'}, name:{en:'Mostafa El-Nahas',ar:'مصطفي النحاس'}, addr:{en:'3 Ahmed El-Sayfy St., off Mostafa El-Nahas St.',ar:'٣ ش احمد الصيفي متفرع من مصطفي النحاس'}, mapUrl:'https://maps.app.goo.gl/XGtXRzy9sNrGz8M58'}
 ];
 
-const TESTIMONIALS = [
-  {q:{en:'Our consultant handled visas, transfers and even a last-minute flight change without us lifting a finger.',ar:'مستشارنا تولى التأشيرات والانتقالات وحتى تغيير موعد الطيران في اللحظة الأخيرة دون أن نبذل أي مجهود.'}, who:{en:'Nourhan A., Umrah Group',ar:'نورهان أ., مجموعة عمرة'}},
-  {q:{en:'The contract was crystal clear about installments, so there were zero surprises before we flew.',ar:'كان العقد واضحًا تمامًا بخصوص الأقساط، فلم تكن هناك أي مفاجآت قبل السفر.'}, who:{en:'Karim S., Bali',ar:'كريم س., بالي'}},
-  {q:{en:'Loved being able to check our itinerary online at 2am when I could not sleep from excitement.',ar:'أحببت إمكانية متابعة برنامج رحلتنا أونلاين في الساعة الثانية صباحًا من فرط حماسي.'}, who:{en:'Dina & Yousef, Maldives',ar:'دينا ويوسف، المالديف'}}
-];
-
 const FAQS = [
   {q:{en:'How do I see my contract and trip details?',ar:'كيف أرى تفاصيل عقدي ورحلتي؟'}, a:{en:'Create a free account in the Portal. Once your consultant links your booking, your contract terms and itinerary appear automatically in your dashboard.',ar:'أنشئ حسابًا مجانيًا في البوابة. بمجرد أن يربط مستشارك حجزك، ستظهر تفاصيل عقدك وبرنامج رحلتك تلقائيًا في لوحتك.'}},
-  {q:{en:'Can I pay in installments?',ar:'هل يمكنني الدفع بالتقسيط؟'}, a:{en:'Yes — most packages, including Hajj and Umrah programs, support flexible installment plans written directly into your contract.',ar:'نعم — تدعم معظم البرامج، بما فيها برامج الحج والعمرة، خطط تقسيط مرنة مكتوبة مباشرة في عقدك.'}},
+  {q:{en:'Can I pay in installments?',ar:'هل يمكنني الدفع بالتقسيط؟'}, a:{en:'Yes. Most packages, including Hajj and Umrah programs, support flexible installment plans written directly into your contract.',ar:'نعم، تدعم معظم البرامج، بما فيها برامج الحج والعمرة، خطط تقسيط مرنة مكتوبة مباشرة في عقدك.'}},
   {q:{en:'Is Four Ferrets licensed for Hajj and Umrah?',ar:'هل فور فيرتس مرخصة لتنظيم الحج والعمرة؟'}, a:{en:'Yes. Four Ferrets holds Egyptian Ministry of Tourism license No. 2283/2011 (Category A) and is licensed for religious tourism.',ar:'نعم. تحمل فور فيرتس ترخيص وزارة السياحة المصرية رقم ٢٢٨٣ لسنة ٢٠١١ (فئة أ) ومرخصة للسياحة الدينية.'}},
   {q:{en:'What if I need to change my travel dates?',ar:'ماذا لو احتجت لتغيير موعد سفري؟'}, a:{en:'Contact your consultant through the Contact section below, or call any branch. Changes are reflected in your portal once confirmed.',ar:'تواصل مع مستشارك عبر قسم التواصل أدناه، أو اتصل بأي فرع. ستنعكس التغييرات في بوابتك بمجرد التأكيد.'}}
 ];
@@ -42,19 +36,18 @@ const STRINGS = {
     'nav.about':'About', 'nav.locations':'Locations', 'nav.schedule':'Schedule', 'nav.contact':'Contact', 'nav.portal':'Sign up / login',
     'nav.login':'Log in', 'nav.signup':'Sign up',
     'hero.eyebrow':'Est. 2011 · Cairo, Egypt · Licensed travel agency',
-    'hero.title':'Four journeys.<br>One <em>promise</em> — <br>we handle the rest',
-    'hero.lede':'Four Ferrets designs and manages every detail of your trip — from Hajj and Umrah programs to leisure travel — with a written contract and a private portal to track it all.',
+    'hero.title':'Four journeys.<br>One <em>promise</em>.<br>We handle the rest',
+    'hero.lede':'Four Ferrets designs and manages every detail of your trip, from Hajj and Umrah programs to leisure travel, with a written contract and a private portal to track it all.',
     'hero.cta1':'Access my account →', 'hero.cta2':'View schedule',
     'stats.founded':'Founded', 'stats.branches':'Branches in Egypt', 'stats.license':'Ministry of Tourism category', 'stats.licenseValue':'A', 'stats.rating':'Rating on Google',
     'about.tag':'About us', 'about.heading':'A licensed agency built on trust since 2011',
-    'about.p1':'Four Ferrets Travel was founded in 2011 in Nasr City, Cairo, and holds Egyptian Ministry of Tourism license No. 2283/2011 (Category A), licensed for religious tourism — Hajj and Umrah — as well as general leisure travel.',
-    'about.p2':'Every client gets a dedicated consultant, a written contract with clear terms, and a private portal to track their itinerary, payments and gifts — no surprises, no chasing paperwork.',
+    'about.p1':'Four Ferrets Travel was founded in 2011 in Nasr City, Cairo, and holds Egyptian Ministry of Tourism license No. 2283/2011 (Category A), licensed for religious tourism (Hajj and Umrah) as well as general leisure travel.',
+    'about.p2':'Every client gets a dedicated consultant, a written contract with clear terms, and a private portal to track their itinerary, payments and gifts. No surprises, no chasing paperwork.',
     'about.stampLine':'Licensed since 2011 · Cairo, Egypt',
     'locations.tag':'Locations', 'locations.heading':'Come see us in person', 'locations.openMap':'Open location',
     'locations.sub':'Our consultants are available at every branch for walk-in planning sessions, contract signing, and document pickup.',
     'schedule.tag':'Travel schedule', 'schedule.heading':'Upcoming departures',
     'schedule.sub':'Seats are limited on every escorted departure, including Hajj and Umrah groups. Sign in to the portal to check your own itinerary.',
-    'testimonials.tag':'Kind words', 'testimonials.heading':'From recent travelers',
     'faq.tag':'FAQ', 'faq.heading':'Good to know',
     'contact.tag':'Contact', 'contact.heading':"Let's plan something", 'contact.sub':"Tell us where you'd like to go — a consultant replies within one business day.",
     'contact.phone':'Phone', 'contact.whatsapp':'WhatsApp', 'contact.email':'Email', 'contact.headoffice':'Head office',
@@ -75,7 +68,7 @@ const STRINGS = {
     'portal.welcome':'Welcome back', 'portal.staffTitle':'Dashboard', 'portal.clientTitle':'My account',
     'dash.myContract':'My contract', 'dash.myTrips':'My trips', 'dash.groupDepartures':'Group departures',
     'dash.noContract':"Your consultant hasn't attached a contract yet. Reach out via the Contact section and we'll set it up.",
-    'dash.noTrips':'No trips booked yet — once your consultant confirms a booking, it will appear here.',
+    'dash.noTrips':'No trips booked yet. Once your consultant confirms a booking, it will appear here.',
     'dash.daysUntil':'Days until departure',
     'dash.tel1':'Telephone 1', 'dash.tel2':'Telephone 2', 'dash.startDate':'Start date', 'dash.endDate':'End date',
     'dash.gifts':'Gifts', 'dash.installments':'Installments', 'dash.contract':'Contract', 'dash.trip':'Trip',
@@ -85,14 +78,14 @@ const STRINGS = {
     'reservation.pending':'Pending approval', 'reservation.confirmed':'Confirmed', 'reservation.rejected':'Cancelled', 'admin.cancelBooking':'Cancel booking', 'admin.cancelConfirm':'Cancel this booking? The seats go back to the trip.',
     'admin.tabReservations':'Reservations', 'admin.reservationsHeading':'Client reservations', 'admin.noReservations':'No reservation requests yet.',
     'admin.confirm':'Confirm', 'admin.reject':'Decline',
-    'dash.reserveSuccess':'Your trip is booked and confirmed — you can see it under My Trips.',
-    'dash.chatTitle':'Chat with customer service', 'dash.chatPlaceholder':'Type a message...', 'dash.chatSend':'Send', 'dash.chatEmpty':'No messages yet — say hello!',
+    'dash.reserveSuccess':'Your trip is booked and confirmed. You can see it under My Trips.',
+    'dash.chatTitle':'Chat with customer service', 'dash.chatPlaceholder':'Type a message...', 'dash.chatSend':'Send', 'dash.chatEmpty':'No messages yet. Say hello.',
     'widget.greeting':'Hello {name}, how can I help you today?',
     'support.conversations':'Conversations', 'support.selectConvo':'Select a conversation', 'support.selectConvoHint':'Choose a client from the list to view and reply to their messages.', 'support.noConversations':'No conversations yet.',
     'status.upcoming':'Upcoming', 'status.completed':'Completed', 'status.active':'Active', 'status.inprogress':'In progress',
     'admin.tabClients':'Client users', 'admin.tabSchedule':'Schedule', 'admin.tabInbox':'Inbox', 'admin.tabStaff':'Staff',
     'admin.clientsHeading':'Clients', 'admin.selectClient':'Select a client', 'admin.selectClientHint':'Choose a client from the list to manage their contract and trips.',
-    'admin.manageTitle':'— Contract & trips',
+    'admin.manageTitle':'· Contract & trips',
     'admin.contractDetails':'Contract details', 'admin.name':'Name', 'admin.status':'Status',
     'admin.statusActive':'Active', 'admin.statusUpcoming':'Upcoming', 'admin.statusCompleted':'Completed',
     'admin.tel1':'Telephone 1', 'admin.tel2':'Telephone 2', 'admin.startDate':'Start date', 'admin.endDate':'End date',
@@ -125,7 +118,7 @@ const STRINGS = {
     'ct.dupFound':'{n} contract has the same {what}|{n} contracts have the same {what}', 'ct.dupCompare':'Open & switch between them', 'ct.matchesFor':'{n} result for “{q}”|{n} results for “{q}”',
     'ct.what.phone':'mobile number', 'ct.what.name':'name', 'ct.what.contractNo':'contract number', 'ct.what.ref':'Ref', 'ct.what.search':'value',
     'ct.allTrips':'Any trip booking', 'ct.tripAny':'Has a trip booked', 'ct.tripNone':'No trip booked', 'ct.tripOne':'Booked on this trip',
-    'ct.tripDeparted':'departed', 'ct.tripContracts':'{n} contract|{n} contracts', 'ct.overdueOnly':'Overdue only',
+    'ct.tripDeparted':'departed', 'ct.filters':'Filters', 'ct.filtersOn':'{n} filter on|{n} filters on', 'ct.tripContracts':'{n} contract|{n} contracts', 'ct.overdueOnly':'Overdue only',
     'ct.import':'Import Excel', 'ct.export':'Export Excel',
     'ct.results':'{n} contract|{n} contracts', 'ct.noResults':'No contracts match these filters.',
     'ct.noContracts':'No contracts yet. Import the Excel sheet to get started.',
@@ -137,10 +130,10 @@ const STRINGS = {
     'ct.sec.team':'Team & office', 'ct.sec.cancel':'Cancellation', 'ct.sec.notes':'Notes', 'ct.sec.link':'Website account',
     'ct.f.name':'Name', 'ct.f.spouse':'Spouse', 'ct.f.job':'Job', 'ct.f.nationality':'Nationality', 'ct.f.address':'Address',
     'ct.f.area':'Area', 'ct.f.email':'Email', 'ct.f.phones':'Phones', 'ct.f.id':'ID (staff only)',
-    'ct.f.contractDate':'Contract date', 'ct.f.report':'Report no. · date', 'ct.f.hotels':'Hotels', 'ct.f.pax':'Persons per trip', 'cd.paxSingle':'one person — can share a room',
+    'ct.f.contractDate':'Contract date', 'ct.f.report':'Report no. · date', 'ct.f.hotels':'Hotels', 'ct.f.pax':'Persons per trip', 'cd.paxSingle':'one person, can share a room',
     'ct.status.gift':'Gift guest', 'gift.label':'Gift', 'gift.addBtn':'New gift guest (no contract)', 'gift.newTitle':'New gift guest',
     'gift.newHint':'For someone without a contract who is given a trip. They get a number like GIFT-0001.',
-    'gift.name':'Full name *', 'gift.phone':'Mobile (optional)', 'gift.nationality':'Nationality (optional)', 'gift.note':'Gift note — why / from whom (optional)',
+    'gift.name':'Full name *', 'gift.phone':'Mobile (optional)', 'gift.nationality':'Nationality (optional)', 'gift.note':'Gift note: why, or from whom (optional)',
     'gift.save':'Save guest', 'gift.no':'Gift no.',
     'ct.f.years':'Years', 'ct.f.end':'End of contract', 'ct.f.delivery':'Contract delivery', 'ct.f.ref':'Ref',
     'ct.f.type':'Payment type', 'ct.f.price':'Purchase price', 'ct.f.deposit':'Deposit', 'ct.f.collectedShort':'collected',
@@ -228,7 +221,7 @@ const STRINGS = {
     'rm.addToRoom':'Add to room & book', 'rm.other':'Choose someone else', 'up.hint':'Bookings whose extras aren\'t fully paid yet. Click a booking to record a payment.',
     'up.search':'Client, contract no. or traveller…', 'up.sort.start':'Trip date (soonest first)', 'up.sort.remaining':'Most remaining first',
     'up.sort.last':'Longest without payment', 'up.allTrips':'All trips', 'up.bookings':'Bookings', 'up.departedN':'{n} trip already left|{n} trips already left',
-    'up.none':'Nothing left to collect — every booking\'s extras are paid.', 'up.noMatch':'No unpaid bookings match.', 'up.lastPayment':'Last payment',
+    'up.none':'Nothing left to collect. Every booking\'s extras are paid.', 'up.noMatch':'No unpaid bookings match.', 'up.lastPayment':'Last payment',
     'up.departed':'Trip left', 'up.never':'No payment yet', 'up.more':'Showing {n} of {t}. Search or pick a trip to narrow it down.', 'pay.add':'Record a payment', 'pay.due':'Should be paid', 'pay.paid':'Paid', 'pay.remaining':'Remaining',
     'pay.fullyPaid':'Extras fully paid', 'pay.date':'Date paid', 'pay.amount':'Amount', 'pay.method':'Method', 'pay.note':'Note', 'pay.by':'Entered by',
     'pay.notePh':'Receipt no., who paid…', 'pay.save':'Save payment', 'pay.allLeft':'All that\'s left ({n})',
@@ -250,8 +243,8 @@ const STRINGS = {
     'bk.searchClient':'Search by name, username or phone', 'bk.noClients':'No client accounts match.',
     'bk.noTrips':'There are no upcoming trips.', 'bk.notes':'Notes (optional)', 'bk.notesPh':'Anything the team should know about this booking',
     'bk.confirm':'Book the trip', 'bk.doneTitle':'Trip booked',
-    'bk.doneText':'The booking is confirmed — no approval needed.',
-    'bk.doneTextConfirmed':'The booking is confirmed — no approval needed.',
+    'bk.doneText':'The booking is confirmed. No approval needed.',
+    'bk.doneTextConfirmed':'The booking is confirmed. No approval needed.',
     'bk.hintConfirmed':'Book any client onto a trip. Your bookings are confirmed straight away.',
     'bk.another':'Book another', 'bk.bookedBy':'Booked by {u}', 'bk.forThisClient':'Book a trip for this client',
     'bk.pickContract':'Choose the contract', 'bk.searchContract':'Search by client name, phone, contract no. or ref',
@@ -305,33 +298,32 @@ const STRINGS = {
     'settings.changePassword':'Change password', 'settings.currentPassword':'Current password', 'settings.newPassword':'New password',
     'settings.changePasswordBtn':'Update password', 'settings.profileSuccess':'Your details have been updated.',
     'settings.passwordSuccess':'Your password has been changed.',
-    'settings.builtInAdminNote':'This is the built-in Admin account — edit BOOTSTRAP_ADMIN_USERNAME/PASSWORD in your .env file instead.',
+    'settings.builtInAdminNote':'This is the built-in Admin account. Edit BOOTSTRAP_ADMIN_USERNAME/PASSWORD in your .env file instead.',
     'privacy.title':'Privacy', 'privacy.body':'We only use your information (name, contact details, contract and trip details) to manage your bookings and communicate with you about your travel. We do not sell your data to third parties. You can update or correct your details at any time from Account Settings.'
   },
   ar: {
     'nav.about':'من نحن', 'nav.locations':'الفروع', 'nav.schedule':'برنامج الرحلات', 'nav.contact':'تواصل معنا', 'nav.portal':'تسجيل الدخول / حساب جديد',
     'nav.login':'تسجيل الدخول', 'nav.signup':'حساب جديد',
     'hero.eyebrow':'تأسست ٢٠١١، القاهرة، مصر، وكالة سياحة مرخصة',
-    'hero.title':'أربع رحلات.<br>وعد <em>واحد</em> — <br>نحن نتولى الباقي',
-    'hero.lede':'فور فيرتس تصمم وتدير كل تفاصيل رحلتك — من برامج الحج والعمرة إلى السياحة الترفيهية — بعقد مكتوب وبوابة خاصة لمتابعة كل شيء.',
+    'hero.title':'أربع رحلات.<br>وعد <em>واحد</em>.<br>نحن نتولى الباقي',
+    'hero.lede':'فور فيرتس تصمم وتدير كل تفاصيل رحلتك، من برامج الحج والعمرة إلى السياحة الترفيهية، بعقد مكتوب وبوابة خاصة لمتابعة كل شيء.',
     'hero.cta1':'الدخول إلى حسابي ←', 'hero.cta2':'مشاهدة برنامج الرحلات',
     'stats.founded':'تأسست', 'stats.branches':'فرع في مصر', 'stats.license':'فئة ترخيص وزارة السياحة', 'stats.licenseValue':'أ', 'stats.rating':'التقييم على جوجل',
     'about.tag':'من نحن', 'about.heading':'وكالة مرخصة قائمة على الثقة منذ ٢٠١١',
-    'about.p1':'تأسست شركة فور فيرتس للسياحة عام ٢٠١١ بمدينة نصر، القاهرة، وتحمل ترخيص وزارة السياحة المصرية رقم ٢٢٨٣ لسنة ٢٠١١ (فئة أ)، ومرخصة للسياحة الدينية — الحج والعمرة — بالإضافة إلى السياحة العامة.',
-    'about.p2':'كل عميل يحصل على مستشار مخصص، وعقد مكتوب بشروط واضحة، وبوابة خاصة لمتابعة برنامج رحلته ومدفوعاته وهداياه — بلا مفاجآت وبلا جري وراء الأوراق.',
+    'about.p1':'تأسست شركة فور فيرتس للسياحة عام ٢٠١١ بمدينة نصر، القاهرة، وتحمل ترخيص وزارة السياحة المصرية رقم ٢٢٨٣ لسنة ٢٠١١ (فئة أ)، ومرخصة للسياحة الدينية (الحج والعمرة) بالإضافة إلى السياحة العامة.',
+    'about.p2':'كل عميل يحصل على مستشار مخصص، وعقد مكتوب بشروط واضحة، وبوابة خاصة لمتابعة برنامج رحلته ومدفوعاته وهداياه، بلا مفاجآت وبلا جري وراء الأوراق.',
     'about.stampLine':'مرخصة منذ ٢٠١١، القاهرة، مصر',
     'locations.tag':'الفروع', 'locations.heading':'تفضلوا بزيارتنا', 'locations.openMap':'فتح الموقع على الخريطة',
     'locations.sub':'مستشارونا متواجدون في كل فرع لجلسات التخطيط الحضورية، توقيع العقود، واستلام المستندات.',
     'schedule.tag':'برنامج الرحلات', 'schedule.heading':'الرحلات القادمة',
     'schedule.sub':'المقاعد محدودة في كل رحلة جماعية، بما في ذلك مجموعات الحج والعمرة. سجّل دخولك للبوابة لمتابعة برنامج رحلتك.',
-    'testimonials.tag':'آراء عملائنا', 'testimonials.heading':'من مسافرينا الأخيرين',
     'faq.tag':'أسئلة شائعة', 'faq.heading':'معلومات مفيدة',
-    'contact.tag':'تواصل معنا', 'contact.heading':'لنخطط لشيء مميز', 'contact.sub':'أخبرنا إلى أين تريد الذهاب — سيرد عليك مستشار خلال يوم عمل واحد.',
+    'contact.tag':'تواصل معنا', 'contact.heading':'لنخطط لشيء مميز', 'contact.sub':'أخبرنا إلى أين تريد الذهاب، وسيرد عليك مستشار خلال يوم عمل واحد.',
     'contact.phone':'الهاتف', 'contact.whatsapp':'واتساب', 'contact.email':'البريد الإلكتروني', 'contact.headoffice':'المقر الرئيسي',
     'contact.headofficeAddr':'٢ شارع محسن رشدي، مدينة نصر، القاهرة',
     'contact.formName':'الاسم بالكامل', 'contact.formEmail':'البريد الإلكتروني', 'contact.formPhone':'رقم الهاتف', 'contact.formMessage':'رسالتك',
     'contact.formPlaceholder':'أخبرنا عن الرحلة التي تحلم بها...', 'contact.formSend':'إرسال الرسالة',
-    'contact.formSuccess':'شكرًا — تم استلام رسالتك وسنرد عليك خلال يوم عمل واحد.',
+    'contact.formSuccess':'شكرًا، تم استلام رسالتك وسنرد عليك خلال يوم عمل واحد.',
     'footer.text':'، ترخيص وزارة السياحة رقم ٢٢٨٣/٢٠١١ (فئة أ)، القاهرة، مصر',
     'portal.defaultTitle':'تسجيل الدخول / حساب جديد', 'portal.back':'→ العودة للموقع', 'portal.logout':'تسجيل الخروج',
     'portal.loginTab':'تسجيل الدخول', 'portal.signupTab':'إنشاء حساب',
@@ -345,7 +337,7 @@ const STRINGS = {
     'portal.welcome':'مرحبًا بعودتك', 'portal.staffTitle':'لوحة العمل', 'portal.clientTitle':'حسابي',
     'dash.myContract':'عقدي', 'dash.myTrips':'رحلاتي', 'dash.groupDepartures':'الرحلات الجماعية',
     'dash.noContract':'لم يقم مستشارك بإرفاق عقد بعد. تواصل معنا عبر قسم التواصل وسنقوم بإعداده.',
-    'dash.noTrips':'لا توجد رحلات محجوزة بعد — بمجرد تأكيد مستشارك للحجز، ستظهر هنا.',
+    'dash.noTrips':'لا توجد رحلات محجوزة بعد. بمجرد تأكيد مستشارك للحجز، ستظهر هنا.',
     'dash.daysUntil':'الأيام المتبقية للسفر',
     'dash.tel1':'هاتف ١', 'dash.tel2':'هاتف ٢', 'dash.startDate':'تاريخ البداية', 'dash.endDate':'تاريخ النهاية',
     'dash.gifts':'الهدايا', 'dash.installments':'الأقساط', 'dash.contract':'عقد', 'dash.trip':'رحلة',
@@ -355,14 +347,14 @@ const STRINGS = {
     'reservation.pending':'بانتظار الموافقة', 'reservation.confirmed':'تم التأكيد', 'reservation.rejected':'ملغي', 'admin.cancelBooking':'إلغاء الحجز', 'admin.cancelConfirm':'إلغاء هذا الحجز؟ ستعود المقاعد إلى الرحلة.',
     'admin.tabReservations':'طلبات الحجز', 'admin.reservationsHeading':'طلبات حجز العملاء', 'admin.noReservations':'لا توجد طلبات حجز بعد.',
     'admin.confirm':'تأكيد', 'admin.reject':'رفض',
-    'dash.reserveSuccess':'تم حجز رحلتك وتأكيدها — ستجدها ضمن رحلاتي.',
-    'dash.chatTitle':'الدردشة مع خدمة العملاء', 'dash.chatPlaceholder':'اكتب رسالتك...', 'dash.chatSend':'إرسال', 'dash.chatEmpty':'لا توجد رسائل بعد — قل مرحبًا!',
+    'dash.reserveSuccess':'تم حجز رحلتك وتأكيدها. ستجدها ضمن رحلاتي.',
+    'dash.chatTitle':'الدردشة مع خدمة العملاء', 'dash.chatPlaceholder':'اكتب رسالتك...', 'dash.chatSend':'إرسال', 'dash.chatEmpty':'لا توجد رسائل بعد. قل مرحبًا.',
     'widget.greeting':'مرحبًا {name}، كيف يمكنني مساعدتك اليوم؟',
     'support.conversations':'المحادثات', 'support.selectConvo':'اختر محادثة', 'support.selectConvoHint':'اختر عميلًا من القائمة لعرض رسائله والرد عليها.', 'support.noConversations':'لا توجد محادثات بعد.',
     'status.upcoming':'قادمة', 'status.completed':'منتهية', 'status.active':'نشطة', 'status.inprogress':'جارية',
     'admin.tabClients':'مستخدمو العملاء', 'admin.tabSchedule':'برنامج الرحلات', 'admin.tabInbox':'الرسائل', 'admin.tabStaff':'الموظفون',
     'admin.clientsHeading':'العملاء', 'admin.selectClient':'اختر عميلًا', 'admin.selectClientHint':'اختر عميلًا من القائمة لإدارة عقده ورحلاته.',
-    'admin.manageTitle':'— العقد والرحلات',
+    'admin.manageTitle':'، العقد والرحلات',
     'admin.contractDetails':'تفاصيل العقد', 'admin.name':'الاسم', 'admin.status':'الحالة',
     'admin.statusActive':'نشط', 'admin.statusUpcoming':'قادم', 'admin.statusCompleted':'منتهي',
     'admin.tel1':'هاتف ١', 'admin.tel2':'هاتف ٢', 'admin.startDate':'تاريخ البداية', 'admin.endDate':'تاريخ النهاية',
@@ -395,7 +387,7 @@ const STRINGS = {
     'ct.dupFound':'عقد واحد له نفس {what}|عقدان لهما نفس {what}|{n} عقود لها نفس {what}|{n} عقدًا لها نفس {what}|{n} عقد لها نفس {what}', 'ct.dupCompare':'افتحها وتنقل بينها', 'ct.matchesFor':'نتيجة واحدة لـ «{q}»|نتيجتان لـ «{q}»|{n} نتائج لـ «{q}»|{n} نتيجة لـ «{q}»|{n} نتيجة لـ «{q}»',
     'ct.what.phone':'رقم الموبايل', 'ct.what.name':'الاسم', 'ct.what.contractNo':'رقم العقد', 'ct.what.ref':'المرجع', 'ct.what.search':'القيمة',
     'ct.allTrips':'كل حجوزات الرحلات', 'ct.tripAny':'لديه رحلة محجوزة', 'ct.tripNone':'بدون رحلة محجوزة', 'ct.tripOne':'محجوز على هذه الرحلة',
-    'ct.tripDeparted':'غادرت', 'ct.tripContracts':'عقد واحد|عقدان|{n} عقود|{n} عقدًا|{n} عقد', 'ct.overdueOnly':'المتأخر فقط',
+    'ct.tripDeparted':'غادرت', 'ct.filters':'الفلاتر', 'ct.filtersOn':'فلتر واحد مفعّل|فلتران مفعّلان|{n} فلاتر مفعّلة|{n} فلترًا مفعّلًا|{n} فلتر مفعّل', 'ct.tripContracts':'عقد واحد|عقدان|{n} عقود|{n} عقدًا|{n} عقد', 'ct.overdueOnly':'المتأخر فقط',
     'ct.import':'استيراد إكسل', 'ct.export':'تصدير إكسل',
     'ct.results':'عقد واحد|عقدان|{n} عقود|{n} عقدًا|{n} عقد', 'ct.noResults':'لا توجد عقود مطابقة لهذه الفلاتر.',
     'ct.noContracts':'لا توجد عقود بعد. استورد ملف الإكسل للبدء.',
@@ -407,10 +399,10 @@ const STRINGS = {
     'ct.sec.team':'الفريق والفرع', 'ct.sec.cancel':'الإلغاء', 'ct.sec.notes':'ملاحظات', 'ct.sec.link':'الحساب على الموقع',
     'ct.f.name':'الاسم', 'ct.f.spouse':'الزوج / الزوجة', 'ct.f.job':'الوظيفة', 'ct.f.nationality':'الجنسية', 'ct.f.address':'العنوان',
     'ct.f.area':'المنطقة', 'ct.f.email':'البريد الإلكتروني', 'ct.f.phones':'الهواتف', 'ct.f.id':'الهوية (للموظفين فقط)',
-    'ct.f.contractDate':'تاريخ العقد', 'ct.f.report':'رقم التقرير، التاريخ', 'ct.f.hotels':'الفنادق', 'ct.f.pax':'عدد الأفراد في الرحلة', 'cd.paxSingle':'فرد واحد — يمكن تسكينه في غرفة مشتركة',
+    'ct.f.contractDate':'تاريخ العقد', 'ct.f.report':'رقم التقرير، التاريخ', 'ct.f.hotels':'الفنادق', 'ct.f.pax':'عدد الأفراد في الرحلة', 'cd.paxSingle':'فرد واحد، يمكن تسكينه في غرفة مشتركة',
     'ct.status.gift':'ضيف هدية', 'gift.label':'هدية', 'gift.addBtn':'ضيف هدية جديد (بدون عقد)', 'gift.newTitle':'ضيف هدية جديد',
     'gift.newHint':'لشخص ليس لديه عقد ومُهدى له رحلة. سيحصل على رقم مثل GIFT-0001.',
-    'gift.name':'الاسم بالكامل *', 'gift.phone':'الموبايل (اختياري)', 'gift.nationality':'الجنسية (اختياري)', 'gift.note':'ملاحظة الهدية — السبب / من (اختياري)',
+    'gift.name':'الاسم بالكامل *', 'gift.phone':'الموبايل (اختياري)', 'gift.nationality':'الجنسية (اختياري)', 'gift.note':'ملاحظة الهدية: السبب أو من (اختياري)',
     'gift.save':'حفظ الضيف', 'gift.no':'رقم الهدية',
     'ct.f.years':'عدد السنوات', 'ct.f.end':'نهاية العقد', 'ct.f.delivery':'تسليم العقد', 'ct.f.ref':'المرجع',
     'ct.f.type':'طريقة الدفع', 'ct.f.price':'سعر الشراء', 'ct.f.deposit':'المقدم', 'ct.f.collectedShort':'المحصّل',
@@ -498,7 +490,7 @@ const STRINGS = {
     'rm.addToRoom':'أضف للغرفة واحجز', 'rm.other':'اختر شخصًا آخر', 'up.hint':'الحجوزات التي لم تُدفع إضافاتها بالكامل بعد. اضغط على الحجز لتسجيل دفعة.',
     'up.search':'العميل أو رقم العقد أو المسافر…', 'up.sort.start':'تاريخ الرحلة (الأقرب أولًا)', 'up.sort.remaining':'الأكثر متبقيًا أولًا',
     'up.sort.last':'الأطول بدون دفع', 'up.allTrips':'كل الرحلات', 'up.bookings':'الحجوزات', 'up.departedN':'رحلة واحدة غادرت بالفعل|رحلتان غادرتا بالفعل|{n} رحلات غادرت بالفعل|{n} رحلة غادرت بالفعل|{n} رحلة غادرت بالفعل',
-    'up.none':'لا يوجد شيء للتحصيل — كل إضافات الحجوزات مدفوعة.', 'up.noMatch':'لا توجد حجوزات غير مدفوعة مطابقة.', 'up.lastPayment':'آخر دفعة',
+    'up.none':'لا يوجد شيء للتحصيل. كل إضافات الحجوزات مدفوعة.', 'up.noMatch':'لا توجد حجوزات غير مدفوعة مطابقة.', 'up.lastPayment':'آخر دفعة',
     'up.departed':'الرحلة غادرت', 'up.never':'لا توجد دفعات بعد', 'up.more':'عرض {n} من {t}. ابحث أو اختر رحلة لتضييق النتائج.', 'pay.add':'تسجيل دفعة', 'pay.due':'المطلوب دفعه', 'pay.paid':'المدفوع', 'pay.remaining':'المتبقي',
     'pay.fullyPaid':'تم دفع الإضافات بالكامل', 'pay.date':'تاريخ الدفع', 'pay.amount':'المبلغ', 'pay.method':'طريقة الدفع', 'pay.note':'ملاحظة', 'pay.by':'سجّلها',
     'pay.notePh':'رقم الإيصال، من دفع…', 'pay.save':'حفظ الدفعة', 'pay.allLeft':'كل المتبقي ({n})',
@@ -520,8 +512,8 @@ const STRINGS = {
     'bk.searchClient':'ابحث بالاسم أو اسم المستخدم أو الهاتف', 'bk.noClients':'لا توجد حسابات عملاء مطابقة.',
     'bk.noTrips':'لا توجد رحلات قادمة.', 'bk.notes':'ملاحظات (اختياري)', 'bk.notesPh':'أي شيء يجب أن يعرفه الفريق عن هذا الحجز',
     'bk.confirm':'احجز الرحلة', 'bk.doneTitle':'تم حجز الرحلة',
-    'bk.doneText':'تم تأكيد الحجز — بدون الحاجة لموافقة.',
-    'bk.doneTextConfirmed':'تم تأكيد الحجز — بدون الحاجة لموافقة.',
+    'bk.doneText':'تم تأكيد الحجز، بدون الحاجة لموافقة.',
+    'bk.doneTextConfirmed':'تم تأكيد الحجز، بدون الحاجة لموافقة.',
     'bk.hintConfirmed':'احجز أي عميل على رحلة. حجوزاتك تتأكد فورًا.',
     'bk.another':'حجز آخر', 'bk.bookedBy':'حجزه {u}', 'bk.forThisClient':'حجز رحلة لهذا العميل',
     'bk.pickContract':'اختر العقد', 'bk.searchContract':'ابحث باسم العميل أو الهاتف أو رقم العقد أو المرجع',
@@ -575,7 +567,7 @@ const STRINGS = {
     'settings.changePassword':'تغيير كلمة المرور', 'settings.currentPassword':'كلمة المرور الحالية', 'settings.newPassword':'كلمة المرور الجديدة',
     'settings.changePasswordBtn':'تحديث كلمة المرور', 'settings.profileSuccess':'تم تحديث بياناتك.',
     'settings.passwordSuccess':'تم تغيير كلمة المرور.',
-    'settings.builtInAdminNote':'هذا حساب الأدمن المدمج — عدّل BOOTSTRAP_ADMIN_USERNAME/PASSWORD في ملف .env بدلاً من ذلك.',
+    'settings.builtInAdminNote':'هذا حساب الأدمن المدمج. عدّل BOOTSTRAP_ADMIN_USERNAME/PASSWORD في ملف .env بدلاً من ذلك.',
     'privacy.title':'الخصوصية', 'privacy.body':'نستخدم بياناتك (الاسم، بيانات التواصل، تفاصيل العقد والرحلة) فقط لإدارة حجوزاتك والتواصل معك بخصوص سفرك. لا نبيع بياناتك لأي طرف ثالث. يمكنك تحديث أو تصحيح بياناتك في أي وقت من إعدادات الحساب.'
   }
 };
@@ -655,7 +647,7 @@ Object.assign(STRINGS.en, {
   'rp.c.lastPayment':'Last payment', 'rp.c.asked':'Asked', 'rp.c.approved':'Approved', 'rp.c.requestedBy':'Asked by', 'rp.c.decidedBy':'Decided by',
   'rp.c.requests':'Requests', 'rp.c.pending':'Waiting', 'rp.c.approvedCount':'Approved requests', 'rp.c.createdBy':'Added by', 'rp.c.trips':'Trips', 'rp.c.lastTrip':'Last trip',
   'rp.loading':'Working it out…', 'rp.empty':'Nothing to show for these filters.', 'rp.none':'No reports are open to your department.',
-  'rp.total':'Total', 'rp.rowsN':'{n} row|{n} rows', 'rp.truncated':'only the first 5,000 rows are shown — narrow the filters', 'rp.download':'Download for Excel',
+  'rp.total':'Total', 'rp.rowsN':'{n} row|{n} rows', 'rp.truncated':'only the first 5,000 rows are shown; narrow the filters', 'rp.download':'Download for Excel',
   'da.x.reports':'Open the Reports tab (each report only shows the sections they can read)', 'da.sum.x.reports':'Sees reports'
 });
 Object.assign(STRINGS.ar, {
@@ -731,7 +723,7 @@ Object.assign(STRINGS.ar, {
   'rp.c.lastPayment':'آخر دفعة', 'rp.c.asked':'المطلوب', 'rp.c.approved':'الموافق عليه', 'rp.c.requestedBy':'طلبه', 'rp.c.decidedBy':'قرر',
   'rp.c.requests':'الطلبات', 'rp.c.pending':'في الانتظار', 'rp.c.approvedCount':'طلبات موافق عليها', 'rp.c.createdBy':'أضافه', 'rp.c.trips':'الرحلات', 'rp.c.lastTrip':'آخر رحلة',
   'rp.loading':'جارٍ الحساب…', 'rp.empty':'لا يوجد ما يُعرض لهذه الفلاتر.', 'rp.none':'لا توجد تقارير متاحة لقسمك.',
-  'rp.total':'الإجمالي', 'rp.rowsN':'صف واحد|صفان|{n} صفوف|{n} صفًا|{n} صف', 'rp.truncated':'يظهر أول ٥٠٠٠ صف فقط — ضيّق الفلاتر', 'rp.download':'تنزيل لإكسل',
+  'rp.total':'الإجمالي', 'rp.rowsN':'صف واحد|صفان|{n} صفوف|{n} صفًا|{n} صف', 'rp.truncated':'يظهر أول ٥٠٠٠ صف فقط، ضيّق الفلاتر', 'rp.download':'تنزيل لإكسل',
   'da.x.reports':'فتح تبويب التقارير (كل تقرير يعرض الأقسام المسموح بقراءتها فقط)', 'da.sum.x.reports':'يرى التقارير'
 });
 
@@ -1109,14 +1101,14 @@ Object.assign(STRINGS.ar, {
 Object.assign(STRINGS.en, {
   'aw.title': 'Client bookings waiting for approval',
   'aw.hint': 'Clients booked these trips from their account. Check them, then approve or decline. Seats and nights are held until then.',
-  'aw.approve': 'Approve', 'aw.decline': 'Decline', 'aw.declineAsk': 'Why is this booking declined? The client will see this reason. (optional — the seats and nights go back)',
+  'aw.approve': 'Approve', 'aw.decline': 'Decline', 'aw.declineAsk': 'Why is this booking declined? The client will see this reason. (optional: the seats and nights go back)',
   'cb.waitApproval': 'Your booking was sent. Customer Service will review it and confirm it soon.',
   'reservation.pending': 'Waiting for approval'
 });
 Object.assign(STRINGS.ar, {
   'aw.title': 'حجوزات العملاء بانتظار الموافقة',
   'aw.hint': 'العملاء حجزوا هذه الرحلات من حساباتهم. راجعها ثم وافق أو ارفض. المقاعد والليالي محجوزة حتى ذلك.',
-  'aw.approve': 'موافقة', 'aw.decline': 'رفض', 'aw.declineAsk': 'سبب رفض هذا الحجز؟ سيظهر هذا السبب للعميل. (اختياري — تعود المقاعد والليالي)',
+  'aw.approve': 'موافقة', 'aw.decline': 'رفض', 'aw.declineAsk': 'سبب رفض هذا الحجز؟ سيظهر هذا السبب للعميل. (اختياري: تعود المقاعد والليالي)',
   'cb.waitApproval': 'تم إرسال حجزك. ستراجعه خدمة العملاء وتؤكده قريبًا.',
   'reservation.pending': 'بانتظار الموافقة'
 });
@@ -1434,7 +1426,7 @@ Object.assign(STRINGS.en, {
   'push.st.unsupported': 'This browser cannot show notifications. Use Chrome on Android or Safari on iPhone (from the Home Screen).',
   'push.st.blocked': 'Notifications are blocked for this site. Allow them in the browser / phone settings, then try again.',
   'push.on': 'Turn on for this device', 'push.off': 'Turn off', 'push.test': 'Send a test',
-  'push.done': 'Done ✓ You will get a notification for each new request.', 'push.testSent': 'Test sent — check your notifications.',
+  'push.done': 'Done ✓ You will get a notification for each new request.', 'push.testSent': 'Test sent. Check your notifications.',
   'push.fail': 'Could not turn on notifications on this device.',
   'nb.desktop': 'Get these as phone / computer notifications'
 });
@@ -1447,7 +1439,7 @@ Object.assign(STRINGS.ar, {
   'push.st.unsupported': 'هذا المتصفح لا يدعم الإشعارات. استخدم Chrome على أندرويد أو Safari على الآيفون (من الشاشة الرئيسية).',
   'push.st.blocked': 'الإشعارات محظورة لهذا الموقع. اسمح بها من إعدادات المتصفح أو الموبايل ثم حاول مرة أخرى.',
   'push.on': 'تفعيل على هذا الجهاز', 'push.off': 'إيقاف', 'push.test': 'إرسال تجربة',
-  'push.done': 'تم ✓ سيصلك إشعار مع كل طلب جديد.', 'push.testSent': 'تم إرسال التجربة — راجع الإشعارات.',
+  'push.done': 'تم ✓ سيصلك إشعار مع كل طلب جديد.', 'push.testSent': 'تم إرسال التجربة. راجع الإشعارات.',
   'push.fail': 'تعذر تفعيل الإشعارات على هذا الجهاز.',
   'nb.desktop': 'استلمها كإشعارات على الموبايل / الكمبيوتر'
 });
@@ -1467,13 +1459,13 @@ Object.assign(STRINGS.ar, {
 
 Object.assign(STRINGS.en, {
   'push.c.title': 'Notifications',
-  'push.c.st.on': 'On for this phone: you get a notification for everything new — bookings, payments, messages, Hajj, new trips and offers.',
+  'push.c.st.on': 'On for this phone: you get a notification for everything new: bookings, payments, messages, Hajj, new trips and offers.',
   'push.c.st.off': 'Get a notification on this phone for everything new: bookings, payments, messages from us, Hajj, new trips and offers.',
   'push.c.done': 'Done ✓ We will notify you about everything new.'
 });
 Object.assign(STRINGS.ar, {
   'push.c.title': 'الإشعارات',
-  'push.c.st.on': 'مفعّلة على هذا الموبايل: يصلك إشعار بكل جديد — الحجوزات، الدفعات، الرسائل، الحج، الرحلات والعروض الجديدة.',
+  'push.c.st.on': 'مفعّلة على هذا الموبايل: يصلك إشعار بكل جديد: الحجوزات، الدفعات، الرسائل، الحج، الرحلات والعروض الجديدة.',
   'push.c.st.off': 'استلم إشعارًا على هذا الموبايل بكل جديد: الحجوزات، الدفعات، رسائلنا، الحج، الرحلات والعروض الجديدة.',
   'push.c.done': 'تم ✓ سنرسل لك إشعارًا بكل جديد.'
 });
@@ -1486,7 +1478,7 @@ Object.assign(STRINGS.en, {
   'rm.sharedTitle': 'Shared rooms', 'rm.noPrivate': 'No private rooms booked on this trip yet.',
   'rm.privateLabel': 'Private', 'rm.roomsN': '{n} room|{n} rooms', 'rm.travN': '{n} traveller|{n} travellers', 'rm.noPlan': 'Room sizes not chosen',
   'rm.planLine': '{n} × {b} beds',
-  'rm.move': 'Move to another room / swap', 'rm.moveTitle': 'Move {name} to:', 'rm.moveTo': 'Room {n} — {f} free bed(s)',
+  'rm.move': 'Move to another room / swap', 'rm.moveTitle': 'Move {name} to:', 'rm.moveTo': 'Room {n} · {f} free bed(s)',
   'rm.swapGroup': 'Swap with someone in a full room', 'rm.swapWith': 'Swap with {name} (room {n})', 'rm.noOther': 'No other room for {g} on this trip.',
   'rm.doMove': 'Move', 'rp.c.rooms': 'Rooms registered', 'rp.c.privateRooms': 'Private rooms'
 });
@@ -1498,7 +1490,7 @@ Object.assign(STRINGS.ar, {
   'rm.sharedTitle': 'الغرف المشتركة', 'rm.noPrivate': 'لا توجد غرف خاصة محجوزة على هذه الرحلة بعد.',
   'rm.privateLabel': 'خاصة', 'rm.roomsN': 'غرفة واحدة|غرفتان|{n} غرف|{n} غرفة|{n} غرفة', 'rm.travN': 'مسافر واحد|مسافران|{n} مسافرين|{n} مسافرًا|{n} مسافر', 'rm.noPlan': 'لم يتم اختيار أحجام الغرف',
   'rm.planLine': '{n} × {b} سرير',
-  'rm.move': 'نقل لغرفة أخرى / تبديل', 'rm.moveTitle': 'نقل {name} إلى:', 'rm.moveTo': 'غرفة {n} — {f} سرير فارغ',
+  'rm.move': 'نقل لغرفة أخرى / تبديل', 'rm.moveTitle': 'نقل {name} إلى:', 'rm.moveTo': 'غرفة {n}، {f} سرير فارغ',
   'rm.swapGroup': 'تبديل مع شخص في غرفة ممتلئة', 'rm.swapWith': 'تبديل مع {name} (غرفة {n})', 'rm.noOther': 'لا توجد غرفة أخرى لـ{g} على هذه الرحلة.',
   'rm.doMove': 'نقل', 'rp.c.rooms': 'الغرف المسجلة', 'rp.c.privateRooms': 'غرف خاصة'
 });
@@ -1561,13 +1553,13 @@ Object.assign(STRINGS.en, {
   'ht.title': 'Hotels', 'ht.hint': 'Add every hotel here once. When booking a trip, staff choose the Makkah and Madinah hotels from these lists.',
   'ht.add': 'Add', 'ht.addPh': 'Hotel name', 'ht.none': 'No hotels yet.', 'ht.exists': 'This hotel is already in the list.',
   'ht.removeAsk': 'Remove "{n}" from the list? Bookings that already have it keep it.',
-  'hn.choose': '— Choose the hotel —', 'hn.empty': 'No hotels in the list yet. Ask the Admin to add them.', 'hn.emptyAdmin': 'No hotels in the list yet. Add them in the Staff tab → Hotels.'
+  'hn.choose': 'Choose the hotel', 'hn.empty': 'No hotels in the list yet. Ask the Admin to add them.', 'hn.emptyAdmin': 'No hotels in the list yet. Add them in the Staff tab → Hotels.'
 });
 Object.assign(STRINGS.ar, {
   'ht.title': 'الفنادق', 'ht.hint': 'أضف كل الفنادق هنا مرة واحدة. عند حجز رحلة يختار الموظف فندق مكة وفندق المدينة من هذه القوائم.',
   'ht.add': 'إضافة', 'ht.addPh': 'اسم الفندق', 'ht.none': 'لا توجد فنادق بعد.', 'ht.exists': 'هذا الفندق موجود بالفعل في القائمة.',
   'ht.removeAsk': 'حذف "{n}" من القائمة؟ الحجوزات التي بها هذا الفندق تحتفظ به.',
-  'hn.choose': '— اختر الفندق —', 'hn.empty': 'لا توجد فنادق في القائمة بعد. اطلب من الأدمن إضافتها.', 'hn.emptyAdmin': 'لا توجد فنادق في القائمة بعد. أضفها من تبويب الموظفين ← الفنادق.'
+  'hn.choose': 'اختر الفندق', 'hn.empty': 'لا توجد فنادق في القائمة بعد. اطلب من الأدمن إضافتها.', 'hn.emptyAdmin': 'لا توجد فنادق في القائمة بعد. أضفها من تبويب الموظفين ← الفنادق.'
 });
 
 Object.assign(STRINGS.en, {
@@ -1647,12 +1639,12 @@ Object.assign(STRINGS.ar, {
 
 Object.assign(STRINGS.en, {
   'da.x.collector': 'Collector (shows in the Collector list on contracts)', 'da.sum.x.collector': 'Collector',
-  'coll.choose': '— Choose the collector —', 'coll.none': '— No collectors yet (Staff tab → access → Collector) —',
+  'coll.choose': 'Choose the collector', 'coll.none': 'No collectors yet (Staff tab → access → Collector)',
   'coll.old': 'not in the staff list', 'coll.hint': 'Employees marked "Collector" in the Staff tab.'
 });
 Object.assign(STRINGS.ar, {
   'da.x.collector': 'محصّل (يظهر في قائمة المحصلين في العقود)', 'da.sum.x.collector': 'محصّل',
-  'coll.choose': '— اختر المحصّل —', 'coll.none': '— لا يوجد محصّلون بعد (تبويب الموظفين ← الصلاحيات ← محصّل) —',
+  'coll.choose': 'اختر المحصّل', 'coll.none': 'لا يوجد محصّلون بعد (تبويب الموظفين ← الصلاحيات ← محصّل)',
   'coll.old': 'غير موجود في قائمة الموظفين', 'coll.hint': 'الموظفون المحدد لهم "محصّل" في تبويب الموظفين.'
 });
 
@@ -1685,7 +1677,7 @@ Object.assign(STRINGS.ar, {
 });
 
 Object.assign(STRINGS.en, {
-  'st.department': 'Department', 'st.level': 'Level', 'st.chooseDept': '— Choose the department —', 'st.chooseLevel': '— Choose the level —',
+  'st.department': 'Department', 'st.level': 'Level', 'st.chooseDept': 'Choose the department', 'st.chooseLevel': 'Choose the level',
   'st.positionNeeded': "Choose the employee's department and level.", 'st.oldTitle': 'Before: "{t}". Choose the department and level, then save.',
   'dept.cs': 'Customer Service', 'dept.sales': 'Sales', 'dept.accounting': 'Accounting', 'dept.collector': 'Collector',
   'lvl.manager': 'Manager', 'lvl.employee': 'Employee', 'portal.sections': 'Dashboard sections',
@@ -1705,7 +1697,7 @@ Object.assign(STRINGS.en, {
   'wh.d0': 'Sun', 'wh.d1': 'Mon', 'wh.d2': 'Tue', 'wh.d3': 'Wed', 'wh.d4': 'Thu', 'wh.d5': 'Fri', 'wh.d6': 'Sat'
 });
 Object.assign(STRINGS.ar, {
-  'st.department': 'القسم', 'st.level': 'المستوى', 'st.chooseDept': '— اختر القسم —', 'st.chooseLevel': '— اختر المستوى —',
+  'st.department': 'القسم', 'st.level': 'المستوى', 'st.chooseDept': 'اختر القسم', 'st.chooseLevel': 'اختر المستوى',
   'st.positionNeeded': 'اختر قسم الموظف ومستواه.', 'st.oldTitle': 'سابقًا: "{t}". اختر القسم والمستوى ثم احفظ.',
   'dept.cs': 'خدمة العملاء', 'dept.sales': 'المبيعات', 'dept.accounting': 'الحسابات', 'dept.collector': 'التحصيل',
   'lvl.manager': 'مدير', 'lvl.employee': 'موظف', 'portal.sections': 'أقسام لوحة العمل',
@@ -1751,7 +1743,7 @@ Object.assign(STRINGS.en, {
   'tl.hint': "Send the trip's status or a message to every client on it, now or at a time you choose (it is sent automatically). Clients see it on their page with the tour guides' numbers.",
   'tl.noTrips': 'No current or coming trips.', 'tl.people': '{n} traveller|{n} travellers', 'tl.bookings': '{n} booking|{n} bookings', 'tl.accounts': '{n} with a website account',
   'tl.withNotif': '{n} get notifications', 'tl.sendTitle': 'Send to everyone on the trip', 'tl.kStatus': 'Trip status', 'tl.kMessage': 'Message',
-  'tl.status': 'Status', 'tl.chooseStatus': '— Choose the status (or write it below) —', 'tl.note': 'Note (optional)', 'tl.notePh': 'e.g. The bus leaves from the hotel gate at 9:00',
+  'tl.status': 'Status', 'tl.chooseStatus': 'Choose the status (or write it below)', 'tl.note': 'Note (optional)', 'tl.notePh': 'e.g. The bus leaves from the hotel gate at 9:00',
   'tl.message': 'Message', 'tl.messagePh': 'Write the message to the travellers…', 'tl.now': 'Send now', 'tl.later': 'At a time',
   'tl.tz': "Times are this device's time.", 'tl.sendNow': 'Send now', 'tl.schedule': 'Schedule',
   'tl.pickTime': 'Choose the date and time.', 'tl.pastTime': 'Choose a time that has not passed yet.',
@@ -1792,7 +1784,7 @@ Object.assign(STRINGS.ar, {
   'tl.hint': 'أرسل حالة الرحلة أو رسالة لكل العملاء على الرحلة، الآن أو في موعد تختاره (تُرسل تلقائيًا). يراها العملاء في صفحتهم مع أرقام المشرفين.',
   'tl.noTrips': 'لا توجد رحلات حالية أو قادمة.', 'tl.people': 'مسافر واحد|مسافران|{n} مسافرين|{n} مسافرًا|{n} مسافر', 'tl.bookings': 'حجز واحد|حجزان|{n} حجوزات|{n} حجزًا|{n} حجز', 'tl.accounts': '{n} لديهم حساب على الموقع',
   'tl.withNotif': '{n} تصلهم الإشعارات', 'tl.sendTitle': 'إرسال لكل من على الرحلة', 'tl.kStatus': 'حالة الرحلة', 'tl.kMessage': 'رسالة',
-  'tl.status': 'الحالة', 'tl.chooseStatus': '— اختر الحالة (أو اكتبها بالأسفل) —', 'tl.note': 'ملاحظة (اختياري)', 'tl.notePh': 'مثال: الباص يتحرك من باب الفندق الساعة ٩:٠٠',
+  'tl.status': 'الحالة', 'tl.chooseStatus': 'اختر الحالة (أو اكتبها بالأسفل)', 'tl.note': 'ملاحظة (اختياري)', 'tl.notePh': 'مثال: الباص يتحرك من باب الفندق الساعة ٩:٠٠',
   'tl.message': 'الرسالة', 'tl.messagePh': 'اكتب الرسالة للمسافرين…', 'tl.now': 'إرسال الآن', 'tl.later': 'في موعد',
   'tl.tz': 'المواعيد بتوقيت هذا الجهاز.', 'tl.sendNow': 'إرسال الآن', 'tl.schedule': 'جدولة',
   'tl.pickTime': 'اختر التاريخ والوقت.', 'tl.pastTime': 'اختر وقتًا لم يمر بعد.',
@@ -1811,6 +1803,10 @@ Object.assign(STRINGS.ar, {
 Object.assign(STRINGS.en, {
   'gd.title': 'Makkah & Madinah guide', 'gd.city.makkah': 'Makkah', 'gd.city.madinah': 'Madinah', 'gd.both': 'Both cities',
   'gd.cat.visit': 'Places to visit', 'gd.cat.restaurant': 'Restaurants', 'gd.cat.hospital': 'Hospitals', 'gd.cat.emergency': 'Emergency',
+  'gd.cat.shopping': 'Shopping', 'gd.cat.transport': 'Transport',
+  'gp.lede': 'Places to visit and what you will need in Makkah and Madinah, with directions.', 'gp.directions': 'Directions', 'gp.none': 'No places here yet.',
+  'gp.logo': 'Logo', 'gp.addLogo': 'Add logo', 'gp.changeLogo': 'Change logo', 'gp.photos': 'Photos', 'gp.photosHint': 'Up to 10. The first one is the cover.',
+  'gp.editorNote': 'You can add and edit places here. Hidden places are not shown to clients.', 'gp.addPhoto': 'Add photo', 'gp.uploading': 'Uploading…', 'gp.removeConfirm': 'Remove this picture?', 'gp.saveFirst': 'Save the place first, then add its logo and photos.',
   'gd.map': 'Map', 'gd.none': 'Nothing here yet.', 'gd.add': 'Add a place', 'gd.allCities': 'All cities', 'gd.allTypes': 'All types',
   'gd.hide': 'Hide', 'gd.show': 'Show', 'gd.hiddenTag': 'Hidden from clients', 'gd.city': 'City', 'gd.type': 'Type',
   'gd.nameAr': 'Name (Arabic)', 'gd.nameEn': 'Name (English)', 'gd.aboutAr': 'Short note (Arabic)', 'gd.aboutEn': 'Short note (English)',
@@ -1821,6 +1817,10 @@ Object.assign(STRINGS.en, {
 Object.assign(STRINGS.ar, {
   'gd.title': 'دليل مكة والمدينة', 'gd.city.makkah': 'مكة المكرمة', 'gd.city.madinah': 'المدينة المنورة', 'gd.both': 'المدينتان',
   'gd.cat.visit': 'أماكن للزيارة', 'gd.cat.restaurant': 'مطاعم', 'gd.cat.hospital': 'مستشفيات', 'gd.cat.emergency': 'طوارئ',
+  'gd.cat.shopping': 'تسوق', 'gd.cat.transport': 'مواصلات',
+  'gp.lede': 'أماكن للزيارة وكل ما ستحتاجه في مكة والمدينة، مع الاتجاهات.', 'gp.directions': 'الاتجاهات', 'gp.none': 'لا توجد أماكن هنا بعد.',
+  'gp.logo': 'الشعار', 'gp.addLogo': 'إضافة شعار', 'gp.changeLogo': 'تغيير الشعار', 'gp.photos': 'الصور', 'gp.photosHint': 'حتى ١٠ صور. الأولى هي صورة الغلاف.',
+  'gp.editorNote': 'يمكنك إضافة الأماكن وتعديلها من هنا. الأماكن المخفية لا تظهر للعملاء.', 'gp.addPhoto': 'إضافة صورة', 'gp.uploading': 'جارٍ الرفع…', 'gp.removeConfirm': 'حذف هذه الصورة؟', 'gp.saveFirst': 'احفظ المكان أولًا، ثم أضف الشعار والصور.',
   'gd.map': 'الخريطة', 'gd.none': 'لا يوجد شيء هنا بعد.', 'gd.add': 'إضافة مكان', 'gd.allCities': 'كل المدن', 'gd.allTypes': 'كل الأنواع',
   'gd.hide': 'إخفاء', 'gd.show': 'إظهار', 'gd.hiddenTag': 'مخفي عن العملاء', 'gd.city': 'المدينة', 'gd.type': 'النوع',
   'gd.nameAr': 'الاسم (عربي)', 'gd.nameEn': 'الاسم (إنجليزي)', 'gd.aboutAr': 'نبذة قصيرة (عربي)', 'gd.aboutEn': 'نبذة قصيرة (إنجليزي)',

@@ -135,7 +135,14 @@
       .from('.hero .lede', { y: RISE, autoAlpha: 0 }, '-=0.35')
       .from('.hero .hero-ctas > *', { y: 8, autoAlpha: 0, stagger: STAGGER }, '-=0.3')
       .from('.globe-wrap', { scale: 0.97, autoAlpha: 0, duration: 0.6 }, '-=0.5');
+    // The photo is uncovered from its centre outwards (a mask), while the picture settles from a slight zoom.
+    if (document.querySelector('.hero-photo')) {
+      tl.fromTo('.hero-photo', { clipPath: 'inset(16% 12% 16% 12% round 16px)' },
+          { clipPath: 'inset(0% 0% 0% 0% round 16px)', duration: 1.0, ease: 'power3.inOut', clearProps: 'clipPath' }, 0.1)
+        .from('.hero-photo img', { scale: 1.12, duration: 1.3, ease: 'power3.out', clearProps: 'transform' }, 0.1);
+    }
   }
+
 
   /* ---------------- 2b. Scroll progress bar + nav shadow ---------------- */
   const progress = document.createElement('div');
@@ -160,7 +167,7 @@
       scrollTrigger: { trigger: '.stats', start: 'top 90%', once: true },
     });
     if (!b) return;
-    const m = b.textContent.trim().match(/^(\d+(?:\.\d+)?)(.*)$/); // "2011", "5", "4.9★"
+    const m = b.textContent.trim().match(/^(\d+(?:\.\d+)?)(.*)$/); // "2011", "5", "4.5"
     if (!m) return;                                                  // "A" stays as is
     const end = parseFloat(m[1]);
     const decimals = (m[1].split('.')[1] || '').length;
@@ -190,7 +197,7 @@
   }
 
   /* ---------------- 5. Cards (rendered by app.js, re-rendered on language switch) ---------------- */
-  const CARD_SEL = '.loc-card, .testi-card, .offer-card, #publicScheduleList > *, #faqList > details, #aboutList > li';
+  const CARD_SEL = '.loc-card, .offer-card, #publicScheduleList > *, #faqList > details, #aboutList > li';
 
   function revealCards(root) {
     const fresh = gsap.utils.toArray(root.querySelectorAll(CARD_SEL)).filter((el) => !el.dataset.ffAnim);
@@ -214,7 +221,7 @@
     });
   }
 
-  ['offersGrid', 'locationsGrid', 'testimonialsGrid', 'publicScheduleList', 'faqList', 'aboutList'].forEach((id) => {
+  ['offersGrid', 'locationsGrid', 'publicScheduleList', 'faqList', 'aboutList'].forEach((id) => {
     const grid = document.getElementById(id);
     if (!grid) return;
     revealCards(grid);
@@ -226,7 +233,7 @@
 
   // Small lift on card hover.
   document.addEventListener('mouseover', (e) => {
-    const card = e.target.closest && e.target.closest('.loc-card, .testi-card, .sched-card, .offer-card');
+    const card = e.target.closest && e.target.closest('.loc-card, .sched-card, .offer-card');
     if (card && !card.dataset.ffHover) {
       card.dataset.ffHover = '1';
       card.addEventListener('mouseenter', () => gsap.to(card, { y: -2, duration: T.fast }));

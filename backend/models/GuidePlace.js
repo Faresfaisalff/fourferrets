@@ -7,7 +7,7 @@ const Text = { en: { type: String, trim: true, default: '' }, ar: { type: String
 const GuidePlaceSchema = new mongoose.Schema(
   {
     city: { type: String, enum: ['makkah', 'madinah', 'both'], required: true },
-    category: { type: String, enum: ['visit', 'restaurant', 'hospital', 'emergency'], required: true },
+    category: { type: String, enum: ['visit', 'restaurant', 'hospital', 'shopping', 'transport', 'emergency'], required: true },
     name: Text,
     about: Text,
     phone: { type: String, trim: true },
@@ -20,6 +20,9 @@ const GuidePlaceSchema = new mongoose.Schema(
       type: [{ _id: false, label: Text, city: { type: String, enum: ['makkah', 'madinah'] }, phone: { type: String, trim: true }, mapUrl: { type: String, trim: true }, lat: Number, lng: Number }],
       default: undefined
     },
+    // The place's logo and photos (public pictures, saved in backend/uploads/guide/ with random names).
+    logo: { type: String, trim: true },
+    photos: { type: [{ file: { type: String, required: true }, caption: { type: String, trim: true } }], default: undefined },
     order: { type: Number, default: 0 },
     hidden: { type: Boolean, default: false },
     updatedBy: String
