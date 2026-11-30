@@ -56,6 +56,12 @@ const FF_ICONS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
   tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   chart: '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-8"/>'
 };
 // Static icons in the page: <i data-ico="name"></i> becomes the line icon.
@@ -546,7 +552,7 @@ async function setupStaffPortal(){
   // Stay on the open tab if allowed, else go to the first allowed one.
   const open = document.querySelector('#portal-admin .admin-panel.active');
   const openTab = open ? open.id.replace('adminPanel', '').toLowerCase() : '';
-  if(!tabs[openTab]){ const first = Object.keys(tabs).find(k => tabs[k]); if(first) switchAdminTab(first); }
+  if(!tabs[openTab] && openTab !== 'notifications'){ const first = Object.keys(tabs).find(k => tabs[k]); if(first) switchAdminTab(first); }
   staffTabs = tabs;
   tabsLoaded = new Set(); // (language switch / login: draw again when opened)
   selectedSupportChatUser = null;
@@ -690,24 +696,69 @@ function updateNavAuthUI(){
   avatarBtn.dataset.photoOf = session.username || '';
   ffFillPhotos(userMenu);
   nameBox.textContent = label;
+  const snAv = document.getElementById('sideNavAvatar');
+  if(snAv){ snAv.textContent = avatarBtn.textContent; snAv.dataset.photoOf = session.username || ''; }
   const roleKey = { admin:'menu.roleAdmin', client:'menu.roleClient' }[session.type] || 'menu.roleStaff';
   // Employees see their position (set by the Admin), e.g. "Accountant".
   const pos = session.type !== 'admin' && session.type !== 'client' ? (staffPosition(session) || session.position) : '';
   roleBox.textContent = pos || t(roleKey);
 }
 
+/* Side menu (the avatar opens it), kept simple: Home, Dashboard, Notifications (staff) at the top;
+   Settings and Support lower down; the person at the bottom with a log-out button.
+   It slides in from the reading end (right in English, left in Arabic). */
+// How many things are waiting: the bell's number (booking requests) when the bell is on, else the
+// red counts on the dashboard sections.
+function snNotifCount(){ return lastAlertTotal || 0; }
+function renderSideNav(){
+  const main = document.getElementById('sideNavMain');
+  if(!main) return;
+  const onPortal = document.getElementById('view-portal').classList.contains('active-view');
+  const onNotif = onPortal && document.getElementById('adminPanelNotifications').classList.contains('active');
+  const staff = session && session.type !== 'client';
+  const n = staff ? snNotifCount() : 0;
+  document.querySelectorAll('#sideNav .sn-lang-btns button').forEach(b => {
+    const on = b.dataset.lang === LANG; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const item = (key, icon, label, current, extra = '') =>
+    `<button type="button" class="sn-item ${current ? 'is-current' : ''}" ${current ? 'aria-current="page"' : ''} data-sn="${key}">${ico(icon)}<span>${escapeHtml(label)}</span>${extra}</button>`;
+  main.innerHTML = item('home', 'home', t('sn.home'), !onPortal)
+    + item('dashboard', 'grid', t('menu.dashboard'), onPortal && !onNotif)
+    + (staff ? item('notifications', 'bell', t('sn.notifications'), onNotif,
+        n ? `<span class="sn-badge" aria-label="${escapeAttr(tn('sn.waitingN', n))}">${escapeHtml(n > 99 ? '99+' : localizeNumber(n))}</span>` : '') : '');
+}
+document.addEventListener('click', (e) => {
+  const it = e.target.closest && e.target.closest('#sideNav [data-sn]');
+  if(!it) return;
+  const go = it.dataset.sn;
+  closeUserMenu();
+  if(go === 'home'){ goSite(); scrollToTop(); }
+  else if(go === 'dashboard') goPortal();
+  else if(go === 'notifications') openNotifications();
+});
 function toggleUserMenu(e){
   if(e) e.stopPropagation();
-  document.getElementById('userDropdown').classList.toggle('hidden');
+  const sn = document.getElementById('sideNav');
+  if(!sn) return;
+  if(!sn.classList.contains('hidden')){ closeUserMenu(); return; }
+  renderSideNav();
+  ffFillPhotos(sn);
+  sn.classList.remove('hidden', 'is-closing');
+  document.documentElement.classList.add('sn-open');
+  if(window.lenis) window.lenis.stop();
+  const btn = document.getElementById('avatarBtn'); if(btn) btn.setAttribute('aria-expanded', 'true');
 }
 function closeUserMenu(){
-  document.getElementById('userDropdown').classList.add('hidden');
+  const sn = document.getElementById('sideNav');
+  if(!sn || sn.classList.contains('hidden') || sn.classList.contains('is-closing')) return;
+  const done = () => { sn.classList.add('hidden'); sn.classList.remove('is-closing'); };
+  document.documentElement.classList.remove('sn-open');
+  if(window.lenis) window.lenis.start();
+  const btn = document.getElementById('avatarBtn'); if(btn) btn.setAttribute('aria-expanded', 'false');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){ done(); return; }
+  sn.classList.add('is-closing');   // slides out, then hides
+  setTimeout(done, 220);
 }
-// Close the dropdown when clicking anywhere else on the page.
-document.addEventListener('click', (e)=>{
-  const menu = document.getElementById('userMenu');
-  if(menu && !menu.contains(e.target)) closeUserMenu();
-});
 
 /* ============================================================
    MODALS: Account Settings + Privacy
@@ -6990,6 +7041,40 @@ async function downloadBackup(file){
    the Inbox, Hajj (online applications) and Reservations (online bookings) since this person last
    opened that tab. Checked every 30 seconds while the staff portal is open. */
 const ALERT_TABS = { chat: ['chat'], reservations: ['discounts', 'bookings'], inbox: ['inbox'], hajj: ['hajj'], schedule: ['placeRequests'] };
+let lastAlerts = {}, lastAlertTotal = 0;
+const ALERT_ICON = { chat: 'chat', discounts: 'tag', bookings: 'ticket', inbox: 'mail', hajj: 'landmark', placeRequests: 'users' };
+
+/* Notifications page (side menu → Notifications): every waiting thing in one list, newest booking
+   requests first; each row opens the place where it is handled. */
+async function renderNotifications(){
+  const box = document.getElementById('notifList');
+  if(!box) return;
+  const a = lastAlerts || {};
+  const popOn = isAdminUser() || canPower('bookingAlerts');
+  let requests = [];
+  if(popOn && a.bookings){ try{ requests = await apiFetch('/reservations/awaiting'); }catch(e){} }
+  const newest = requests.slice().sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))).slice(0, 8);
+  const rows = [];
+  newest.forEach(r => rows.push(`<button type="button" class="nf-row" onclick="openBookingRequests(${jsArg(r._id)})">
+      <span class="nf-ico">${ico('ticket')}</span>
+      <span class="nf-text"><b><bdi>${escapeHtml(r.clientName || '')}</bdi> — ${escapeHtml(r.destination || '')}</b>
+      <span>${fmtDate(r.start)} ${rarr()} ${fmtDate(r.end)}${sep()}${escapeHtml(tn('nb.seats', (r.seats || 1)))}</span></span></button>`));
+  Object.entries(ALERT_TABS).forEach(([tab, keys]) => keys.forEach(k => {
+    if(!a[k] || (k === 'bookings' && newest.length) || !staffTabs[tab]) return; // booking requests are listed one by one above
+    rows.push(`<button type="button" class="nf-row" onclick="switchAdminTab('${tab}')">
+      <span class="nf-ico">${ico(ALERT_ICON[k] || 'bell')}</span>
+      <span class="nf-text"><b>${escapeHtml(tn('al.' + k, a[k]))}</b></span>
+      <span class="nf-count">${escapeHtml(localizeNumber(a[k]))}</span></button>`);
+  }));
+  box.innerHTML = rows.length ? `<div class="nf-list">${rows.join('')}</div>`
+    : `<div class="empty-state nf-empty">${ico('check')} ${escapeHtml(t('nf.none'))}</div>`;
+}
+function openNotifications(){
+  goPortal();
+  switchAdminTab('notifications');
+  renderNotifications();
+  refreshAlerts();
+}
 const SEEN_TABS = ['inbox', 'hajj', 'reservations'];
 const BASE_TITLE = document.title;
 let alertTimer = null;
@@ -7002,6 +7087,7 @@ function setTabBadge(tab, n, title){
   let b = btn.querySelector('.tab-badge');
   if(!b){ b = document.createElement('span'); b.className = 'tab-badge'; btn.appendChild(b); }
   b.textContent = n > 99 ? '99+' : localizeNumber(n);
+  b.dataset.n = n;                 // the plain number, for the side menu's Notifications count
   b.classList.toggle('hidden', !n);
   btn.title = title || '';
 }
@@ -7027,6 +7113,8 @@ async function refreshAlerts(){
     setTabBadge(tab, n, keys.filter(k => a[k]).map(k => tn('al.' + k, a[k])).join((sep())));
   });
   document.title = (total ? `(${total}) ` : '') + BASE_TITLE;
+  lastAlerts = a; lastAlertTotal = total;
+  if(document.getElementById('adminPanelNotifications').classList.contains('active')) renderNotifications();
 }
 /* Pop-up for staff with the "booking request alerts" access when a client asks for a seat.
    Also a short sound, and a system notification when the site is in the background (if allowed). */
@@ -7858,6 +7946,7 @@ function setBell(on, n){
   const c = document.getElementById('nbCount');
   c.textContent = n > 99 ? '99+' : localizeNumber(n);
   c.classList.toggle('hidden', !n);
+  c.dataset.n = n;
   const bell = document.getElementById('nbBell');
   if(!n) bell.classList.remove('has-new');
   const label = t('nb.bell') + (n ? ' — ' + t('nb.waitingN').replace('{n}', localizeNumber(n)) : '');

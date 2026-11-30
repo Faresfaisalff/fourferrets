@@ -2541,3 +2541,115 @@ input::placeholder, textarea::placeholder{color:#736b60; opacity:1;}
 .ff-intro.has-video{background:#f3eee1;}
 .ff-intro.has-video .ff-intro-video{display:block; width:min(92vw, 560px); height:auto; aspect-ratio:1/1;}
 .ff-intro.has-video > :not(.ff-intro-video){display:none;}
+
+/* ================= Side menu (avatar) — navigation on top, settings pinned at the bottom ================= */
+.side-nav-overlay{padding:0; align-items:stretch; justify-content:flex-end; background:rgba(24,20,16,0.32); backdrop-filter:none; z-index:1200;}
+.side-nav{width:min(340px, 88vw); max-width:none; height:100%; max-height:none; margin:0; border-radius:0;
+  display:flex; flex-direction:column; gap:4px; padding:18px 14px calc(14px + env(safe-area-inset-bottom));
+  padding-top:calc(18px + env(safe-area-inset-top)); overflow-y:auto; background:#fffdf8;
+  border-inline-start:1px solid var(--line-soft); box-shadow:0 0 40px -12px rgba(24,20,16,0.35);}
+.sn-head{display:flex; align-items:center; gap:12px; padding:2px 6px 14px; margin-bottom:6px; border-bottom:1px solid var(--line-soft);}
+.sn-avatar{width:44px; height:44px; flex:0 0 44px; cursor:default; background-size:cover; background-position:center;}
+.sn-avatar.has-photo{color:transparent;}
+.sn-who{min-width:0; flex:1;}
+.side-nav .sn-name{margin:0; font-family:var(--sans); font-size:1rem; font-weight:600; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+html[dir="rtl"] .side-nav .sn-name{font-family:var(--sans-ar);}
+.sn-role{font-size:.8rem; color:var(--muted);}
+.side-nav .modal-close{position:static; margin-inline-start:auto; width:36px; height:36px; border-radius:var(--r-sm); color:var(--muted);}
+.side-nav .modal-close:hover{background:var(--parchment); color:var(--ink);}
+.sn-nav, .sn-group{display:flex; flex-direction:column; gap:2px;}
+.sn-group:not(:empty){margin-top:10px;}
+.sn-label{padding:8px 10px 4px; font-size:.75rem; font-weight:600; color:var(--muted);}
+.sn-item{display:flex; align-items:center; gap:12px; width:100%; min-height:42px; padding:0 10px; border:0; border-radius:var(--r-sm);
+  background:none; color:var(--ink); font:inherit; font-size:.95rem; text-align:start; cursor:pointer;
+  transition:background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);}
+html[dir="rtl"] .sn-item{font-family:var(--sans-ar);}
+.sn-item .ff-ico, .sn-item svg{width:18px; height:18px; flex:0 0 18px; color:var(--muted);}
+.sn-item:hover{background:var(--parchment);}
+.sn-item.is-current{background:var(--ink); color:var(--cream);}
+.sn-item.is-current .ff-ico, .sn-item.is-current svg{color:var(--cream);}
+/* settings stay at the bottom of the menu */
+.sn-bottom{margin-top:auto; padding-top:12px; border-top:1px solid var(--line-soft); display:flex; flex-direction:column; gap:2px;}
+.sn-lang{cursor:default;}
+.sn-lang:hover{background:none;}
+.sn-lang-btns{margin-inline-start:auto; display:inline-flex; border:1px solid var(--line); border-radius:999px; overflow:hidden;}
+.sn-lang-btns button{border:0; background:none; padding:4px 12px; font:inherit; font-size:.82rem; cursor:pointer; color:var(--ink);}
+.sn-lang-btns button.active{background:var(--ink); color:var(--cream);}
+.sn-logout, .sn-logout .ff-ico{color:var(--red);}
+html.sn-open body{overflow:hidden;}
+/* slides in from the reading end; slides back out when closed */
+@media (prefers-reduced-motion: no-preference){
+  .side-nav-overlay:not(.hidden){animation:snFade .2s var(--ease);}
+  .side-nav-overlay:not(.hidden) .side-nav{animation:snIn .3s var(--ease);}
+  .side-nav-overlay.is-closing{animation:snFadeOut .2s var(--ease) forwards;}
+  .side-nav-overlay.is-closing .side-nav{animation:snOut .2s var(--ease) forwards;}
+  html[dir="rtl"] .side-nav-overlay:not(.hidden) .side-nav{animation-name:snInRtl;}
+  html[dir="rtl"] .side-nav-overlay.is-closing .side-nav{animation-name:snOutRtl;}
+}
+@keyframes snFade{from{background:rgba(24,20,16,0);}}
+@keyframes snFadeOut{to{background:rgba(24,20,16,0);}}
+@keyframes snIn{from{transform:translateX(100%);}}
+@keyframes snOut{to{transform:translateX(100%);}}
+@keyframes snInRtl{from{transform:translateX(-100%);}}
+@keyframes snOutRtl{to{transform:translateX(-100%);}}
+/* the head and the settings stay in place; only the links in between scroll */
+.side-nav{overflow:hidden;}
+.sn-scroll{flex:1 1 auto; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:2px; margin-inline:-4px; padding-inline:4px; scrollbar-width:thin;}
+.sn-bottom{flex:0 0 auto;}
+
+/* Side menu, simple version (like a classic app sidebar) */
+.side-nav{width:min(300px, 86vw); padding:16px 12px calc(12px + env(safe-area-inset-bottom)); padding-top:calc(16px + env(safe-area-inset-top)); gap:6px; overflow-y:auto;}
+.side-nav .sn-head{display:flex; align-items:center; gap:10px; padding:8px 10px; margin:0 0 10px; border:1px solid var(--line-soft); border-radius:var(--r-md); background:#f7f2e8;}
+.sn-logo{width:32px; height:32px; object-fit:contain; flex:0 0 32px;}
+.side-nav .sn-title{margin:0; flex:1; min-width:0; font-family:var(--serif); font-size:1.05rem; font-weight:600; color:var(--ink);}
+.side-nav .sn-head .modal-close{width:32px; height:32px;}
+.side-nav .sn-nav{gap:4px;}
+.side-nav .sn-item{min-height:46px; padding:0 12px; gap:12px; font-size:1rem; border-radius:var(--r-md);}
+.side-nav .sn-item .ff-ico{width:20px; height:20px; flex-basis:20px; color:var(--ink); opacity:.8;}
+/* the page you're on: a soft tint, not a dark block */
+.side-nav .sn-item.is-current{background:rgba(163,31,46,0.08); color:var(--ink); font-weight:500;}
+.side-nav .sn-item.is-current .ff-ico{color:var(--red); opacity:1;}
+.sn-badge{margin-inline-start:auto; min-width:24px; height:24px; padding:0 7px; border-radius:6px; background:var(--red); color:#fff;
+  font-size:.8rem; font-weight:600; display:inline-flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums;}
+.side-nav .sn-bottom{margin-top:auto; padding-top:8px; border-top:0; gap:4px;}
+.sn-user{display:flex; align-items:center; gap:12px; margin-top:8px; padding:12px 6px 2px; border-top:1px solid var(--line-soft);}
+.sn-user .sn-avatar{width:44px; height:44px; flex:0 0 44px;}
+.sn-user .sn-name{font-weight:600; font-size:.95rem; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.sn-user .sn-role{font-size:.8rem; color:var(--muted);}
+.side-nav .sn-logout{margin-inline-start:auto; width:38px; height:38px; border:0; border-radius:var(--r-sm); background:none; color:var(--muted); cursor:pointer;
+  display:inline-flex; align-items:center; justify-content:center; transition:background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);}
+.side-nav .sn-logout:hover{background:rgba(163,31,46,0.08); color:var(--red);}
+.side-nav .sn-logout .ff-ico{width:20px; height:20px; color:currentColor;}
+html[dir="rtl"] .side-nav .sn-logout .ff-ico{transform:scaleX(-1);}  /* the arrow points out of the reading side */
+
+/* The bell in the top bar is gone: notifications live in the side menu and on their own page. */
+#nbBellWrap{display:none !important;}
+
+/* Notifications page */
+.nf-list{display:flex; flex-direction:column; gap:6px;}
+.nf-row{display:flex; align-items:center; gap:14px; width:100%; padding:12px 14px; border:1px solid var(--line-soft); border-radius:var(--r-md);
+  background:#fff; color:var(--ink); font:inherit; text-align:start; cursor:pointer;
+  transition:background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);}
+html[dir="rtl"] .nf-row{font-family:var(--sans-ar);}
+.nf-row:hover{background:var(--parchment); border-color:var(--line);}
+.nf-ico{width:36px; height:36px; flex:0 0 36px; border-radius:50%; background:rgba(163,31,46,0.08); color:var(--red); display:inline-flex; align-items:center; justify-content:center;}
+.nf-ico .ff-ico{width:18px; height:18px;}
+.nf-text{display:flex; flex-direction:column; gap:2px; min-width:0;}
+.nf-text b{font-weight:500;}
+.nf-text span{font-size:.85rem; color:var(--muted);}
+.nf-count{margin-inline-start:auto; min-width:24px; height:24px; padding:0 7px; border-radius:6px; background:var(--red); color:#fff; font-size:.8rem; font-weight:600;
+  display:inline-flex; align-items:center; justify-content:center; font-variant-numeric:tabular-nums;}
+.nf-empty{display:flex; align-items:center; justify-content:center; gap:8px;}
+
+/* Dashboard sidebar on computers: icons only; pointing at it (or Tab into it) opens it to show the names */
+@media (min-width:1000px){
+  #portal-admin:not(.hidden){grid-template-columns:64px minmax(0, 1fr);}
+  #portal-admin > .admin-tabs{width:64px; justify-self:start; overflow:hidden; z-index:30;
+    transition:width .22s var(--ease), box-shadow .22s var(--ease);}
+  #portal-admin > .admin-tabs:hover, #portal-admin > .admin-tabs:focus-within{width:232px; box-shadow:0 18px 40px -18px rgba(24,20,16,0.35);}
+  .admin-tabs .admin-tab{padding:0 13px; white-space:nowrap;}
+  .admin-tabs .admin-tab-label{opacity:0; transition:opacity .15s var(--ease);}
+  .admin-tabs:hover .admin-tab-label, .admin-tabs:focus-within .admin-tab-label{opacity:1; transition-delay:.06s;}
+  /* counts sit on the icon's corner */
+  .admin-tabs .admin-tab .tab-badge{position:absolute; top:4px; inset-inline-start:24px; min-width:16px; height:16px; padding:0 4px; margin:0; font-size:.62rem;}
+}

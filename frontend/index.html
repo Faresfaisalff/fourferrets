@@ -74,21 +74,33 @@
       <div class="nb-panel hidden" id="nbPanel" role="dialog" aria-label="Booking requests"></div>
     </div>
     <div class="user-menu hidden" id="userMenu">
-      <button class="avatar-btn" id="avatarBtn" onclick="toggleUserMenu(event)">A</button>
-      <div class="user-dropdown hidden" id="userDropdown">
-        <div class="user-dropdown-header">
-          <div id="userDropdownName" style="font-weight:600; color:var(--ink); font-family:var(--sans); font-size:0.9rem;">—</div>
-          <div id="userDropdownRole"></div>
-        </div>
-        <button onclick="goPortal(); closeUserMenu();" data-i18n="menu.dashboard">My Dashboard</button>
-        <button onclick="openAccountSettings(); closeUserMenu();" data-i18n="menu.accountSettings">Account Settings</button>
-        <button onclick="openPrivacyModal(); closeUserMenu();" data-i18n="menu.privacy">Privacy</button>
-        <hr>
-        <button class="danger" onclick="doLogout(); closeUserMenu();" data-i18n="menu.logout">Log out</button>
-      </div>
+      <button class="avatar-btn" id="avatarBtn" onclick="toggleUserMenu(event)" aria-haspopup="dialog" aria-controls="sideNav" aria-expanded="false" data-i18n-aria="sn.open">A</button>
     </div>
   </div>
 </nav>
+
+<!-- ============ SIDE MENU (opens from the avatar): navigation on top, settings at the bottom ============ -->
+<div class="modal-overlay side-nav-overlay hidden" id="sideNav" onclick="if(event.target===this) closeUserMenu()">
+  <aside class="modal-box side-nav" aria-labelledby="sideNavTitle">
+    <div class="sn-head">
+      <img src="assets/logo.webp" alt="" class="sn-logo">
+      <h2 class="sn-title" id="sideNavTitle">Four Ferrets</h2>
+      <button type="button" class="modal-close" onclick="closeUserMenu()">&times;</button>
+    </div>
+    <nav class="sn-nav" id="sideNavMain" data-i18n-aria="sn.menu" aria-label="Menu"></nav>
+    <div class="sn-bottom">
+      <div class="sn-item sn-lang"><i data-ico="globe"></i><span data-i18n="sn.language">Language</span>
+        <span class="sn-lang-btns" role="group" data-i18n-aria="sn.language" aria-label="Language"><button type="button" data-lang="en" onclick="setLang('en'); renderSideNav();">EN</button><button type="button" data-lang="ar" onclick="setLang('ar'); renderSideNav();">ع</button></span></div>
+      <button type="button" class="sn-item" onclick="closeUserMenu(); openAccountSettings();"><i data-ico="settings"></i><span data-i18n="sn.settings">Settings</span></button>
+      <button type="button" class="sn-item" onclick="closeUserMenu(); goSiteAnchor('contact');"><i data-ico="help"></i><span data-i18n="sn.support">Support</span></button>
+      <div class="sn-user">
+        <span class="avatar-btn sn-avatar" id="sideNavAvatar" aria-hidden="true">A</span>
+        <div class="sn-who"><div class="sn-name" id="userDropdownName">—</div><div class="sn-role" id="userDropdownRole"></div></div>
+        <button type="button" class="sn-logout" onclick="closeUserMenu(); doLogout();" data-i18n-aria="menu.logout" data-i18n-title="menu.logout" aria-label="Log out" title="Log out"><i data-ico="logout"></i></button>
+      </div>
+    </div>
+  </aside>
+</div>
 
 <!-- ============ ACCOUNT SETTINGS MODAL ============ -->
 <div class="modal-overlay hidden" id="accountSettingsModal">
@@ -453,6 +465,14 @@
       </nav>
       <div class="dash-card hidden" id="staffNoAccess">
         <p class="empty-state" data-i18n="st.noAccess">Your account doesn't have any access yet. Ask the Admin to give you access.</p>
+      </div>
+
+      <!-- Notifications page (opened from the side menu) -->
+      <div class="admin-panel" id="adminPanelNotifications">
+        <div class="dash-card nf-card">
+          <h3 data-i18n="sn.notifications">Notifications</h3>
+          <div id="notifList"></div>
+        </div>
       </div>
 
       <div class="admin-panel" id="adminPanelClients">
