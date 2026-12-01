@@ -180,7 +180,7 @@ html[dir="rtl"] .hero h1 em{font-style:normal;}
 .btn{
   font-family:var(--sans); font-size:0.85rem; letter-spacing:0; text-transform:none;
   padding:13px 26px; border-radius:2px; border:1px solid var(--ink); background:transparent;
-  transition:all .2s; display:inline-flex; align-items:center; gap:8px;
+  transition:background-color .2s, color .2s, border-color .2s; display:inline-flex; align-items:center; gap:8px;
 }
 html[dir="rtl"] .btn{font-family:var(--sans-ar);}
 .btn-primary{background:var(--ink); color:var(--cream); border-color:var(--ink);}
@@ -2277,7 +2277,7 @@ html.ff-intro-on body{overflow:hidden;}
 .ff-intro-ring{position:absolute; inset:0; border-radius:50%; border:2px dashed rgba(163,31,46,0.45); opacity:0; transform:scale(.7);}
 .ff-intro-ring.r2{inset:-26px; border-color:rgba(201,164,92,0.55);}
 .ff-intro-dot{position:absolute; inset:-13px; border-radius:50%; opacity:0; z-index:1;}
-.ff-intro-dot::before{content:''; position:absolute; top:-5px; left:50%; width:10px; height:10px; margin-left:-5px; border-radius:50%; background:var(--red); box-shadow:0 0 12px rgba(163,31,46,.6);}
+.ff-intro-dot::before{content:''; position:absolute; top:-5px; left:50%; width:10px; height:10px; margin-left:-5px; border-radius:50%; background:var(--red);}
 .ff-intro-name{margin-top:34px; font-family:var(--serif); font-size:2rem; font-weight:600; color:#181410; letter-spacing:.01em; opacity:0; transform:translateY(14px);}
 .ff-intro-name b{color:var(--red); font-weight:600;}
 .ff-intro-line{margin-top:10px; display:flex; align-items:center; gap:10px; font-family:var(--sans); font-size:.72rem; font-weight:600;
@@ -2353,15 +2353,15 @@ html[dir="rtl"] #view-site .sched-card .dest, html[dir="rtl"] #view-site .faq-li
 #view-site .loc-card:hover{transform:none; box-shadow:none; border-color:rgba(24,20,16,0.28);}
 #view-site .loc-card .btn{border-radius:8px;}
 /* trip cards: no decorative circle; dates joined by a route line */
-#view-site .sched-card{border-radius:12px; display:flex; flex-direction:column;}
-#view-site .sched-card::after{display:none;}
-#view-site .sched-card .dates{display:flex; align-items:center; gap:10px; font-family:var(--sans); font-size:0.82rem; color:rgba(255,252,245,0.7); margin:4px 0 20px; font-variant-numeric:tabular-nums;}
-#view-site .sched-card .dates .route{flex:1; min-width:24px; height:1px; position:relative; background:repeating-linear-gradient(90deg, rgba(255,252,245,0.45) 0 4px, transparent 4px 8px);}
-#view-site .sched-card .dates .route::before, #view-site .sched-card .dates .route::after{content:''; position:absolute; top:-3px; width:7px; height:7px; border-radius:50%;}
-#view-site .sched-card .dates .route::before{inset-inline-start:0; background:rgba(255,252,245,0.85);}
-#view-site .sched-card .dates .route::after{inset-inline-end:0; background:var(--gold);}
-#view-site .sched-card .desc{min-height:0;}
-#view-site .sched-card .footline{margin-top:auto; font-family:var(--sans); font-size:0.86rem;}
+.sched-card{border-radius:12px; display:flex; flex-direction:column;}
+.sched-card::after{display:none;}
+.sched-card .dates{display:flex; align-items:center; gap:10px; font-family:var(--sans); font-size:0.82rem; color:rgba(255,252,245,0.7); margin:4px 0 20px; font-variant-numeric:tabular-nums;}
+.sched-card .dates .route{flex:1; min-width:24px; height:1px; position:relative; background:repeating-linear-gradient(90deg, rgba(255,252,245,0.45) 0 4px, transparent 4px 8px);}
+.sched-card .dates .route::before, .sched-card .dates .route::after{content:''; position:absolute; top:-3px; width:7px; height:7px; border-radius:50%;}
+.sched-card .dates .route::before{inset-inline-start:0; background:rgba(255,252,245,0.85);}
+.sched-card .dates .route::after{inset-inline-end:0; background:var(--gold);}
+.sched-card .desc{min-height:0;}
+.sched-card .footline{margin-top:auto; font-family:var(--sans); font-size:0.86rem;}
 /* offers: a photo, or a quiet panel with a line icon (no glow, sparkle or tilted badge) */
 #view-site .offer-card{border-radius:12px; box-shadow:0 1px 2px rgba(24,20,16,0.06);}
 #view-site .offer-card:hover{box-shadow:0 8px 24px -12px rgba(24,20,16,0.25);}
@@ -2752,9 +2752,11 @@ html[dir="rtl"] .gp-name h3{font-family:var(--sans-ar);}
 }
 
 /* Fitts's law: small "×" and close buttons keep their look but get a bigger area to tap */
-.tl-del, .modal-close, .tg-close, .ff-dialog .modal-close{position:relative;}
-.gd-thumb .tl-del, .tg-close, .modal-close{position:absolute;}
-.tl-del::before, .modal-close::before, .tg-close::before{content:''; position:absolute; inset:-10px;}
+/* (the extra area always stays attached to its own button: never to the panel around it) */
+.tl-del{position:relative;}
+.gd-thumb .tl-del{position:absolute;}
+.tl-del::before, .tg-close::before{content:''; position:absolute; inset:-10px;}
+.modal-close{padding:8px; margin:-8px;}
 
 /* Photo viewer: swipe */
 .tg-box img{cursor:grab; user-select:none; -webkit-user-drag:none;}
@@ -2769,3 +2771,49 @@ html[dir="rtl"] .gp-name h3{font-family:var(--sans-ar);}
 .ct-filters{display:none;}
 .ct-filters.is-open{display:contents;}
 .ct-filters.is-open > *{animation:ffFadeIn .2s var(--ease);}
+
+/* ==========================================================================
+   NEON EDGE (whole site): one light layer floats over the button the mouse is on (app.js places it),
+   so no button's own styles change.
+   - Pointing: the edge lights up in red where the mouse is.
+   - Clicking: a red light runs once round the edge and a faint glow pulses outwards.
+   - A button inside a rounded switch (EN / ع) lights the whole switch; the light is cut off by any
+     panel that cuts off its button.
+   ========================================================================== */
+@property --ff-neon{syntax:'<angle>'; inherits:false; initial-value:0deg;}
+/* red only: a thin light on the edge, nothing painted inside the button */
+.ff-neon{position:fixed; left:0; top:0; width:0; height:0; pointer-events:none; z-index:2147483000; opacity:0;
+  transition:opacity .18s var(--ease, ease); --mx:50%; --my:50%;}
+.ff-neon.is-on, .ff-neon.is-lap{opacity:1;}
+.ff-neon::before{content:''; position:absolute; inset:0; border-radius:inherit; padding:1.5px;
+  background:radial-gradient(70px circle at var(--mx) var(--my), #ff3b4e 0%, rgba(230,40,60,0.85) 35%, rgba(230,40,60,0) 72%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
+          mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);}
+.ff-neon.is-lap::before{
+  background:conic-gradient(from var(--ff-neon), rgba(255,59,78,0) 0deg, rgba(255,59,78,0) 230deg, rgba(255,59,78,0.6) 300deg, #ff3b4e 345deg, rgba(255,59,78,0) 360deg);
+  animation:ffNeonLap .6s cubic-bezier(.45,0,.2,1) both;}
+.ff-neon.is-lap{animation:ffNeonGlow .6s ease-out;}
+@keyframes ffNeonLap{from{--ff-neon:0deg;} to{--ff-neon:360deg;}}
+@keyframes ffNeonGlow{0%{box-shadow:0 0 0 0 rgba(255,59,78,0.35);} 100%{box-shadow:0 0 0 5px rgba(255,59,78,0);}}
+@media (prefers-reduced-motion: reduce){ .ff-neon.is-lap, .ff-neon.is-lap::before{animation:none;} }
+
+/* ---- polish pass ---- */
+/* Contact: the heading matches the other section headings */
+#contact .contact-grid h2{font-family:var(--serif); font-size:clamp(1.9rem,3.4vw,2.7rem); font-weight:500; line-height:1.15; margin:8px 0 12px; color:var(--cream);}
+html[dir="rtl"] #contact .contact-grid h2{font-family:var(--sans-ar); font-weight:600; line-height:1.35;}
+/* One offer: the photo fills its side at the height of the text, no empty white area */
+.offers-grid.is-single .offer-card{max-width:880px;}
+.offers-grid.is-single .offer-media{position:relative; min-height:280px;}
+.offers-grid.is-single .offer-media img{position:absolute; inset:0;}
+.offers-grid.is-single .offer-body{justify-content:center; gap:12px;}
+.offers-grid.is-single .offer-cta{margin-top:12px;}
+@media (max-width:700px){ .offers-grid.is-single .offer-media{min-height:0;} .offers-grid.is-single .offer-media img{position:static;} }
+/* the ban icon in the cancel parts sits on the text line */
+.cd-alert .ff-ico, .cx-danger .ff-ico, h5 .ff-ico{width:16px; height:16px; vertical-align:-3px;}
+/* Clients / Conversations: the list box sizes to its list (no empty band when the details beside it
+   are long) and stays in view while you scroll the details; the list uses the screen's height. */
+@media (min-width:961px){
+  .two-col{align-items:start;}
+  .two-col > .dash-card:first-child{position:sticky; top:88px;}
+  .two-col > .dash-card:first-child .mini-list{max-height:calc(100vh - 220px);}
+}

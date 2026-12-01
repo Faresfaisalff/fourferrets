@@ -138,6 +138,78 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('button.btn-primary, button.ct-primary, button.cd-btn-gold');
   if(b && b.type !== 'submit') ffLastAction = { el: b, at: Date.now() };
 }, true);
+/* Neon edge on every button of the site: one light layer is placed over the button the mouse is on
+   (the light sits where the mouse is); a click (or Enter / Space) sends a light once round its edge. */
+const FF_NEON = 'button, a.btn, [role="button"], summary, label.small-btn, label.gd-thumb-add, .gp-chip';
+const ffNeon = document.createElement('div');
+ffNeon.className = 'ff-neon'; ffNeon.setAttribute('aria-hidden', 'true');
+document.body.appendChild(ffNeon);
+let ffNeonOn = null, ffNeonLapT = 0;
+// A button that fills a rounded switch which cuts off its corners (EN / ع) lights the whole switch,
+// so the light follows the shape you see.
+function ffNeonTarget(t){
+  const el = t && t.closest && t.closest(FF_NEON);
+  if(!el || el.disabled || !el.offsetWidth) return null;
+  const g = el.parentElement;
+  if(g){
+    const cs = getComputedStyle(g);
+    if(cs.overflow !== 'visible' && parseFloat(cs.borderTopLeftRadius) > 0 && g.offsetHeight <= el.offsetHeight + 4) return g;
+  }
+  return el;
+}
+// The part of a box that is not cut off by the panels around it (scroll areas, the side bar...).
+function ffNeonClip(el, r){
+  let t = r.top, l = r.left, b = r.bottom, rt = r.right;
+  for(let a = el.parentElement; a && a !== document.body; a = a.parentElement){
+    const cs = getComputedStyle(a);
+    if(cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+    const ar = a.getBoundingClientRect();
+    t = Math.max(t, ar.top); l = Math.max(l, ar.left); b = Math.min(b, ar.bottom); rt = Math.min(rt, ar.right);
+  }
+  return [t - r.top, r.right - rt, r.bottom - b, l - r.left].map(v => Math.max(0, Math.round(v)));
+}
+function ffNeonPlace(el, x, y){
+  const r = el.getBoundingClientRect();
+  const [ct, cr, cb, cl] = ffNeonClip(el, r);
+  ffNeon.style.cssText += `;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(el).borderRadius}`
+    + `;clip-path:${ct || cr || cb || cl ? `inset(${ct}px ${cr}px ${cb}px ${cl}px)` : 'none'}`;
+  if(x != null){ ffNeon.style.setProperty('--mx', (x - r.left) + 'px'); ffNeon.style.setProperty('--my', (y - r.top) + 'px'); }
+}
+function ffNeonHide(){ ffNeonOn = null; ffNeon.classList.remove('is-on'); }
+let ffNeonXY = [0, 0], ffNeonRaf = 0;
+// While a button is lit, follow it every frame (it may grow, slide or scroll, e.g. the dashboard's side bar).
+function ffNeonFollow(){
+  ffNeonRaf = 0;
+  if(!ffNeonOn) return;
+  if(!ffNeonOn.isConnected || !ffNeonOn.offsetWidth){ ffNeonHide(); return; }
+  ffNeonPlace(ffNeonOn, ffNeonXY[0], ffNeonXY[1]);
+  ffNeonRaf = requestAnimationFrame(ffNeonFollow);
+}
+document.addEventListener('pointermove', (e) => {
+  if(e.pointerType === 'touch') return;
+  const el = ffNeonTarget(e.target);
+  if(!el){ if(ffNeonOn) ffNeonHide(); return; }
+  ffNeonOn = el; ffNeonXY = [e.clientX, e.clientY]; ffNeon.classList.add('is-on');
+  if(!ffNeonRaf) ffNeonFollow();
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', ffNeonHide);
+window.addEventListener('blur', ffNeonHide);
+// Keep it on its button while the page (or a panel) scrolls.
+document.addEventListener('scroll', () => { if(ffNeonOn){ if(ffNeonOn.isConnected) ffNeonPlace(ffNeonOn); else ffNeonHide(); } }, { capture: true, passive: true });
+function ffNeonLap(el, x, y){
+  ffNeonPlace(el, x, y);
+  ffNeon.classList.remove('is-lap'); void ffNeon.offsetWidth; // restart when clicked again quickly
+  ffNeon.classList.add('is-lap');
+  clearTimeout(ffNeonLapT);
+  ffNeonLapT = setTimeout(() => { ffNeon.classList.remove('is-lap'); if(ffNeonOn && !ffNeonOn.isConnected) ffNeonHide(); }, 700);
+}
+document.addEventListener('pointerdown', (e) => { const el = ffNeonTarget(e.target); if(el) ffNeonLap(el, e.clientX, e.clientY); }, { passive: true });
+document.addEventListener('keydown', (e) => {
+  if(e.key !== 'Enter' && e.key !== ' ') return;
+  const el = ffNeonTarget(e.target); if(!el || el !== e.target) return;
+  const r = el.getBoundingClientRect(); ffNeonLap(el, r.left + r.width / 2, r.bottom);
+});
+
 // The pulse alone, for something that was redrawn after saving (e.g. the saved card).
 function ffPulseEl(el){ el.classList.remove('ff-pulse'); void el.offsetWidth; el.classList.add('ff-pulse'); setTimeout(() => el.classList.remove('ff-pulse'), 800); }
 function ffConfirmPulse(el){
@@ -680,6 +752,8 @@ async function ffPhotoUrl(username, fresh){
   const k = String(username || '').toLowerCase();
   if(!k) return null;
   if(!fresh && k in ffPhotoCache) return ffPhotoCache[k];
+  // The built-in Admin account has no profile to hold a photo: don't ask the server.
+  if(isAdminUser() && session && k === String(session.username || '').toLowerCase()) return (ffPhotoCache[k] = null);
   try{
     const res = await fetch(`${API_BASE}/photos/${encodeURIComponent(k)}`, { credentials: 'include', headers: apiAuthHeaders() });
     const url = res.status === 200 ? URL.createObjectURL(await res.blob()) : null;
@@ -872,7 +946,7 @@ function ffDialogNext(){
   box.setAttribute('role', kind === 'alert' ? 'alertdialog' : 'dialog');
   box.setAttribute('aria-modal', 'true');
   const tr = (k, en) => (typeof t === 'function' && t(k) !== k ? t(k) : en);
-  const icon = kind === 'confirm' ? '' : kind === 'prompt' ? '' : 'ℹ️';
+  const icon = '';
   box.innerHTML = `<div class="ff-dialog ff-dialog-${kind}">
       <div class="ff-dialog-head"><span class="ff-dialog-icon" aria-hidden="true">${icon}</span><img src="assets/icons/icon-192.png" alt="" class="ff-dialog-logo" onerror="this.remove()"><b>Four Ferrets</b></div>
       <p class="ff-dialog-msg"></p>
@@ -1125,7 +1199,7 @@ function toArabicDigits(value){
   return String(value).replace(/[0-9]/g, d => ARABIC_DIGIT_MAP[d]);
 }
 function localizeNumber(value){
-  return LANG === 'ar' ? toArabicDigits(value) : String(value);
+  return LANG === 'ar' ? toArabicDigits(value).replace(/([٠-٩])\.([٠-٩])/g, '$1٫$2') : String(value);
 }
 
 // The same day in the Hijri (Umm al-Qura) calendar, e.g. "12 Jumada I 1448 AH". '' if the browser can't.
@@ -2032,8 +2106,8 @@ async function renderRooms(){
     <span>${ico('key')} <b>${localizeNumber(privCount)}</b> ${escapeHtml(t('rm.privateShort'))}</span>
     <span>${ico('users')} <b>${localizeNumber(usedShared)}</b> ${escapeHtml(t('rm.sharedShort'))}</span>
     <span><b>${localizeNumber(people)}</b> / ${localizeNumber(places)} ${escapeHtml(t('rm.placesFilled'))}</span>
-    <span class="rm-g men">♂ ${escapeHtml(t('rm.g.men'))} ${localizeNumber(g('men'))}</span>
-    <span class="rm-g women">♀ ${escapeHtml(t('rm.g.women'))} ${localizeNumber(g('women'))}</span>
+    <span class="rm-g men">${escapeHtml(t('rm.g.men'))} ${localizeNumber(g('men'))}</span>
+    <span class="rm-g women">${escapeHtml(t('rm.g.women'))} ${localizeNumber(g('women'))}</span>
     ${places - people ? `<span class="rm-free">${escapeHtml(tn('rm.freeN', (places - people)))}</span>` : ''}` : '';
   const curTrip = (roomsState.trips || []).find(x => x._id === roomsState.trip);
   if(curTrip && (curTrip.seats || 0) <= 0){
@@ -2069,7 +2143,7 @@ function roomCardHtml(r){
     <div class="rm-room ${r.gender} ${full ? 'is-full' : ''}" id="room-${escapeAttr(r._id)}">
       <div class="rm-room-head">
         <b>${escapeHtml(t('rm.room').replace('{n}', localizeNumber(r.number)))}</b>
-        <span class="rm-gender ${r.gender}">${r.gender === 'men' ? '♂' : '♀'} ${escapeHtml(t('rm.g.' + r.gender))}</span>
+        <span class="rm-gender ${r.gender}">${escapeHtml(t('rm.g.' + r.gender))}</span>
         <span class="rm-count">${localizeNumber(r.members.length)} / ${localizeNumber(r.capacity)}${full ? (sep()) + escapeHtml(t('rm.full')) : ''}</span>
         <label class="rm-beds" title="${escapeAttr(t('rm.beds'))}">${ico('bed')} <select onchange="setRoomBeds(${jsArg(r._id)}, this.value)">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<option value="${n}" ${n === r.capacity ? 'selected' : ''} ${n < r.members.length ? 'disabled' : ''}>${localizeNumber(n)}</option>`).join('')}</select></label>
         ${r.members.length ? '' : `<button type="button" class="rm-del" title="${escapeAttr(t('rm.deleteRoom'))}" onclick="deleteRoom(${jsArg(r._id)})">${ico('trash')}</button>`}
@@ -3534,7 +3608,7 @@ async function renderContractModal(){
   if(show('notes') && (c.remarks || c.sheetNotes)) tabs.push({ id: 'notes', label: t('ct.sec.notes') });
   // Cancellation: shown when the contract is cancelled, or to those who can cancel it.
   if(!c.gift && (comp.status === 'cancelled' ? (show('cancellation') || canPower('cancelContract')) : canPower('cancelContract')))
-    tabs.push({ id: 'cancel', label: '✖ ' + t('ct.sec.cancel'), alert: comp.status === 'cancelled' });
+    tabs.push({ id: 'cancel', label: t('ct.sec.cancel'), alert: comp.status === 'cancelled' });
   if(canPower('reserve') || canPower('discount') || canPower('payment')) tabs.push({ id: 'bookings', label: t('cd.tab.bookings') });
   tabs.push({ id: 'comments', label: t('cm.tab') + ((c.comments || []).length ? ' (' + localizeNumber(c.comments.length) + ')' : '') });
   if(show('account')) tabs.push({ id: 'account', label: t('cd.tab.account') });
@@ -3567,7 +3641,7 @@ async function renderContractModal(){
   if(c.updatedBy) meta.push(`${escapeHtml(t('ct.editedBy').replace('{u}', '@' + c.updatedBy))}${sep()}${fmtDate((c.updatedAt || '').slice(0, 10))}`);
   panels.overview = `
     ${show('payments') && comp.overdueCount ? `<div class="cd-alert">${escapeHtml(tn('cd.overdueAlert', (comp.overdueCount)))}${sep()}${fmtMoney(comp.overdueAmount)}</div>` : ''}
-    ${comp.status === 'cancelled' ? `<div class="cd-alert">✖ ${escapeHtml(t('cd.cancelAlert'))}</div>` : ''}
+    ${comp.status === 'cancelled' ? `<div class="cd-alert">${ico('ban')} ${escapeHtml(t('cd.cancelAlert'))}</div>` : ''}
     ${comp.nightsUsedUp && !c.gift && !['finished', 'cancelled'].includes(comp.status) ? `<div class="cd-alert">${ico('alert')} ${escapeHtml(t('owe.nightsUsed'))}${show('payments') && comp.installmentsBalance > 0 ? (sep()) + fmtMoney(comp.installmentsBalance) : ''}</div>` : ''}
     ${table('', ov)}
     ${meta.length ? `<p class="cd-meta">${meta.join('<br>')}</p>` : ''}`;
@@ -7808,7 +7882,7 @@ function openPlaceRequest(tripId, kind, needed){
         <label><input type="radio" name="kind" value="room" ${opts.kind === 'room' ? 'checked' : ''} onchange="this.form.querySelector('.preq-gender').classList.remove('hidden')"> ${escapeHtml(t('preq.kind.room'))}</label>
       </fieldset>
       <div class="field preq-gender ${opts.kind === 'room' ? '' : 'hidden'}"><label>${escapeHtml(t('preq.gender'))}</label>
-        <select name="gender"><option value="men">♂ ${escapeHtml(t('rm.g.men'))}</option><option value="women" ${opts.gender === 'women' ? 'selected' : ''}>♀ ${escapeHtml(t('rm.g.women'))}</option></select></div>
+        <select name="gender"><option value="men">${escapeHtml(t('rm.g.men'))}</option><option value="women" ${opts.gender === 'women' ? 'selected' : ''}>${escapeHtml(t('rm.g.women'))}</option></select></div>
       <div class="field"><label>${escapeHtml(t('preq.places'))}</label><input type="number" name="places" min="1" max="50" value="${need}" required></div>
       <div class="field"><label>${escapeHtml(t('preq.contract'))}</label><input name="contractNo" maxlength="40" value="${escapeAttr(contractNo)}" dir="ltr"></div>
       <div class="field"><label>${escapeHtml(t('preq.note'))}</label><textarea name="note" maxlength="300" rows="2"></textarea></div>
@@ -7982,10 +8056,10 @@ let cdCancelOpen = false;
 function contractCancelHtml(c, comp, { row, table, txt }){
   const x = c.cancellation;
   if(comp.status === 'cancelled'){
-    if(!x) return `<div class="cd-alert">✖ ${escapeHtml(t('cx.hidden'))}</div>`;
+    if(!x) return `<div class="cd-alert">${ico('ban')} ${escapeHtml(t('cx.hidden'))}</div>`;
     const fromSite = !!(x.by || x.at);
     return `
-      ${table('✖ ' + t('ct.sec.cancel'), [
+      ${table(t('ct.sec.cancel'), [
         row(t('ct.col.status'), contractStatusBadge('cancelled')),
         row(t('cx.date'), x.date ? fmtDate(x.date) : (x.at ? fmtDate(String(x.at).slice(0, 10)) : '')),
         row(t('cx.reason'), txt(x.reason)),
@@ -8002,11 +8076,11 @@ function contractCancelHtml(c, comp, { row, table, txt }){
   if(!canPower('cancelContract')) return '';
   if(!cdCancelOpen) return `
     <div class="cx-intro"><p>${escapeHtml(t('cx.notCancelled'))}</p>
-      <button type="button" class="btn cx-danger" onclick="cdCancelOpen = true; renderContractModal()">✖ ${escapeHtml(t('cx.start'))}</button></div>`;
+      <button type="button" class="btn cx-danger" onclick="cdCancelOpen = true; renderContractModal()">${ico('ban')} ${escapeHtml(t('cx.start'))}</button></div>`;
   const today = new Date().toLocaleDateString('en-CA');
   return `
     <form class="cx-form" id="cxForm" onsubmit="return saveContractCancel(event, ${jsArg(c.contractNo)})">
-      <h5>✖ ${escapeHtml(t('cx.title'))} <span class="mono">${escapeHtml(localizeNumber(c.contractNo))}</span></h5>
+      <h5>${ico('ban')} ${escapeHtml(t('cx.title'))} <span class="mono">${escapeHtml(localizeNumber(c.contractNo))}</span></h5>
       <div class="cx-grid">
         <label>${escapeHtml(t('cx.paid'))}<b class="cx-paid" id="cxPaid" data-paid="${comp.totalPaid || 0}">${fmtMoney(comp.totalPaid || 0)}</b></label>
         <label>${escapeHtml(t('cx.nights'))}<b id="cxNights">${fmtNum((c.nightsUsed || 0) + (c.websiteNights || 0))} / ${fmtNum(c.nights || 0)}</b></label>
@@ -8018,7 +8092,7 @@ function contractCancelHtml(c, comp, { row, table, txt }){
         <label class="cx-wide">${escapeHtml(t('cx.reason'))}<textarea name="reason" rows="2" maxlength="500" dir="auto" required placeholder="${escapeAttr(t('cx.reasonPh'))}"></textarea></label>
       </div>
       <div class="cx-info" id="cxInfo"><span class="cd-meta">…</span></div>
-      <div class="ct-form-actions"><button type="submit" class="btn cx-danger">✖ ${escapeHtml(t('cx.save'))}</button>
+      <div class="ct-form-actions"><button type="submit" class="btn cx-danger">${ico('ban')} ${escapeHtml(t('cx.save'))}</button>
         <button type="button" class="btn btn-ghost" onclick="cdCancelOpen = false; renderContractModal()">${escapeHtml(t('cx.back'))}</button>
         <span class="da-msg" id="cxMsg"></span></div>
     </form>`;
