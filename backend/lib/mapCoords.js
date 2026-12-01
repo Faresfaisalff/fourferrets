@@ -1,7 +1,34 @@
 // Reads a location (latitude, longitude) out of a Google Maps link. Short links (maps.app.goo.gl)
 // are opened to see where they lead (only Google addresses are followed).
 
-const GOOGLE = /^https:\/\/([a-z0-9-]+\.)*(google\.[a-z.]+|goo\.gl|app\.goo\.gl|googleusercontent\.com)(\/|$)/i;
+// Google's own host names are compared whole (not just how the text starts), so look-alikes such as
+// google.attacker.example or www.google.com@attacker.example are refused.
+// google.com, google.com.eg, google.co.uk, google.ae ... and their sub-domains (www., maps., consent.).
+const GOOGLE_HOST = /^(?:[a-z0-9-]+\.)*google\.(?:com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/;
+/** The address as a URL if it is a plain https address (no user name, password or port), else null. */
+function httpsUrl(u) {
+  try {
+    const x = new URL(String(u || '').trim());
+    return x.protocol === 'https:' && !x.username && !x.password && !x.port ? x : null;
+  } catch (e) { return null; }
+}
+/** A Google address the server may open while following a short link. */
+function isGoogleAddress(u) {
+  const x = httpsUrl(u); if (!x) return false;
+  const h = x.hostname.toLowerCase();
+  return GOOGLE_HOST.test(h) || h === 'goo.gl' || h === 'maps.app.goo.gl' || /^(?:[a-z0-9-]+\.)*googleusercontent\.com$/.test(h);
+}
+/** A Google Maps link that may be saved: google.<country>/maps..., maps.google.<country>/...,
+    maps.app.goo.gl/..., goo.gl/maps/... */
+function isMapsLink(u) {
+  const x = httpsUrl(u); if (!x) return false;
+  const h = x.hostname.toLowerCase();
+  if (h === 'maps.app.goo.gl') return true;
+  if (h === 'goo.gl') return x.pathname.startsWith('/maps');
+  if (!GOOGLE_HOST.test(h)) return false;
+  if (/^maps\.google\./.test(h)) return true;
+  return /^(?:www\.)?google\./.test(h) && x.pathname.startsWith('/maps');
+}
 
 /** Coordinates written in a Google Maps address, or null. */
 function parseCoords(url) {
@@ -25,7 +52,7 @@ const round = (n) => Math.round(n * 1e6) / 1e6;
 /** The coordinates of a Google Maps link (following short links). null if none were found. */
 async function coordsFromLink(url) {
   let u = String(url || '').trim();
-  if (!GOOGLE.test(u)) return null;
+  if (!isGoogleAddress(u)) return null;
   for (let hop = 0; hop < 5; hop++) {
     const found = parseCoords(u);
     if (found) return found;
@@ -40,9 +67,9 @@ async function coordsFromLink(url) {
       return parseCoords(text.match(/https:\/\/www\.google\.[a-z.]+\/maps[^"'\s<>]+/i)?.[0] || '') || null;
     }
     u = new URL(next, u).toString();
-    if (!GOOGLE.test(u)) return null;
+    if (!isGoogleAddress(u)) return null;
   }
   return null;
 }
 
-module.exports = { parseCoords, coordsFromLink };
+module.exports = { parseCoords, coordsFromLink, isMapsLink, isGoogleAddress };

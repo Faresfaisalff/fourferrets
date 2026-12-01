@@ -13,8 +13,8 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const canEdit = requirePower('schedule', 'tripUpdates');
 const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const CITIES = ['makkah', 'madinah', 'both'], CATS = ['visit', 'restaurant', 'hospital', 'shopping', 'transport', 'emergency'];
-const MAP_RX = /^https:\/\/(www\.)?(google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|maps\.app\.goo\.gl|goo\.gl\/maps)/i;
-const { coordsFromLink } = require('../lib/mapCoords');
+// Only real Google Maps links (the whole host name is checked, see lib/mapCoords.js).
+const { coordsFromLink, isMapsLink } = require('../lib/mapCoords');
 // "lat, lng" (numbers or text). Returns { lat, lng }, null (empty) or false (wrong).
 function coordsOf(lat, lng) {
   if ((lat === '' || lat == null) && (lng === '' || lng == null)) return null;
@@ -41,7 +41,7 @@ async function placeFrom(b) {
   const about = { ar: str(b.about && b.about.ar, 400), en: str(b.about && b.about.en, 400) };
   const phone = str(b.phone, 30).replace(/[^\d+]/g, '');
   const mapUrl = str(b.mapUrl, 500);
-  if (mapUrl && !MAP_RX.test(mapUrl)) return { error: MAP_ERR };
+  if (mapUrl && !isMapsLink(mapUrl)) return { error: MAP_ERR };
   // The location: typed / from this device, else read from the map link.
   let at = coordsOf(b.lat, b.lng);
   if (at === false) return { error: 'Check the location (latitude, longitude).' };
@@ -57,7 +57,7 @@ async function placeFrom(b) {
     if (!label.ar && !label.en && !bPhone && !bMap) continue; // an empty row
     if (!label.ar && !label.en) return { error: 'Write the name of each branch (e.g. Al-Aziziyah branch).' };
     if (!bCity) return { error: `Choose the city of the branch "${label.ar || label.en}".` };
-    if (bMap && !MAP_RX.test(bMap)) return { error: MAP_ERR };
+    if (bMap && !isMapsLink(bMap)) return { error: MAP_ERR };
     let bAt = coordsOf(x.lat, x.lng);
     if (bAt === false) return { error: `Check the location of the branch "${label.ar || label.en}".` };
     if (!bAt && bMap) bAt = await coordsFromLink(bMap);
@@ -69,7 +69,7 @@ async function placeFrom(b) {
 // POST /api/guide/locate { url } → the location in a Google Maps link (for the editor's "From the map link").
 router.post('/locate', requireAuth, canEdit, wrap(async (req, res) => {
   const url = str(req.body && req.body.url, 500);
-  if (!url || !MAP_RX.test(url)) return res.status(400).json({ error: MAP_ERR });
+  if (!url || !isMapsLink(url)) return res.status(400).json({ error: MAP_ERR });
   const at = await coordsFromLink(url);
   if (!at) return res.status(404).json({ error: 'No location found in this link. Open the place in Google Maps, press Share, and copy the link again.' });
   res.json(at);

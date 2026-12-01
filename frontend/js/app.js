@@ -176,26 +176,29 @@ function ffNeonPlace(el, x, y){
   if(x != null){ ffNeon.style.setProperty('--mx', (x - r.left) + 'px'); ffNeon.style.setProperty('--my', (y - r.top) + 'px'); }
 }
 function ffNeonHide(){ ffNeonOn = null; ffNeon.classList.remove('is-on'); }
-let ffNeonXY = [0, 0], ffNeonRaf = 0;
-// While a button is lit, follow it every frame (it may grow, slide or scroll, e.g. the dashboard's side bar).
+let ffNeonXY = [0, 0], ffNeonRaf = 0, ffNeonUntil = 0;
+// After the mouse moves (or the page scrolls / resizes), follow the lit button for half a second:
+// long enough for a button that grows or slides (the dashboard's side bar) to settle, then rest.
 function ffNeonFollow(){
   ffNeonRaf = 0;
   if(!ffNeonOn) return;
   if(!ffNeonOn.isConnected || !ffNeonOn.offsetWidth){ ffNeonHide(); return; }
   ffNeonPlace(ffNeonOn, ffNeonXY[0], ffNeonXY[1]);
-  ffNeonRaf = requestAnimationFrame(ffNeonFollow);
+  if(performance.now() < ffNeonUntil) ffNeonRaf = requestAnimationFrame(ffNeonFollow);
 }
+function ffNeonWake(){ ffNeonUntil = performance.now() + 500; if(ffNeonOn && !ffNeonRaf) ffNeonRaf = requestAnimationFrame(ffNeonFollow); }
 document.addEventListener('pointermove', (e) => {
   if(e.pointerType === 'touch') return;
   const el = ffNeonTarget(e.target);
   if(!el){ if(ffNeonOn) ffNeonHide(); return; }
   ffNeonOn = el; ffNeonXY = [e.clientX, e.clientY]; ffNeon.classList.add('is-on');
-  if(!ffNeonRaf) ffNeonFollow();
+  ffNeonWake();
 }, { passive: true });
+window.addEventListener('resize', ffNeonWake, { passive: true });
 document.documentElement.addEventListener('pointerleave', ffNeonHide);
 window.addEventListener('blur', ffNeonHide);
 // Keep it on its button while the page (or a panel) scrolls.
-document.addEventListener('scroll', () => { if(ffNeonOn){ if(ffNeonOn.isConnected) ffNeonPlace(ffNeonOn); else ffNeonHide(); } }, { capture: true, passive: true });
+document.addEventListener('scroll', () => { if(ffNeonOn){ if(ffNeonOn.isConnected){ ffNeonPlace(ffNeonOn); ffNeonWake(); } else ffNeonHide(); } }, { capture: true, passive: true });
 function ffNeonLap(el, x, y){
   ffNeonPlace(el, x, y);
   ffNeon.classList.remove('is-lap'); void ffNeon.offsetWidth; // restart when clicked again quickly
