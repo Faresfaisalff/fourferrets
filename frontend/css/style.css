@@ -33,8 +33,6 @@ html[dir="rtl"] .hero h1, html[dir="rtl"] .section-head h2, html[dir="rtl"] .bra
 html[dir="rtl"] .ticket-head h4, html[dir="rtl"] .sched-card .dest, html[dir="rtl"] .stamp b,
 html[dir="rtl"] .dash-card h3, html[dir="rtl"] .portal-top h1, html[dir="rtl"] .loc-card h3,
 html[dir="rtl"] .faq-list summary{font-family:var(--sans-ar); font-weight:600;}
-html[dir="rtl"] .eyebrow::before{display:none;}
-html[dir="rtl"] .eyebrow::after{content:'';width:26px;height:1px;background:var(--red);}
 html[dir="rtl"] .about-list li::before{margin-top:2px;}
 img{max-width:100%;display:block;}
 a{color:inherit;}
@@ -168,12 +166,11 @@ html[dir="rtl"] .chat-widget-header{font-family:var(--sans-ar);}
   font-family:var(--sans); text-transform:none; letter-spacing:0; font-size:0.78rem;
   color:var(--red); display:flex; align-items:center; gap:10px; margin-bottom:18px;
 }
-.eyebrow::before{content:'';width:26px;height:1px;background:var(--red);}
 .hero h1{
   font-family:var(--serif); font-weight:600; font-size:clamp(2.4rem,5.2vw,4.2rem); line-height:1.03;
   margin:0 0 22px; letter-spacing:-0.01em;
 }
-.hero h1 em{font-style:normal; color:var(--red); font-weight:500;}
+.hero h1 em{font-style:normal; color:inherit; font-weight:inherit;}
 html[dir="rtl"] .hero h1 em{font-style:normal;}
 .hero p.lede{font-size:1.08rem; max-width:46ch; color:#3a332b; margin:0 0 32px;}
 .hero-ctas{display:flex; gap:14px; flex-wrap:wrap;}
@@ -240,7 +237,7 @@ html[dir="rtl"] .tag{font-family:var(--sans-ar); text-transform:none; letter-spa
 .about-copy p{color:#4a4238; margin:0 0 16px; font-size:1.02rem;}
 .about-list{list-style:none; margin:24px 0 0; padding:0; display:grid; gap:14px;}
 .about-list li{display:flex; gap:12px; align-items:flex-start; font-size:0.95rem; color:#3a332b;}
-.about-list li::before{content:'✦'; color:var(--gold-ink); flex-shrink:0; margin-top:2px;}
+.about-list li::before{content:''; width:6px; height:6px; background:var(--red); flex-shrink:0; margin-top:.6em;}
 .stamp{
   width:200px; height:200px; border-radius:50%; border:3px dashed var(--red);
   display:flex; align-items:center; justify-content:center; text-align:center;
@@ -2334,7 +2331,7 @@ html[dir="rtl"] #view-site .btn, html[dir="rtl"] .nav .nav-cta{font-family:var(-
 /* headings: hierarchy from size, not heavy weight; no italic */
 #view-site .hero h1, #view-site .section-head h2, #view-site .loc-card h3, #view-site .offer-body h3,
 #view-site .sched-card .dest, #view-site .faq-list summary, .nav .brand-name{font-weight:500;}
-#view-site .hero h1 em{font-style:normal; font-weight:500;}
+#view-site .hero h1 em{font-style:normal; font-weight:inherit;}
 #view-site .stat b{font-weight:500; font-variant-numeric:tabular-nums;}
 /* Arabic: lighter body text, headings at 600, never tracked */
 html[dir="rtl"] body{font-weight:400;}
@@ -2772,30 +2769,9 @@ html[dir="rtl"] .gp-name h3{font-family:var(--sans-ar);}
 .ct-filters.is-open{display:contents;}
 .ct-filters.is-open > *{animation:ffFadeIn .2s var(--ease);}
 
-/* ==========================================================================
-   NEON EDGE (whole site): one light layer floats over the button the mouse is on (app.js places it),
-   so no button's own styles change.
-   - Pointing: the edge lights up in red where the mouse is.
-   - Clicking: a red light runs once round the edge and a faint glow pulses outwards.
-   - A button inside a rounded switch (EN / ع) lights the whole switch; the light is cut off by any
-     panel that cuts off its button.
-   ========================================================================== */
-@property --ff-neon{syntax:'<angle>'; inherits:false; initial-value:0deg;}
-/* red only: a thin light on the edge, nothing painted inside the button */
-.ff-neon{position:fixed; left:0; top:0; width:0; height:0; pointer-events:none; z-index:2147483000; opacity:0;
-  transition:opacity .18s var(--ease, ease); --mx:50%; --my:50%;}
-.ff-neon.is-on, .ff-neon.is-lap{opacity:1;}
-.ff-neon::before{content:''; position:absolute; inset:0; border-radius:inherit; padding:1.5px;
-  background:radial-gradient(70px circle at var(--mx) var(--my), #ff3b4e 0%, rgba(230,40,60,0.85) 35%, rgba(230,40,60,0) 72%);
-  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor;
-          mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);}
-.ff-neon.is-lap::before{
-  background:conic-gradient(from var(--ff-neon), rgba(255,59,78,0) 0deg, rgba(255,59,78,0) 230deg, rgba(255,59,78,0.6) 300deg, #ff3b4e 345deg, rgba(255,59,78,0) 360deg);
-  animation:ffNeonLap .6s cubic-bezier(.45,0,.2,1) both;}
-.ff-neon.is-lap{animation:ffNeonGlow .6s ease-out;}
-@keyframes ffNeonLap{from{--ff-neon:0deg;} to{--ff-neon:360deg;}}
-@keyframes ffNeonGlow{0%{box-shadow:0 0 0 0 rgba(255,59,78,0.35);} 100%{box-shadow:0 0 0 5px rgba(255,59,78,0);}}
-@media (prefers-reduced-motion: reduce){ .ff-neon.is-lap, .ff-neon.is-lap::before{animation:none;} }
+/* Close buttons press in slightly, like the other buttons */
+.modal-close:active, .tg-close:active{transform:scale(.94);}
+@media (prefers-reduced-motion: reduce){ .modal-close:active, .tg-close:active{transform:none;} }
 
 /* ---- polish pass ---- */
 /* Contact: the heading matches the other section headings */
@@ -2817,3 +2793,10 @@ html[dir="rtl"] #contact .contact-grid h2{font-family:var(--sans-ar); font-weigh
   .two-col > .dash-card:first-child{position:sticky; top:88px;}
   .two-col > .dash-card:first-child .mini-list{max-height:calc(100vh - 220px);}
 }
+
+/* ---- About: the stamp and the agency's facts side by side with the text ---- */
+.about-side{display:grid; gap:40px; justify-items:center;}
+.about-side .stats{width:100%; max-width:440px; grid-template-columns:repeat(2,1fr); border:1px solid var(--line);}
+.about-side .stat{padding:20px 16px; text-align:start;}
+.about-side .stat b{font-size:1.75rem; line-height:1.2;}
+@media (max-width:960px){ .about-side .stats{max-width:none;} }

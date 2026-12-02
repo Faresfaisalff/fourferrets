@@ -217,11 +217,11 @@
 
   <section class="hero">
     <div>
-      <div class="eyebrow" data-i18n="hero.eyebrow">Est. 2011 · Cairo, Egypt · Licensed Travel Agency</div>
+      <div class="eyebrow" data-i18n="hero.eyebrow">Licensed travel agency in Cairo since 2011</div>
       <h1 data-i18n-html="hero.title">Four journeys.<br>One <em>promise</em>.<br>We handle the rest.</h1>
       <p class="lede" data-i18n="hero.lede">Four Ferrets designs and manages every detail of your trip, from Hajj and Umrah programs to leisure travel, with a written contract and a private portal to track it all.</p>
       <div class="hero-ctas">
-        <button class="btn btn-primary" data-i18n="hero.cta1" onclick="goPortal()">Access My Account →</button>
+        <button class="btn btn-primary" data-i18n="hero.cta1" onclick="goPortal()">Access my account</button>
         <button class="btn btn-ghost" data-i18n="hero.cta2" onclick="goSiteAnchor('schedule')">View Schedule</button>
       </div>
     </div>
@@ -233,19 +233,11 @@
     </figure>
   </section>
 
-  <div class="stats">
-    <div class="stat"><b data-num="2011">2011</b><span data-i18n="stats.founded">Founded</span></div>
-    <div class="stat"><b data-num="5">5</b><span data-i18n="stats.branches">Branches in Egypt</span></div>
-    <div class="stat"><b data-i18n="stats.licenseValue">A</b><span data-i18n="stats.license">Ministry License Cat.</span></div>
-    <div class="stat"><b data-num="4.5">4.5</b><span data-i18n="stats.rating">Rating on Google</span></div>
-  </div>
-
   <!-- Offers & adverts (managed by the Admin; hidden when there are none) -->
   <section class="block offers-block hidden" id="offers">
     <div class="block-inner">
       <div class="section-head">
         <div>
-          <div class="tag" data-i18n="offers.tag">Offers</div>
           <h2 data-i18n="offers.heading">Special offers</h2>
         </div>
         <p data-i18n="offers.sub">Limited-time deals on Hajj, Umrah and leisure trips.</p>
@@ -259,7 +251,6 @@
     <div class="block-inner">
       <div class="section-head">
         <div>
-          <div class="tag" data-i18n="hj.tag">Hajj</div>
           <h2 data-i18n="hj.heading">Hajj with Four Ferrets</h2>
         </div>
         <p data-i18n="hj.sub">Enter the Hajj lottery or book your Hajj directly. Register yourself and your family in a few minutes.</p>
@@ -271,15 +262,22 @@
   <section class="block" id="about">
     <div class="block-inner about-grid">
       <div class="about-copy">
-        <div class="tag" data-i18n="about.tag">About Us</div>
         <h2 style="font-family:var(--serif); font-size:clamp(1.9rem,3.4vw,2.6rem); margin:10px 0 18px;" data-i18n="about.heading">A licensed agency built on trust since 2011.</h2>
         <p data-i18n="about.p1">Four Ferrets Travel was founded in 2011 in Nasr City, Cairo, and holds Egyptian Ministry of Tourism license No. 2283/2011 (Category A), licensed for religious tourism (Hajj and Umrah) as well as general leisure travel.</p>
         <p data-i18n="about.p2">Every client gets a dedicated consultant, a written contract with clear terms, and a private portal to track their itinerary, payments and gifts. No surprises, no chasing paperwork.</p>
         <ul class="about-list" id="aboutList"></ul>
       </div>
-      <div class="stamp">
-        <b>Four Ferrets</b>
-        <span data-i18n="about.stampLine">Licensed Since 2011 · Cairo, Egypt</span>
+      <div class="about-side">
+        <div class="stamp">
+          <b>Four Ferrets</b>
+          <span data-i18n="about.stampLine">Licensed since 2011, Cairo, Egypt</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><b data-num="2011">2011</b><span data-i18n="stats.founded">Founded</span></div>
+          <div class="stat"><b data-num="5">5</b><span data-i18n="stats.branches">Branches in Egypt</span></div>
+          <div class="stat"><b data-i18n="stats.licenseValue">A</b><span data-i18n="stats.license">Ministry License Cat.</span></div>
+          <div class="stat"><b data-num="4.5">4.5</b><span data-i18n="stats.rating">Rating on Google</span></div>
+        </div>
       </div>
     </div>
   </section>
@@ -288,7 +286,6 @@
     <div class="block-inner">
       <div class="section-head">
         <div>
-          <div class="tag" data-i18n="locations.tag">Locations</div>
           <h2 data-i18n="locations.heading">Come see us in person</h2>
         </div>
         <p data-i18n="locations.sub">Our consultants are available at every branch for walk-in planning sessions, contract signing, and document pickup.</p>
@@ -301,7 +298,6 @@
     <div class="block-inner">
       <div class="section-head">
         <div>
-          <div class="tag" data-i18n="schedule.tag">Travel Schedule</div>
           <h2 data-i18n="schedule.heading">Upcoming departures</h2>
         </div>
         <p data-i18n="schedule.sub">Seats are limited on every escorted departure, including Hajj and Umrah groups. Sign in to the portal to check your own itinerary.</p>
@@ -314,7 +310,6 @@
     <div class="block-inner">
       <div class="section-head">
         <div>
-          <div class="tag" data-i18n="faq.tag">FAQ</div>
           <h2 data-i18n="faq.heading">Good to know</h2>
         </div>
       </div>
@@ -325,7 +320,6 @@
   <section class="block" id="contact">
     <div class="block-inner contact-grid">
       <div>
-        <div class="tag" data-i18n="contact.tag">Contact</div>
         <h2 data-i18n="contact.heading">Plan your Umrah, Hajj or trip</h2>
         <p data-i18n="contact.sub">Tell us where you'd like to go and a consultant replies within one business day.</p>
         <ul class="contact-info-list">
@@ -345,7 +339,7 @@
         <div class="field"><label data-i18n="contact.formEmail">Email</label><input type="email" id="cf-email" dir="ltr" required></div>
         <div class="field"><label data-i18n="contact.formPhone">Phone</label><input type="tel" id="cf-phone" dir="ltr"></div>
         <div class="field"><label data-i18n="contact.formMessage">Message</label><textarea id="cf-message" rows="4" required data-i18n-placeholder="contact.formPlaceholder" placeholder="Tell us about the trip you're dreaming of..."></textarea></div>
-        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; border-radius:2px;" data-i18n="contact.formSend">Send Message</button>
+        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;" data-i18n="contact.formSend">Send Message</button>
         <div class="form-msg" id="cfMsg"></div>
       </form>
     </div>

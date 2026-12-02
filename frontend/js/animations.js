@@ -144,17 +144,12 @@
   }
 
 
-  /* ---------------- 2b. Scroll progress bar + nav shadow ---------------- */
-  const progress = document.createElement('div');
-  progress.className = 'ff-progress';
-  document.body.appendChild(progress);
-  gsap.set(progress, { scaleX: 0 });
+  /* ---------------- 2b. Nav shadow once the page scrolls ---------------- */
   const nav = document.querySelector('.nav');
   ScrollTrigger.create({
     start: 0,
     end: 'max',
     onUpdate: (self) => {
-      gsap.set(progress, { scaleX: self.progress });
       if (nav) nav.classList.toggle('is-scrolled', self.scroll() > 12);
     },
   });
@@ -162,10 +157,6 @@
   /* ---------------- 3. Stats count-up ---------------- */
   document.querySelectorAll('.stats .stat').forEach((stat, i) => {
     const b = stat.querySelector('b');
-    gsap.from(stat, {
-      y: RISE, autoAlpha: 0, delay: i * STAGGER,
-      scrollTrigger: { trigger: '.stats', start: 'top 90%', once: true },
-    });
     if (!b) return;
     const m = b.textContent.trim().match(/^(\d+(?:\.\d+)?)(.*)$/); // "2011", "5", "4.5"
     if (!m) return;                                                  // "A" stays as is
@@ -181,66 +172,13 @@
     });
   });
 
-  /* ---------------- 4. Section reveals ---------------- */
-  gsap.utils.toArray('#view-site .section-head, .about-copy, .contact-grid > *').forEach((el) => {
-    gsap.from(el, {
-      y: RISE, autoAlpha: 0,
-      scrollTrigger: { trigger: el, start: 'top 85%', once: true },
-    });
-  });
-
+  /* ---------------- 4. The About stamp (the one moment on the way down the page) ---------------- */
   // The About stamp settles onto the page with a small turn, like a stamp being set down.
   const stamp = document.querySelector('.stamp');
   if (stamp) {
     gsap.fromTo(stamp, { scale: 1.08, rotation: -14, autoAlpha: 0 },
       { scale: 1, rotation: -8, autoAlpha: 1, duration: 0.5, scrollTrigger: { trigger: stamp, start: 'top 85%', once: true } });
   }
-
-  /* ---------------- 5. Cards (rendered by app.js, re-rendered on language switch) ---------------- */
-  const CARD_SEL = '.loc-card, .offer-card, #publicScheduleList > *, #faqList > details, #aboutList > li';
-
-  function revealCards(root) {
-    const fresh = gsap.utils.toArray(root.querySelectorAll(CARD_SEL)).filter((el) => !el.dataset.ffAnim);
-    if (!fresh.length) return;
-    fresh.forEach((el) => (el.dataset.ffAnim = '1'));
-
-    // Cards already on screen (or above it) just appear, so a language switch never hides content.
-    const vh = window.innerHeight;
-    const later = fresh.filter((el) => el.getBoundingClientRect().top > vh * 0.92);
-    fresh.filter((el) => !later.includes(el)).forEach((el) =>
-      gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: T.menu })
-    );
-    if (!later.length) return;
-
-    gsap.set(later, { y: RISE, autoAlpha: 0 });
-    ScrollTrigger.batch(later, {
-      start: 'top 92%',
-      once: true,
-      onEnter: (batch) =>
-        gsap.to(batch, { y: 0, autoAlpha: 1, stagger: STAGGER, overwrite: true }),
-    });
-  }
-
-  ['offersGrid', 'locationsGrid', 'publicScheduleList', 'faqList', 'aboutList'].forEach((id) => {
-    const grid = document.getElementById(id);
-    if (!grid) return;
-    revealCards(grid);
-    new MutationObserver(() => {
-      revealCards(grid);
-      ScrollTrigger.refresh();
-    }).observe(grid, { childList: true });
-  });
-
-  // Small lift on card hover.
-  document.addEventListener('mouseover', (e) => {
-    const card = e.target.closest && e.target.closest('.loc-card, .sched-card, .offer-card');
-    if (card && !card.dataset.ffHover) {
-      card.dataset.ffHover = '1';
-      card.addEventListener('mouseenter', () => gsap.to(card, { y: -2, duration: T.fast }));
-      card.addEventListener('mouseleave', () => gsap.to(card, { y: 0, duration: T.fast }));
-      gsap.to(card, { y: -2, duration: T.fast });
-    }
-  });
 
   /* ---------------- 6. FAQ: smooth open / close ---------------- */
   document.addEventListener('click', (e) => {
