@@ -9,6 +9,12 @@
 // The phone app (App Store / Google Play, built with Capacitor) has the site's files inside it and talks to
 // the live server (app/build-www.js sets FF_APP_SERVER; default https://fourferrets.net).
 const IS_NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+// Staff mode: this site opened at /staff/ next to the new public site (docs/designs/frontend-rebuild.md 7.4).
+// Only the staff dashboard is used here; the public pages, login and client area are the new site at /.
+const STAFF_MODE = /^\/staff(\/|$)/.test(location.pathname);
+// One service worker for the whole site: in staff mode it is the new site's (scope /), so staff phone
+// notifications keep their subscription.
+const SW_URL = STAFF_MODE ? '../sw.js' : 'sw.js';
 
 /* One set of line icons for the whole interface (24px grid, 1.5 stroke, colour of the text).
    ico('pin') → inline SVG. Replaces the emoji used as icons before. */
@@ -171,6 +177,7 @@ async function apiFetch(path, options = {}){
   if(res.status === 401){
     clearStoredAuth();
     session = null;
+    if(STAFF_MODE){ location.href = '/#/login'; } // the login page is the new site's
     renderPortal();
     // Outside the employee's working hours: say why they were logged out.
     if(data && data.offHours){ const box = document.getElementById('loginError'); if(box) box.textContent = offHoursText(data.workHours); }
@@ -297,7 +304,7 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); defe
 window.addEventListener('appinstalled', () => { deferredInstall = null; const b = document.getElementById('installBanner'); if(b) b.classList.add('hidden'); });
 window.addEventListener('load', () => {
   // Saved copy for opening offline + needed by phones to install (works on https or localhost).
-  if('serviceWorker' in navigator && !IS_NATIVE) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if('serviceWorker' in navigator && !IS_NATIVE) navigator.serviceWorker.register(SW_URL).catch(() => {});
   appTabActive(document.getElementById('view-portal').classList.contains('active-view') ? 'account' : 'home');
   setTimeout(showInstallBanner, 2500);
 });
@@ -368,6 +375,7 @@ function ddOptionsHtml(key, current){
    VIEW SWITCHING
    ============================================================ */
 function goSite(){
+  if(STAFF_MODE){ location.href = '/'; return; } // the public site is the new one
   guidePageOn = false;
   stopAllChatPolling();
   appTabActive('home');
@@ -668,6 +676,7 @@ function doLogout(){
   switchAuthTab('login');
 
   renderPortal();
+  if(STAFF_MODE){ location.href = '/'; return; }
   goSite();
   scrollToTop();
 }
@@ -7575,6 +7584,13 @@ function restoreView(){
   try{ savedLang = localStorage.getItem('ff_lang') === 'ar' ? 'ar' : 'en'; }catch(e){}
   setLang(savedLang);
   loadDropdowns();
+  // Staff mode: logged-out people and clients belong to the new site; staff open on their dashboard.
+  if(STAFF_MODE){
+    if(!user){ location.replace('/#/login'); return; }
+    if(user.role === 'client'){ location.replace('/#/account'); return; }
+    if(!IS_NATIVE) goPortal();
+    return;
+  }
   const reset = /^#reset=([a-f0-9]{64})$/.exec(location.hash);
   if(reset) openResetPassword(reset[1]);
   else restoreView();
@@ -7732,7 +7748,7 @@ async function pushEnable(btn){
     if(!pushSupported()) throw new Error(t('push.st.' + (window.isSecureContext ? 'unsupported' : 'needHttps')));
     const perm = await Notification.requestPermission();
     if(perm !== 'granted') throw new Error(t('push.st.blocked'));
-    const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+    const reg = await navigator.serviceWorker.register(SW_URL).then(() => navigator.serviceWorker.ready);
     const { key } = await apiFetch('/push/key');
     let sub = await reg.pushManager.getSubscription();
     if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
@@ -8409,7 +8425,7 @@ function initNativeApp(){
     if(NATIVE_PLATFORM === 'android'){ try{ StatusBar.setBackgroundColor({ color: '#f3eee1' }); }catch(e){} }
   }
   // The app always opens on Home (also when logged in); the account tab takes people to their dashboard.
-  goSite(); scrollToTop(); appTabActive('home');
+  if(STAFF_MODE) goPortal(); else { goSite(); scrollToTop(); appTabActive('home'); }
   const Splash = nativePlugin('SplashScreen');
   if(Splash){ try{ Splash.hide({ fadeOutDuration: 200 }); }catch(e){} } // the opening animation takes over from here
 

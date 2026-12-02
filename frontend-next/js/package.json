@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Tells Node (syntax checks, tests) that these browser files are ES modules. Not used by the site itself."
+}

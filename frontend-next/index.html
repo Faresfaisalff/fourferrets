@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Four Ferrets · Travel, Hajj and Umrah</title>
+<meta name="description" content="Four Ferrets Travel: licensed Egyptian agency for Umrah, Hajj and leisure trips since 2011, with written contracts and a private account to follow every trip.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f3eee1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Four Ferrets">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Instrument+Sans:wght@400;500;600&family=Cairo:wght@400;500;600;700&display=swap">
+<link rel="preload" as="image" href="assets/hero-makkah-720.webp" imagesrcset="assets/hero-makkah-720.webp 720w, assets/hero-makkah.webp 1200w" imagesizes="(max-width: 900px) 86vw, 470px">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/pages/home.css">
+<link rel="stylesheet" href="css/pages/account.css">
+<link rel="stylesheet" href="css/pages/flows.css">
+<link rel="stylesheet" href="vendor/lenis.css">
+<!-- the page's modules are fetched together, not one after another -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/core/api.js">
+<link rel="modulepreload" href="js/core/auth.js">
+<link rel="modulepreload" href="js/core/format.js">
+<link rel="modulepreload" href="js/core/html.js">
+<link rel="modulepreload" href="js/core/i18n.js">
+<link rel="modulepreload" href="js/core/lists.js">
+<link rel="modulepreload" href="js/core/router.js">
+<link rel="modulepreload" href="js/core/session.js">
+<link rel="modulepreload" href="js/motion/motion.js">
+<link rel="modulepreload" href="js/ui/app.js">
+<link rel="modulepreload" href="js/ui/ask.js">
+<link rel="modulepreload" href="js/ui/chat.js">
+<link rel="modulepreload" href="js/ui/gallery.js">
+<link rel="modulepreload" href="js/ui/icons.js">
+<link rel="modulepreload" href="js/ui/papers.js">
+<link rel="modulepreload" href="js/ui/shell.js">
+<link rel="modulepreload" href="js/ui/tickets.js">
+<link rel="modulepreload" href="js/pages/home.js">
+<!-- Arabic before the first paint (no English flash): set by the saved choice. External, no inline script. -->
+<script src="js/pre-paint.js"></script>
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="nx.skip">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
+
+<header class="header">
+  <div class="wrap">
+    <a class="brand" href="#/" aria-label="Four Ferrets">
+      <img src="assets/logo.webp" alt="" width="40" height="40">
+      <span class="brand-name">Four <b>Ferrets</b></span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#about" data-i18n="nav.about">About</a>
+      <a href="#schedule" data-i18n="nav.schedule">Schedule</a>
+      <a href="#hajj" class="hidden" data-nav-hajj data-i18n="nav.hajj">Hajj</a>
+      <a href="#locations" data-i18n="nav.locations">Locations</a>
+      <a href="#contact" data-i18n="nav.contact">Contact</a>
+    </nav>
+    <div class="header-actions">
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang-btn="ar" aria-pressed="false" lang="ar">ع</button>
+      </div>
+      <span data-auth-slot class="hide-sm"></span>
+      <button type="button" class="menu-btn" data-menu-open aria-controls="drawer" aria-expanded="false" data-i18n-aria="nx.menu" aria-label="Menu"></button>
+    </div>
+  </div>
+</header>
+
+<div class="drawer" id="drawer" aria-hidden="true">
+  <div class="drawer-scrim" data-menu-close></div>
+  <div class="drawer-panel" role="dialog" aria-modal="true" aria-label="Menu">
+    <div class="drawer-top">
+      <span class="brand-name">Four <b>Ferrets</b></span>
+      <button type="button" class="icon-btn" data-menu-close data-i18n-aria="nx.close" aria-label="Close"></button>
+    </div>
+    <a class="drawer-link" href="#/" data-i18n="nx.home">Home</a>
+    <a class="drawer-link" href="#about" data-i18n="nav.about">About</a>
+    <a class="drawer-link" href="#schedule" data-i18n="nav.schedule">Schedule</a>
+    <a class="drawer-link hidden" href="#hajj" data-nav-hajj data-i18n="nav.hajj">Hajj</a>
+    <a class="drawer-link" href="#locations" data-i18n="nav.locations">Locations</a>
+    <a class="drawer-link" href="#contact" data-i18n="nav.contact">Contact</a>
+    <a class="drawer-link" href="#/guide" data-i18n="nx.acc.guide">Guide</a>
+    <div class="drawer-foot" data-auth-slot-drawer></div>
+  </div>
+</div>
+
+<main id="main" tabindex="-1"></main>
+
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <a class="brand" href="#/"><img src="assets/logo.webp" alt="" width="40" height="40"><span class="brand-name">Four <b>Ferrets</b></span></a>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#about" data-i18n="nav.about">About</a>
+        <a href="#schedule" data-i18n="nav.schedule">Schedule</a>
+        <a href="#locations" data-i18n="nav.locations">Locations</a>
+        <a href="#contact" data-i18n="nav.contact">Contact</a>
+        <a href="#" data-privacy data-i18n="privacy.title">Privacy</a>
+      </nav>
+    </div>
+    <p class="footer-legal"><span data-year></span> · <span data-i18n="nx.footerLicence">Ministry of Tourism licence No. 2283/2011 (Category A), Cairo, Egypt</span></p>
+  </div>
+</footer>
+
+<a class="fab fab--wa" data-wa href="https://wa.me/201033221266" target="_blank" rel="noopener" data-i18n-aria="wa.fab" aria-label="Chat with us on WhatsApp"></a>
+<div data-ask-root></div>
+<div data-chat-root></div>
+
+<dialog class="sheet" id="privacyDialog" aria-labelledby="privacyTitle">
+  <div class="sheet-box">
+    <div class="sheet-head"><h2 id="privacyTitle" data-i18n="privacy.title">Privacy</h2>
+      <button type="button" class="icon-btn" data-dialog-close data-i18n-aria="nx.close" aria-label="Close"></button></div>
+    <p data-i18n="privacy.body"></p>
+  </div>
+</dialog>
+
+<script src="js/app-config.js"></script>
+<script src="vendor/gsap.min.js" defer></script>
+<script src="vendor/ScrollTrigger.min.js" defer></script>
+<script src="vendor/lenis.min.js" defer></script>
+<script src="js/i18n.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

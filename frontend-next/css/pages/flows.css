@@ -1,0 +1,91 @@
+/* Booking a trip, my bookings, Hajj, the guide. */
+
+/* ---------- steps (the journey line shows where you are) ---------- */
+.flow{max-width:880px;}
+.flow-trip{display:grid; gap:var(--s2); padding:var(--s6); border-radius:var(--r-md); background:var(--ink); color:var(--on-dark); margin-block-end:var(--s6);}
+.flow-trip h2{font-size:var(--fs-xl); color:var(--cream);}
+.flow-trip p{color:var(--on-dark-2);}
+.flow-trip .journey-line::before{background:var(--ink);}
+.step{display:grid; gap:var(--s4); padding:var(--s6); border:1px solid var(--line); border-radius:var(--r-md); background:var(--raised); margin-block-end:var(--s5);}
+.step-head{display:flex; align-items:center; gap:var(--s3);}
+.step-num{flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--ink); color:var(--cream); font-weight:600; font-size:var(--fs-sm);}
+.step-head h3{font-size:var(--fs-lg); font-family:var(--font-text); font-weight:600;}
+.step-head p{color:var(--muted); font-size:var(--fs-sm);}
+
+/* a person (traveller / applicant) */
+.person{display:grid; gap:var(--s4); padding:var(--s5); border:1px solid var(--line); border-radius:var(--r-sm); background:var(--surface);}
+.person-head{display:flex; justify-content:space-between; align-items:center;}
+.person-head b{font-weight:600;}
+.checks{display:flex; flex-wrap:wrap; gap:var(--s2);}
+.check{display:inline-flex; align-items:center; gap:var(--s2); min-height:40px; padding:0 var(--s3); border:1px solid var(--line-strong); border-radius:var(--r-pill); background:var(--raised); font-size:var(--fs-sm); cursor:pointer; user-select:none;}
+.check:has(input:checked){border-color:var(--red); background:#fbeeee; color:var(--red);}
+.check input{accent-color:var(--red);}
+.check:has(input:focus-visible){outline:2px solid var(--red); outline-offset:2px;}
+
+/* papers: one tile per paper, ✓ when chosen / uploaded */
+.papers{display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:var(--s2);}
+.paper{position:relative; display:grid; gap:2px; padding:var(--s3) var(--s4); border:1px dashed var(--line-strong); border-radius:var(--r-sm); background:var(--raised); font-size:var(--fs-sm); min-width:0;}
+.paper.is-done{border-style:solid; border-color:#b9d3b8; background:#f1f7f0;}
+.paper b{font-weight:600;}
+.paper small{color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.paper input[type=file]{position:absolute; inset:0; opacity:0; cursor:pointer;}
+.paper-acts{display:flex; gap:var(--s2); margin-block-start:4px;}
+.paper-acts button, .paper-acts label{position:relative; border:0; background:none; padding:0; color:var(--red); font-weight:600; font-size:var(--fs-xs); cursor:pointer; text-decoration:underline;}
+.paper-acts label input{position:absolute; inset:0; opacity:0; cursor:pointer;}
+.papers.is-missing .paper:not(.is-done){border-color:var(--danger);}
+
+/* summary bar at the bottom of a form */
+.summary{display:flex; flex-wrap:wrap; align-items:center; gap:var(--s3) var(--s6); padding:var(--s4) var(--s5); border-radius:var(--r-sm); background:var(--sunken); font-size:var(--fs-sm);}
+.summary .warn{color:var(--danger); font-weight:600;}
+.flow-actions{display:flex; flex-wrap:wrap; gap:var(--s3); align-items:center;}
+.done{display:grid; justify-items:center; text-align:center; gap:var(--s3); padding:var(--s10) var(--s6);}
+.done-check{width:64px; height:64px; border-radius:50%; display:grid; place-items:center; background:#dde9dc; color:var(--success);}
+.done-check .ico{width:30px; height:30px;}
+
+/* my bookings */
+.booking{display:grid; gap:var(--s4);}
+.booking-head{display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--s3); align-items:flex-start;}
+.booking-head h2{font-size:var(--fs-lg); font-family:var(--font-text); font-weight:600;}
+.travellers{display:grid; gap:var(--s4);}
+.traveller{display:grid; gap:var(--s2);}
+.chips{display:flex; flex-wrap:wrap; gap:6px;}
+
+/* Hajj */
+.ways{display:grid; grid-template-columns:1fr 1fr; gap:var(--s3);}
+.way-pick{display:grid; gap:2px; padding:var(--s4); border:1px solid var(--line-strong); border-radius:var(--r-sm); background:var(--raised); text-align:start; cursor:pointer;}
+.way-pick[aria-pressed="true"]{border-color:var(--red); box-shadow:inset 0 0 0 1px var(--red);}
+.way-pick b{font-weight:600;} .way-pick small{color:var(--muted);}
+.pkg-pick{display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:var(--s3);}
+.pkg{position:relative; display:grid; gap:2px; padding:var(--s4); border:1px solid var(--line-strong); border-radius:var(--r-sm); background:var(--raised); cursor:pointer;}
+.pkg:has(input:checked){border-color:var(--red); box-shadow:inset 0 0 0 1px var(--red);}
+.pkg:has(input:disabled){opacity:.5; cursor:not-allowed;}
+.pkg input{position:absolute; opacity:0;}
+.pkg b{font-weight:600;} .pkg small{color:var(--muted);}
+.terms{padding:var(--s4); border-radius:var(--r-sm); background:var(--sunken); font-size:var(--fs-sm); max-height:200px; overflow:auto; white-space:pre-wrap;}
+@media (max-width:560px){ .ways{grid-template-columns:1fr;} }
+
+/* guide */
+.sos{display:flex; flex-wrap:wrap; gap:var(--s3); margin-block-end:var(--s6);}
+.sos a{display:grid; gap:2px; padding:var(--s3) var(--s5); border-radius:var(--r-sm); background:#fbeeee; color:var(--red); text-decoration:none; border:1px solid #efc9c9;}
+.sos b{font-size:var(--fs-lg);}
+.filters{display:grid; gap:var(--s3); margin-block-end:var(--s6);}
+.chip-row{display:flex; flex-wrap:wrap; gap:var(--s2); align-items:center;}
+.chip{min-height:40px; padding:0 var(--s4); border-radius:var(--r-pill); border:1px solid var(--line-strong); background:var(--raised); font-size:var(--fs-sm); font-weight:500;}
+.chip[aria-pressed="true"]{background:var(--ink); border-color:var(--ink); color:var(--cream);}
+.places{display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:var(--s5);}
+.place{display:grid; grid-template-rows:auto 1fr; border:1px solid var(--line); border-radius:var(--r-md); background:var(--raised); overflow:hidden;}
+.place-cover{aspect-ratio:16/9; background:var(--sunken); display:grid; place-items:center; color:var(--muted); overflow:hidden;}
+.place-cover img{width:100%; height:100%; object-fit:cover;}
+.place-cover .ico{width:40px; height:40px;}
+.place-body{display:grid; gap:var(--s3); padding:var(--s5); align-content:start;}
+.place-head{display:flex; gap:var(--s3); align-items:center;}
+.place-logo{flex:none; width:44px; height:44px; border-radius:10px; background:var(--surface); display:grid; place-items:center; overflow:hidden; border:1px solid var(--line);}
+.place-logo img{width:100%; height:100%; object-fit:contain;}
+.place-head h3{font-size:var(--fs-lg);}
+.place-head small{color:var(--muted); font-size:var(--fs-xs);}
+.place-about{color:var(--text-2); font-size:var(--fs-sm);}
+.place-acts{display:flex; flex-wrap:wrap; gap:var(--s2);}
+.place-branches{display:grid; gap:var(--s2); font-size:var(--fs-sm);}
+.place-branches li{display:flex; justify-content:space-between; gap:var(--s2); flex-wrap:wrap;}
+.place-branches a{color:var(--red); font-weight:600; text-decoration:none;}
+.ticket-book{padding:0 var(--s5) var(--s5);}
