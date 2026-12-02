@@ -48,7 +48,7 @@ router.post('/', requireAuth, requirePower('reserve'), wrap(async (req, res) => 
     body: `${r.destination} (${r.start}) · ` + (kind === 'room'
       ? (lang === 'en' ? `new room for ${r.gender}, ${places} beds` : `غرفة جديدة ${r.gender === 'men' ? 'رجال' : 'سيدات'}، ${places} سرير`)
       : (lang === 'en' ? `${places} more seat(s)` : `${places} مقعد إضافي`)) + ` · @${r.requestedBy}`,
-    tag: 'place-' + r._id, url: './#place-requests'
+    tag: 'place-' + r._id, url: './staff/#place-requests'
   })).catch(() => {});
   res.status(201).json(r);
 }));
@@ -104,7 +104,7 @@ router.patch('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res
     body: `${r.destination} (${r.start})` + (r.status === 'done'
       ? (lang === 'en' ? ` · ${r.seatsAdded} seat(s) added` : ` · تمت إضافة ${r.seatsAdded} مقعد`) + (r.roomNumber ? (lang === 'en' ? ` · room ${r.roomNumber}` : ` · غرفة ${r.roomNumber}`) : '')
       : '') + (r.reply ? ' — ' + r.reply : ''),
-    tag: 'place-' + r._id, url: './#my-place-requests'
+    tag: 'place-' + r._id, url: './staff/#my-place-requests'
   }), { role: { $ne: 'client' } }).catch(() => {});
   res.json(r.toObject());
 }));

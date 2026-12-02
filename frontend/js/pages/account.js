@@ -23,7 +23,7 @@ export function frame(sub, body) {
   return html`<div class="acc"><div class="wrap">
     <div class="acc-head"><div><h1>${tr('nx.acc.hello').replace('{name}', String(u.name || '').split(' ')[0])}</h1><p>${tr('nx.acc.helloSub')}</p></div>
       <button type="button" class="btn btn--line" data-logout>${tr('nx.acc.logout')}</button></div>
-    <nav class="acc-nav" aria-label="${tr('portal.sections')}">${TABS.map(([p, k, i]) => html`<a href="#/account${p}" ${sub === p ? html`aria-current="page"` : ''}>${icon(i)} ${tr(k)}</a>`)}</nav>
+    <nav class="acc-nav" aria-label="${tr('nx.accSections')}">${TABS.map(([p, k, i]) => html`<a href="#/account${p}" ${sub === p ? html`aria-current="page"` : ''}>${icon(i)} ${tr(k)}</a>`)}</nav>
     ${body}
   </div></div>`;
 }

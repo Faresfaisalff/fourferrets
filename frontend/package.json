@@ -1,8 +1,8 @@
 {
   "name": "four-ferrets-frontend",
   "private": true,
-  "description": "Four Ferrets website (plain HTML/CSS/JS). Start it with: npm start  →  http://localhost:3000",
+  "description": "Four Ferrets website (plain HTML/CSS/JS). Start it with: npm start  ->  http://localhost:3000 (staff: /staff/)",
   "scripts": {
-    "start": "npx --yes serve -l 3000 ."
+    "start": "node preview-server.js"
   }
 }

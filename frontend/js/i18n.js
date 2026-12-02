@@ -1884,3 +1884,89 @@ Object.assign(STRINGS.ar, {
   'rm.none': 'لا توجد غرف مشتركة على هذه الرحلة بعد', 'up.none': 'لا يوجد شيء للتحصيل', 'of.none': 'لا توجد عروض بعد',
   'hj.noSeasonStaff': 'لا يوجد موسم حج بعد', 'bu.none': 'لا توجد نسخ بعد', 'tn.noStatus': 'لا توجد تحديثات بعد'
 });
+
+/* ---- new site (frontend-next): texts added for the rebuild ---- */
+Object.assign(STRINGS.en, {
+  'nav.dashboard': 'Staff dashboard', 'nav.myAccount': 'My account',
+  'nx.skip': 'Skip to content', 'nx.menu': 'Menu', 'nx.close': 'Close', 'nx.home': 'Home',
+  'nx.accSections': 'Account sections', 'nx.allTrips': 'See all departures', 'nx.depart': 'Departure', 'nx.return': 'Return',
+  'nx.seatsN': '{n} seat left|{n} seats left', 'nx.full': 'Fully booked',
+  'nx.archTag': 'Licensed for Hajj and Umrah, Category A',
+  'nx.footerLicence': 'Ministry of Tourism licence No. 2283/2011 (Category A), Cairo, Egypt',
+  'nx.rights': '© {y} Four Ferrets Travel',
+  'nx.loadFail': "This part didn't load. Check your connection and try again", 'nx.retry': 'Try again',
+  'nx.faqMore': 'More questions? Message us on WhatsApp', 'nx.headOffice': 'Head office',
+  'nx.trips.title': 'Upcoming departures', 'nx.trips.sub': 'Every escorted departure with seats still open. Sign in to book for your family',
+  'api.offline': 'Could not reach the server. Check your internet and try again',
+  'contact.formSuccess': "Thanks, we've received your message and will reply within one business day"
+});
+Object.assign(STRINGS.ar, {
+  'nav.dashboard': 'لوحة الموظفين', 'nav.myAccount': 'حسابي',
+  'nx.skip': 'انتقل إلى المحتوى', 'nx.menu': 'القائمة', 'nx.close': 'إغلاق', 'nx.home': 'الرئيسية',
+  'nx.accSections': 'أقسام حسابك', 'nx.allTrips': 'كل الرحلات', 'nx.depart': 'الذهاب', 'nx.return': 'العودة',
+  'nx.seatsN': 'مقعد واحد متبقٍ|مقعدان متبقيان|{n} مقاعد متبقية|{n} مقعدًا متبقيًا|{n} مقعد متبقٍ', 'nx.full': 'اكتمل الحجز',
+  'nx.archTag': 'مرخصة للحج والعمرة، فئة أ',
+  'nx.footerLicence': 'ترخيص وزارة السياحة رقم ٢٢٨٣ لسنة ٢٠١١ (فئة أ)، القاهرة، مصر',
+  'nx.rights': '© {y} فور فيرتس للسياحة',
+  'nx.loadFail': 'لم يتم تحميل هذا الجزء. تحقق من الاتصال وحاول مرة أخرى', 'nx.retry': 'حاول مرة أخرى',
+  'nx.faqMore': 'عندك سؤال آخر؟ راسلنا على واتساب', 'nx.headOffice': 'المركز الرئيسي',
+  'nx.trips.title': 'الرحلات القادمة', 'nx.trips.sub': 'كل الرحلات المصحوبة التي ما زالت بها أماكن. سجّل الدخول لتحجز لعائلتك',
+  'api.offline': 'تعذر الوصول إلى الخادم. تحقق من الإنترنت وحاول مرة أخرى',
+  'contact.formSuccess': 'شكرًا، وصلتنا رسالتك وسنرد عليك خلال يوم عمل واحد'
+});
+
+/* ---- new site, Stage 2: accounts and the client area ---- */
+Object.assign(STRINGS.en, {
+  'nx.auth.sideTitle': 'Your contract, trips and papers in one place',
+  'nx.auth.sideText': 'Follow your installments, book trips for your family and get updates from your tour guide during the trip',
+  'nx.auth.loginSub': 'Clients and staff log in here', 'nx.auth.signupSub': 'Free for Four Ferrets clients. Your consultant links your contract, or you can link it yourself',
+  'nx.auth.toLogin': 'Back to log in', 'nx.auth.resetBad': 'This reset link is not complete. Ask for a new one',
+  'nx.acc.overview': 'Overview', 'nx.acc.contract': 'Contract', 'nx.acc.tripNow': 'My trip now', 'nx.acc.alerts': 'Notifications', 'nx.acc.settings': 'Settings',
+  'nx.acc.hello': 'Welcome, {name}', 'nx.acc.helloSub': 'Here is where your contract and trips stand today',
+  'nx.acc.nextTrip': 'Your next trip', 'nx.acc.daysLeft': 'day to go|days to go', 'nx.acc.today': 'Today is the day',
+  'nx.acc.seeContract': 'See the contract', 'nx.acc.price': 'Contract price', 'nx.acc.paid': 'Paid so far', 'nx.acc.status': 'Status',
+  'nx.acc.schedule': 'Installments', 'nx.acc.no': 'No.', 'nx.acc.due': 'Due date', 'nx.acc.amount': 'Amount', 'nx.acc.paidCol': 'Paid', 'nx.acc.state': 'State',
+  'nx.acc.linkAnother': 'Link another contract', 'nx.acc.linked': 'Contract {n} is now linked to your account',
+  'nx.acc.noTripNow': 'Updates from your tour guide appear here from two weeks before your trip until it ends',
+  'nx.acc.photo': 'Profile photo', 'nx.acc.photoChange': 'Change photo', 'nx.acc.photoAdd': 'Add a photo', 'nx.acc.photoRemove': 'Remove',
+  'nx.acc.profile': 'Your details', 'nx.acc.passwordAgain': 'New password again', 'nx.acc.logout': 'Log out',
+  'nx.acc.chat': 'Chat with customer service', 'nx.acc.deletePassword': 'Your password, to confirm',
+  'nx.acc.staffGoing': 'Opening the staff dashboard…', 'nx.trip.done': 'Completed'
+});
+Object.assign(STRINGS.ar, {
+  'nx.auth.sideTitle': 'عقدك ورحلاتك وأوراقك في مكان واحد',
+  'nx.auth.sideText': 'تابع أقساطك، واحجز رحلات لعائلتك، وتلقَّ تحديثات مشرف الرحلة أثناء السفر',
+  'nx.auth.loginSub': 'دخول العملاء والموظفين من هنا', 'nx.auth.signupSub': 'مجاني لعملاء فور فيرتس. يربط مستشارك عقدك بحسابك، أو يمكنك ربطه بنفسك',
+  'nx.auth.toLogin': 'العودة لتسجيل الدخول', 'nx.auth.resetBad': 'رابط إعادة التعيين غير مكتمل. اطلب رابطًا جديدًا',
+  'nx.acc.overview': 'نظرة عامة', 'nx.acc.contract': 'العقد', 'nx.acc.tripNow': 'رحلتي الآن', 'nx.acc.alerts': 'الإشعارات', 'nx.acc.settings': 'الإعدادات',
+  'nx.acc.hello': 'أهلًا {name}', 'nx.acc.helloSub': 'هذا وضع عقدك ورحلاتك اليوم',
+  'nx.acc.nextTrip': 'رحلتك القادمة', 'nx.acc.daysLeft': 'يوم متبقٍ|يومان متبقيان|أيام متبقية|يومًا متبقيًا|يوم متبقٍ', 'nx.acc.today': 'اليوم موعد السفر',
+  'nx.acc.seeContract': 'عرض العقد', 'nx.acc.price': 'سعر العقد', 'nx.acc.paid': 'المدفوع حتى الآن', 'nx.acc.status': 'الحالة',
+  'nx.acc.schedule': 'الأقساط', 'nx.acc.no': 'رقم', 'nx.acc.due': 'تاريخ الاستحقاق', 'nx.acc.amount': 'المبلغ', 'nx.acc.paidCol': 'المدفوع', 'nx.acc.state': 'الحالة',
+  'nx.acc.linkAnother': 'ربط عقد آخر', 'nx.acc.linked': 'تم ربط العقد {n} بحسابك',
+  'nx.acc.noTripNow': 'تظهر هنا تحديثات مشرف رحلتك قبل السفر بأسبوعين وحتى نهاية الرحلة',
+  'nx.acc.photo': 'الصورة الشخصية', 'nx.acc.photoChange': 'تغيير الصورة', 'nx.acc.photoAdd': 'إضافة صورة', 'nx.acc.photoRemove': 'حذف',
+  'nx.acc.profile': 'بياناتك', 'nx.acc.passwordAgain': 'كلمة المرور الجديدة مرة أخرى', 'nx.acc.logout': 'تسجيل الخروج',
+  'nx.acc.chat': 'الدردشة مع خدمة العملاء', 'nx.acc.deletePassword': 'كلمة المرور للتأكيد',
+  'nx.acc.staffGoing': 'جارٍ فتح لوحة الموظفين…', 'nx.trip.done': 'انتهت'
+});
+
+/* ---- new site, Stage 3: booking, my bookings, Hajj, guide ---- */
+Object.assign(STRINGS.en, {
+  'nx.acc.bookings': 'My bookings', 'nx.acc.hajj': 'Hajj', 'nx.acc.guide': 'Guide',
+  'nx.book.signIn': 'Sign in to book', 'nx.book.full': 'Fully booked', 'nx.book.back': 'Back to departures',
+  'nx.book.review': 'Check and send', 'nx.book.notes': 'Notes for customer service (optional)',
+  'nx.book.seeBookings': 'See my bookings', 'nx.book.none': 'No bookings yet. Pick a departure to book for your family',
+  'nx.book.papers': 'Photo and passport', 'nx.hajj.apply': 'Apply for Hajj', 'nx.hajj.mine': 'My Hajj applications',
+  'nx.hajj.signIn': 'Sign in to apply', 'nx.guide.signIn': 'Sign in to see the guide for Makkah and Madinah',
+  'nx.remove': 'Remove', 'nx.cancel': 'Cancel', 'nx.close': 'Close'
+});
+Object.assign(STRINGS.ar, {
+  'nx.acc.bookings': 'حجوزاتي', 'nx.acc.hajj': 'الحج', 'nx.acc.guide': 'الدليل',
+  'nx.book.signIn': 'سجّل الدخول للحجز', 'nx.book.full': 'اكتمل الحجز', 'nx.book.back': 'العودة إلى الرحلات',
+  'nx.book.review': 'المراجعة والإرسال', 'nx.book.notes': 'ملاحظات لخدمة العملاء (اختياري)',
+  'nx.book.seeBookings': 'عرض حجوزاتي', 'nx.book.none': 'لا توجد حجوزات بعد. اختر رحلة لتحجز لعائلتك',
+  'nx.book.papers': 'الصورة وجواز السفر', 'nx.hajj.apply': 'التقديم للحج', 'nx.hajj.mine': 'طلبات الحج الخاصة بي',
+  'nx.hajj.signIn': 'سجّل الدخول للتقديم', 'nx.guide.signIn': 'سجّل الدخول لترى دليل مكة والمدينة',
+  'nx.remove': 'حذف', 'nx.cancel': 'إلغاء', 'nx.close': 'إغلاق'
+});

@@ -7,6 +7,7 @@ test.afterAll(async () => { await db.disconnect(); });
 
 test('employee finds a contract, edits its remarks and the change is saved', async ({ page }) => {
   await loginAs(page, db.STAFF);
+  await expect(page).toHaveURL(/\/staff\/$/);
 
   // Dashboard → Contracts (only the tabs this employee may use are shown).
   await page.getByRole('navigation', { name: 'Dashboard sections' }).getByRole('button', { name: 'Contracts' }).click();
@@ -29,7 +30,9 @@ test('employee finds a contract, edits its remarks and the change is saved', asy
 });
 
 test('a client never sees the staff dashboard', async ({ page }) => {
-  // The test client is not staff: after logging in there is no staff dashboard at all.
+  // The test client is not staff: the staff address sends them back to their own account.
   await loginAs(page, db.CLIENT);
-  await expect(page.getByRole('navigation', { name: 'Dashboard sections' })).toBeHidden();
+  await page.goto('/staff/');
+  await expect(page).toHaveURL(/\/#\/account$/);
+  await expect(page.getByRole('navigation', { name: 'Dashboard sections' })).toHaveCount(0);
 });

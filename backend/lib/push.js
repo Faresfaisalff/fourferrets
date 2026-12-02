@@ -58,7 +58,7 @@ function notifyNewBooking(r) {
       ? `${r.clientName || 'A client'} — ${r.destination} (${r.start}) · ${seats} seat(s)`
       : `${r.clientName || 'عميل'} — ${r.destination} (${r.start}) · ${seats} مقعد`,
     tag: 'booking-' + r._id,
-    url: './#booking-requests'
+    url: './staff/#booking-requests'
   }));
 }
 

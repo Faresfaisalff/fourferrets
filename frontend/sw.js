@@ -1,8 +1,11 @@
 // Four Ferrets app: lets the site install as an app and open (with the last saved pages) when offline.
 // Always tries the network first, so updates show straight away; the saved copy is only used offline.
 // The server's data (/api) is never saved here.
-const CACHE = 'ff-app-v2';
-const SHELL = ['./', 'css/style.css', 'js/i18n.js', 'js/app.js', 'js/animations.js', 'vendor/lenis.css',
+const CACHE = 'ff-site-v3';
+const SHELL = ['./', 'staff/', 'css/tokens.css', 'css/base.css', 'css/components.css', 'css/pages/home.css', 'css/pages/account.css', 'css/pages/flows.css', 'vendor/lenis.css',
+  'js/app-config.js', 'js/pre-paint.js', 'js/i18n.js', 'js/main.js', 'js/core/api.js', 'js/core/format.js', 'js/core/html.js',
+  'js/core/i18n.js', 'js/core/router.js', 'js/core/session.js', 'js/core/auth.js', 'js/ui/chat.js', 'js/pages/auth.js', 'js/pages/account.js', 'js/pages/book.js', 'js/pages/bookings.js', 'js/pages/hajj.js', 'js/pages/guide.js', 'js/core/lists.js', 'js/ui/papers.js', 'js/ui/app.js', 'js/ui/gallery.js', 'js/ui/ask.js', 'js/ui/icons.js', 'js/ui/shell.js', 'js/ui/tickets.js',
+  'js/motion/motion.js', 'js/pages/home.js', 'js/pages/trips.js', 'assets/hero-makkah-720.webp',
   'vendor/gsap.min.js', 'vendor/ScrollTrigger.min.js', 'vendor/lenis.min.js', 'assets/logo.webp', 'assets/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -10,7 +13,7 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('ff-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
@@ -23,7 +26,10 @@ self.addEventListener('fetch', (e) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
       })
-      .catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate' ? caches.match('./') : undefined)))
+      // offline: the saved copy; a page address falls back to its site's saved page (staff dashboard or the site)
+      .catch(() => caches.match(req).then((hit) => hit || (req.mode === 'navigate'
+        ? caches.match(url.pathname.startsWith(new URL('staff/', self.registration.scope).pathname) ? 'staff/' : './').then((p) => p || caches.match('./'))
+        : undefined)))
   );
 });
 

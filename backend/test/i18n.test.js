@@ -1,6 +1,5 @@
 // Every website text exists in both English and Arabic, and none is left empty.
-// Reads each site's text file the way the browser does: the current site (frontend/js/i18n.js) and, during the
-// rebuild, the new site (frontend-next/js/i18n.js). After the switch: frontend/js/i18n.js (shared with /staff/).
+// Reads the site's text file the way the browser does: frontend/js/i18n.js (shared by the site and /staff/).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -8,7 +7,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..', '..');
-const FILES = ['frontend/js/i18n.js', 'frontend-next/js/i18n.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
+const FILES = ['frontend/js/i18n.js'].filter((f) => fs.existsSync(path.join(ROOT, f)));
 
 for (const file of FILES) {
   const src = fs.readFileSync(path.join(ROOT, file), 'utf8');

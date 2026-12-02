@@ -1,16 +1,15 @@
-// Preview of the new site (docs/designs/frontend-rebuild.md, 7.4). No packages needed: node preview-server.js
-//   http://localhost:3001/        the new public site and client area (this folder)
-//   http://localhost:3001/staff/  the current site, for the staff screens (../frontend)
-// Both on one address, so the login (cookie and saved profile) is shared between them.
-// Phones on the same Wi-Fi: http://<this computer's address>:3001  (PORT=… to change the port).
+// Local server for the website (no packages needed): node preview-server.js   (npm start in this folder)
+//   http://localhost:3000/        the public site and client area
+//   http://localhost:3000/staff/  the staff dashboard
+// Phones on the same Wi-Fi: http://<this computer's address>:3000  (PORT=... to change the port).
+// Files are gzip-compressed like on the live server (Nginx).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const PORT = Number(process.env.PORT) || 3001;
-const NEXT = __dirname;
-const STAFF = path.join(__dirname, '..', 'frontend');
+const PORT = Number(process.env.PORT) || 3000;
+const ROOT = __dirname;
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
@@ -20,17 +19,13 @@ const TYPES = {
 
 /** The file for a URL path, kept inside its folder (no ../ tricks). */
 function fileFor(urlPath) {
-  let root = NEXT, rel = urlPath;
+  const root = ROOT;
+  let rel = urlPath;
   if (rel === '/staff') return { redirect: '/staff/' };
-  if (rel.startsWith('/staff/')) {
-    rel = rel.slice('/staff'.length);
-    // One text file for both sites: the staff pages read the new site's i18n.js (7.3).
-    if (rel === '/js/i18n.js') root = NEXT; else root = STAFF;
-  }
   if (rel.endsWith('/')) rel += 'index.html';
   const full = path.normalize(path.join(root, rel));
   if (!full.startsWith(root + path.sep) && full !== root) return null;
-  if (full.endsWith('preview-server.js')) return null;
+  if (/preview-server\.js$|package(-lock)?\.json$/.test(full)) return null;
   return { full };
 }
 
@@ -50,4 +45,4 @@ http.createServer((req, res) => {
     res.writeHead(200, headers);
     res.end(data);
   });
-}).listen(PORT, () => console.log(`Preview: http://localhost:${PORT}/  (staff: /staff/)`));
+}).listen(PORT, () => console.log(`Four Ferrets site: http://localhost:${PORT}/  (staff: /staff/)`));

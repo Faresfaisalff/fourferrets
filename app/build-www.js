@@ -1,5 +1,5 @@
-// Builds app/www (what goes inside the phone app) from the website folder (../frontend, or FF_SRC).
-//   set FF_SRC=frontend-next && node build-www.js   → the rebuilt site (preview)
+// Builds app/www (what goes inside the phone app) from the website folder (../frontend, or FF_SRC):
+// the site, and the staff dashboard in staff/.
 // The app talks to the live server: FF_SERVER (default https://fourferrets.net).
 //   node build-www.js                       → live server
 //   set FF_SERVER=http://192.168.1.20:5000 && node build-www.js   → a test server on the office network
@@ -23,8 +23,8 @@ try { fs.rmSync(OUT, { recursive: true, force: true, maxRetries: 5, retryDelay: 
   }
 })(SRC, OUT);
 
-// Tell each site in the app (the site, and the staff portal in staff/ after the switch) where the server is.
-// The rebuilt site reads it from js/app-config.js (no inline script); the first site gets it before i18n.js.
+// Tell the site and the staff dashboard where the server is: both read it from js/app-config.js
+// (an older copy without that file gets it as an inline script before i18n.js).
 const config = `window.FF_APP_SERVER = ${JSON.stringify(SERVER)};\n`;
 for (const dir of [OUT, path.join(OUT, 'staff')]) {
   const indexFile = path.join(dir, 'index.html');

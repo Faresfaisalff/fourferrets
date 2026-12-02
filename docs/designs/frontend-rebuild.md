@@ -1,6 +1,6 @@
 # Frontend rebuild: public site and client area
 
-Status: revision 2 (2026-12-02), after the EGM Goldfish review; Stages 1-2 built (preview) (`docs/designs/reviews/frontend-rebuild/`).
+Status: revision 2 (2026-12-02), after the EGM Goldfish review; Stages 1-4 done; switched 2026-12-02 (site in `frontend/`, staff dashboard in `frontend/staff/`; undo: git tag `before-frontend-switch`) (`docs/designs/reviews/frontend-rebuild/`).
 Owner decisions: rebuild the public site and the client area from the beginning; keep the brand (deep red, cream,
 logo, Fraunces + Cairo) with a new design; rich but classy animation; build as a preview beside the current site and
 switch only after the owner approves.

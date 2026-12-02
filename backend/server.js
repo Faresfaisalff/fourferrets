@@ -86,10 +86,16 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
 // On the own server Nginx shows the website instead (deploy/), and this stays off.
 if (process.env.SERVE_FRONTEND === '1') {
   const FRONT = path.join(__dirname, '..', 'frontend');
-  const fresh = (res, file) => { if (/(index\.html|sw\.js)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); };
+  // pages, scripts and styles are always re-checked, so after an update no browser mixes old and new files
+  const fresh = (res, file) => { if (/\.(html|js|css)$/.test(file)) res.setHeader('Cache-Control', 'no-cache'); };
+  // local tools in the website folder are never served
+  app.use((req, res, next) => (/^\/(preview-server\.js|package(-lock)?\.json)$/.test(req.path) ? res.status(404).end() : next()));
   app.use(express.static(FRONT, { maxAge: '1h', setHeaders: fresh }));
-  // any other page address (not /api or /uploads): the site itself
-  app.get(/^\/(?!api(\/|$)|uploads\/).*/, (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.sendFile(path.join(FRONT, 'index.html')); });
+  // any other page address (not /api or /uploads): the staff dashboard under /staff/, otherwise the site
+  app.get(/^\/(?!api(\/|$)|uploads\/).*/, (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(FRONT, /^\/staff(\/|$)/.test(req.path) ? 'staff/index.html' : 'index.html'));
+  });
 }
 
 // Fallback 404 for unknown API routes

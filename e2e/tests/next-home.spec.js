@@ -1,4 +1,4 @@
-// The rebuilt home page (frontend-next, Stage 1): English and Arabic, old links, offers, contact form.
+// The home page: English and Arabic, old links, offers, contact form.
 // Offers and the contact form use faked server answers (ZZTEST data); nothing real is created.
 const { test, expect } = require('@playwright/test');
 

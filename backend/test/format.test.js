@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
-const FORMAT = path.join(__dirname, '..', '..', 'frontend-next', 'js', 'core', 'format.js');
+const FORMAT = path.join(__dirname, '..', '..', 'frontend', 'js', 'core', 'format.js');
 const STRINGS = { en: { 'ct.currency': 'EGP', 'k.seats': '{n} seat left|{n} seats left' },
   ar: { 'ct.currency': 'ج.م', 'k.seats': 'مقعد واحد متبقٍ|مقعدان متبقيان|{n} مقاعد متبقية|{n} مقعدًا متبقيًا|{n} مقعد متبقٍ' } };
 globalThis.LANG = 'en';

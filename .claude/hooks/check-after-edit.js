@@ -1,4 +1,4 @@
-// PostToolUse check after every Edit/Write of a JavaScript file in backend/, frontend/js/ or frontend-next/js/:
+// PostToolUse check after every Edit/Write of a JavaScript file in backend/, frontend/js/ or frontend/staff/js/:
 // 1) the file must still be valid JavaScript (node --check), 2) the quick server tests must pass
 // (npm test in backend/: money sums, chatbot privacy, login limits, English/Arabic texts; < 2 s).
 // A failure is sent back to Claude to fix before going on. Other files are ignored.
@@ -12,7 +12,7 @@ process.stdin.on('end', () => {
   try { const j = JSON.parse(raw); file = (j.tool_input && j.tool_input.file_path) || (j.tool_response && j.tool_response.filePath) || ''; } catch (e) { return; }
   const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const rel = path.relative(root, path.resolve(root, file)).replace(/\\/g, '/');
-  if (!/\.(c|m)?js$/.test(rel) || !/^(backend\/(?!node_modules\/)|frontend\/js\/|frontend-next\/js\/)/.test(rel) || /\.min\.js$/.test(rel)) return;
+  if (!/\.(c|m)?js$/.test(rel) || !/^(backend\/(?!node_modules\/)|frontend\/js\/|frontend\/staff\/js\/)/.test(rel) || /\.min\.js$/.test(rel)) return;
 
   const fail = (what, out) => process.stdout.write(JSON.stringify({
     decision: 'block',
