@@ -2192,16 +2192,9 @@ html.is-native .cookie-banner, html.is-native .ck-bar{bottom:calc(80px + env(saf
 .gd-acts{display:flex; gap:6px;}
 .gd-acts .btn{padding:7px 12px; font-size:0.84rem;}
 /* guide editor (staff) */
-.gd-admin-bar{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
-.gd-admin-bar select{padding:8px 10px; border:1px solid var(--line); border-radius:var(--r-sm, 8px); font:inherit; background:#fff;}
-.gd-admin-bar .btn{margin-inline-start:auto;}
-.gd-admin-list{list-style:none; margin:0; padding:0; display:grid; gap:6px;}
-.gd-admin-item{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:9px 12px; background:#fff; border:1px solid var(--line); border-radius:var(--r-sm, 8px);}
-.gd-admin-item.is-hidden{opacity:0.8;}
 .gd-badge{font-size:0.75rem; padding:2px 9px; border-radius:20px; background:#efe7d6;}
 .gd-badge-city{background:#f3eee1; border:1px solid var(--line);}
 .gd-badge-off{background:#fff6e5; border:1px solid #e8b04a;}
-.gd-admin-acts{display:flex; gap:6px; align-items:center; margin-inline-start:auto;}
 .gd-form{padding:12px; border:1px solid var(--gold, #b8862e); border-radius:var(--r-md, 12px); background:#fffdf7; margin-bottom:10px;}
 
 /* Guide: branches */
@@ -2800,3 +2793,6 @@ html[dir="rtl"] #contact .contact-grid h2{font-family:var(--sans-ar); font-weigh
 .about-side .stat{padding:20px 16px; text-align:start;}
 .about-side .stat b{font-size:1.75rem; line-height:1.2;}
 @media (max-width:960px){ .about-side .stats{max-width:none;} }
+
+/* the reading progress line: thin and calm */
+.ff-progress{height:2px;}

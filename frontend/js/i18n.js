@@ -1811,8 +1811,7 @@ Object.assign(STRINGS.en, {
   'gd.hide': 'Hide', 'gd.show': 'Show', 'gd.hiddenTag': 'Hidden from clients', 'gd.city': 'City', 'gd.type': 'Type',
   'gd.nameAr': 'Name (Arabic)', 'gd.nameEn': 'Name (English)', 'gd.aboutAr': 'Short note (Arabic)', 'gd.aboutEn': 'Short note (English)',
   'gd.phone': 'Phone (optional)', 'gd.mapUrl': 'Google Maps link (optional)', 'gd.mapHint': 'Empty = the Map button searches Google Maps for the name',
-  'gd.deleteConfirm': 'Delete this place from the guide?',
-  'gd.adminHint': 'Places to visit, restaurants, hospitals and emergency numbers. Clients on a trip see them in "My trip now" with Map and Call buttons. Check the starter list and add your own places near the hotels.'
+  'gd.deleteConfirm': 'Delete this place from the guide?'
 });
 Object.assign(STRINGS.ar, {
   'gd.title': 'دليل مكة والمدينة', 'gd.city.makkah': 'مكة المكرمة', 'gd.city.madinah': 'المدينة المنورة', 'gd.both': 'المدينتان',
@@ -1825,8 +1824,7 @@ Object.assign(STRINGS.ar, {
   'gd.hide': 'إخفاء', 'gd.show': 'إظهار', 'gd.hiddenTag': 'مخفي عن العملاء', 'gd.city': 'المدينة', 'gd.type': 'النوع',
   'gd.nameAr': 'الاسم (عربي)', 'gd.nameEn': 'الاسم (إنجليزي)', 'gd.aboutAr': 'نبذة قصيرة (عربي)', 'gd.aboutEn': 'نبذة قصيرة (إنجليزي)',
   'gd.phone': 'الهاتف (اختياري)', 'gd.mapUrl': 'رابط خرائط جوجل (اختياري)', 'gd.mapHint': 'إذا تُرك فارغًا يبحث زر الخريطة عن الاسم في خرائط جوجل',
-  'gd.deleteConfirm': 'حذف هذا المكان من الدليل؟',
-  'gd.adminHint': 'أماكن للزيارة ومطاعم ومستشفيات وأرقام الطوارئ. يراها العملاء على الرحلة في "رحلتي الآن" مع زر الخريطة وزر الاتصال. راجع القائمة المبدئية وأضف أماكنك القريبة من الفنادق.'
+  'gd.deleteConfirm': 'حذف هذا المكان من الدليل؟'
 });
 
 Object.assign(STRINGS.en, {

@@ -556,7 +556,7 @@ function loadTab(tab){
       if(canPower('approveDiscount')) w(renderDiscountRequests());
     },
     schedule: () => { w(renderAdminSchedule()); w(renderPlaceRequests()); },
-    triplive: () => { w(loadDropdowns().then(renderTripLive)); w(renderGuideAdmin()); },
+    triplive: () => { w(loadDropdowns().then(renderTripLive)); },
     inbox: () => w(renderAdminInbox()),
     offers: () => w(renderAdminOffers()),
     hajj: () => w(loadHajjSeasons()),
@@ -8822,10 +8822,9 @@ function ffGrow(el, fromH){
   el.animate([{ height: (fromH || 0) + 'px', opacity: fromH ? 0.5 : 0 }, { height: to + 'px', opacity: 1 }],
     { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' }).onfinish = () => { el.style.overflow = ''; };
 }
-// After a change: redraw where the editor is (the guide page or the Trip follow-up tab).
+// After a change: redraw the guide page (the only place the guide is edited).
 async function guideRefresh(){
   if(guidePageOn){ await loadGuide(canEditGuide()); return renderGuidePage(); }
-  return renderGuideAdmin();
 }
 let guidePlaces = null, guideCity = 'makkah', guideCat = 'visit';
 const gName = (p) => (LANG === 'ar' ? (p.name.ar || p.name.en) : (p.name.en || p.name.ar)) || '';
@@ -8886,34 +8885,8 @@ function guideRedraw(){
   if(guidePageOn) renderGuidePage();
 }
 
-// ---- editors (Trip follow-up tab) ----
-let guideEditId = null, guideAdminCity = '', guideAdminCat = '';
-async function renderGuideAdmin(){
-  const box = document.getElementById('guideAdmin');
-  if(!box) return;
-  await loadGuide(true);
-  const list = (guidePlaces || []).filter(p => (!guideAdminCity || p.city === guideAdminCity) && (!guideAdminCat || p.category === guideAdminCat));
-  const cityName = (c) => t(c === 'both' ? 'gd.both' : 'gd.city.' + c);
-  box.innerHTML = `
-    <div class="gd-admin-bar">
-      <select onchange="guideAdminCity=this.value; renderGuideAdmin()"><option value="">${escapeHtml(t('gd.allCities'))}</option>${['makkah', 'madinah', 'both'].map(c => `<option value="${c}" ${c === guideAdminCity ? 'selected' : ''}>${escapeHtml(cityName(c))}</option>`).join('')}</select>
-      <select onchange="guideAdminCat=this.value; renderGuideAdmin()"><option value="">${escapeHtml(t('gd.allTypes'))}</option>${[...GUIDE_CATS, 'emergency'].map(k => `<option value="${k}" ${k === guideAdminCat ? 'selected' : ''}>${GUIDE_ICON[k]} ${escapeHtml(t('gd.cat.' + k))}</option>`).join('')}</select>
-      <button type="button" class="btn btn-primary" onclick="guideEditId='new'; renderGuideAdmin()">+ ${escapeHtml(t('gd.add'))}</button>
-    </div>
-    ${guideEditId === 'new' ? guideFormHtml({ city: guideAdminCity || 'makkah', category: guideAdminCat || 'visit', name: {}, about: {} }) : ''}
-    <ul class="gd-admin-list">${list.map(p => guideEditId === p._id ? `<li>${guideFormHtml(p)}</li>` : `
-      <li class="gd-admin-item ${p.hidden ? 'is-hidden' : ''}" data-id="${escapeAttr(p._id)}">
-        <span class="gd-badge">${GUIDE_ICON[p.category]} ${escapeHtml(t('gd.cat.' + p.category))}</span><span class="gd-badge gd-badge-city">${escapeHtml(cityName(p.city))}</span>
-        <div class="gd-info"><b dir="auto">${escapeHtml(p.name.ar || p.name.en)}</b>${p.name.en && p.name.ar ? `<span class="ct-muted">${escapeHtml(p.name.en)}</span>` : ''}${p.phone ? `<span class="mono ct-muted" dir="ltr">${escapeHtml(p.phone)}</span>` : ''}</div>
-        ${p.category === 'emergency' ? '' : hasAt(p) || (p.branches || []).some(hasAt) ? `<span class="gd-badge gd-badge-loc" title="${escapeAttr(coordText(p))}">${ico('pin')} ${escapeHtml(t('gd.hasLoc'))}</span>` : `<span class="gd-badge gd-badge-off">${ico('alert')} ${escapeHtml(t('gd.noLoc'))}</span>`}
-        ${(p.branches || []).length ? `<span class="gd-badge">${ico('building')} ${escapeHtml(tn('gd.branchesN', (p.branches.length)))}</span>` : ''}
-        ${p.hidden ? `<span class="gd-badge gd-badge-off">${escapeHtml(t('gd.hiddenTag'))}</span>` : ''}
-        <span class="gd-admin-acts">
-          <button type="button" class="small-btn" onclick="guideEditId=${jsArg(p._id)}; renderGuideAdmin()">${ico('pen')} ${escapeHtml(t('admin.edit'))}</button>
-          <button type="button" class="small-btn" onclick="guideToggleHidden(${jsArg(p._id)})">${escapeHtml(t(p.hidden ? 'gd.show' : 'gd.hide'))}</button>
-          <button type="button" class="tl-del" onclick="guideDelete(${jsArg(p._id)})" title="${escapeAttr(t('admin.remove'))}">×</button>
-        </span></li>`).join('') || `<li class="cd-meta">${escapeHtml(t('gd.none'))}</li>`}</ul>`;
-}
+// ---- editor form (used on the guide page) ----
+let guideEditId = null;
 function guideFormHtml(p){
   const opt = (v, cur, label) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${escapeHtml(label)}</option>`;
   return `<form class="gd-form" onsubmit="return guideSave(event, ${jsArg(p._id || '')})">
@@ -8992,7 +8965,7 @@ async function guideSave(e, id){
     guideEditId = !id && saved && saved._id ? saved._id : null;
     await guideRefresh();
     if(guideEditId){ const m = document.querySelector('.gd-media'); if(m) m.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    else if(id){ const c = document.querySelector(`.gp-card[data-id="${CSS.escape(id)}"], .gd-admin-item[data-id="${CSS.escape(id)}"]`); if(c) ffPulseEl(c); }
+    else if(id){ const c = document.querySelector(`.gp-card[data-id="${CSS.escape(id)}"]`); if(c) ffPulseEl(c); }
   }catch(err){ msg.textContent = err.message; msg.className = 'da-msg is-error'; }
   return false;
 }

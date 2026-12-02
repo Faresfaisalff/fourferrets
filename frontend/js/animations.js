@@ -144,19 +144,35 @@
   }
 
 
-  /* ---------------- 2b. Nav shadow once the page scrolls ---------------- */
+  // While the hero scrolls away, its photo drifts a little slower than the page (a quiet sense of depth).
+  if (document.querySelector('.hero-photo') && window.matchMedia('(min-width: 901px)').matches) {
+    gsap.to('.hero-photo', { yPercent: 8, ease: 'none',
+      scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
+  }
+
+  /* ---------------- 2b. Reading progress line + nav shadow ---------------- */
+  const progress = document.createElement('div');
+  progress.className = 'ff-progress';
+  progress.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(progress);
+  gsap.set(progress, { scaleX: 0 });
   const nav = document.querySelector('.nav');
   ScrollTrigger.create({
     start: 0,
     end: 'max',
     onUpdate: (self) => {
+      gsap.set(progress, { scaleX: self.progress });
       if (nav) nav.classList.toggle('is-scrolled', self.scroll() > 12);
     },
   });
 
-  /* ---------------- 3. Stats count-up ---------------- */
+  /* ---------------- 3. Stats: rise one after another and count up ---------------- */
   document.querySelectorAll('.stats .stat').forEach((stat, i) => {
     const b = stat.querySelector('b');
+    gsap.from(stat, {
+      y: 12, autoAlpha: 0, delay: i * 0.08, duration: 0.5, ease: 'power2.out',
+      scrollTrigger: { trigger: '.stats', start: 'top 90%', once: true },
+    });
     if (!b) return;
     const m = b.textContent.trim().match(/^(\d+(?:\.\d+)?)(.*)$/); // "2011", "5", "4.5"
     if (!m) return;                                                  // "A" stays as is
@@ -172,12 +188,97 @@
     });
   });
 
-  /* ---------------- 4. The About stamp (the one moment on the way down the page) ---------------- */
+  /* ---------------- 4. Section reveals ---------------- */
+  // Each section heading rises word by word from behind a mask (like the hero headline, but quicker),
+  // then its intro line fades up. Text that is replaced later (language switch) simply shows as it is.
+  gsap.utils.toArray('#view-site .section-head').forEach((head) => {
+    const h2 = head.querySelector('h2');
+    const words = h2 ? splitWords(h2) : [];
+    const tl = gsap.timeline({ scrollTrigger: { trigger: head, start: 'top 85%', once: true } });
+    if (words.length) tl.from(words, { yPercent: 105, duration: 0.55, stagger: 0.03, ease: 'power3.out' });
+    const sub = head.querySelector(':scope > p');
+    if (sub) tl.from(sub, { y: 12, autoAlpha: 0, duration: 0.5, ease: 'power2.out' }, words.length ? '-=0.35' : 0);
+  });
+  gsap.utils.toArray('.about-copy, .contact-grid > *').forEach((el, i) => {
+    gsap.from(el, {
+      y: 16, autoAlpha: 0, duration: 0.55, ease: 'power2.out', delay: el.matches('.contact-grid > *') ? (i % 2) * 0.1 : 0,
+      scrollTrigger: { trigger: el, start: 'top 85%', once: true },
+    });
+  });
+
   // The About stamp settles onto the page with a small turn, like a stamp being set down.
   const stamp = document.querySelector('.stamp');
   if (stamp) {
     gsap.fromTo(stamp, { scale: 1.08, rotation: -14, autoAlpha: 0 },
       { scale: 1, rotation: -8, autoAlpha: 1, duration: 0.5, scrollTrigger: { trigger: stamp, start: 'top 85%', once: true } });
+  }
+
+  /* ---------------- 5. Cards (rendered by app.js, re-rendered on language switch) ---------------- */
+  const CARD_SEL = '.loc-card, .offer-card, #publicScheduleList > *, #faqList > details, #aboutList > li';
+  const rtl = () => document.documentElement.dir === 'rtl';
+
+  // A departure card draws its route line from the start date to the end date once it is shown.
+  function drawRoute(card) {
+    const route = card.querySelector && card.querySelector('.route');
+    if (!route) return;
+    gsap.fromTo(route,
+      { clipPath: rtl() ? 'inset(-4px 0 -4px 100%)' : 'inset(-4px 100% -4px 0)' },
+      { clipPath: 'inset(-4px 0% -4px 0%)', duration: 0.7, ease: 'power2.inOut', delay: 0.15, clearProps: 'clipPath' });
+  }
+
+  let cardTriggers = [];
+  // Cards removed by a re-render (language switch) drop their waiting scroll triggers.
+  function dropRemovedTriggers() {
+    cardTriggers = cardTriggers.filter((st) => (st.trigger && st.trigger.isConnected) || (st.kill(), false));
+  }
+
+  function revealCards(root) {
+    const fresh = gsap.utils.toArray(root.querySelectorAll(CARD_SEL)).filter((el) => !el.dataset.ffAnim);
+    if (!fresh.length) return;
+    fresh.forEach((el) => (el.dataset.ffAnim = '1'));
+
+    // Cards already on screen (or above it) just appear, so a language switch never hides content.
+    const vh = window.innerHeight;
+    const later = fresh.filter((el) => el.getBoundingClientRect().top > vh * 0.92);
+    fresh.filter((el) => !later.includes(el)).forEach((el) =>
+      gsap.fromTo(el, { autoAlpha: 0 }, { autoAlpha: 1, duration: T.menu })
+    );
+    if (!later.length) return;
+
+    gsap.set(later, { y: 16, autoAlpha: 0 });
+    cardTriggers = cardTriggers.concat(ScrollTrigger.batch(later, {
+      start: 'top 92%',
+      once: true,
+      batchMax: 8,
+      onEnter: (batch) => {
+        gsap.to(batch, { y: 0, autoAlpha: 1, duration: 0.5, ease: 'power2.out', stagger: 0.07, overwrite: true });
+        batch.forEach(drawRoute);
+      },
+    }));
+  }
+
+  ['offersGrid', 'locationsGrid', 'publicScheduleList', 'faqList', 'aboutList'].forEach((id) => {
+    const grid = document.getElementById(id);
+    if (!grid) return;
+    revealCards(grid);
+    new MutationObserver(() => {
+      dropRemovedTriggers();
+      revealCards(grid);
+      ScrollTrigger.refresh();
+    }).observe(grid, { childList: true });
+  });
+
+  // Cards lift a little under the mouse (not on touch screens, where there is no hover).
+  if (window.matchMedia('(hover: hover)').matches) {
+    document.addEventListener('mouseover', (e) => {
+      const card = e.target.closest && e.target.closest('.loc-card, .sched-card, .offer-card');
+      if (card && !card.dataset.ffHover) {
+        card.dataset.ffHover = '1';
+        card.addEventListener('mouseenter', () => gsap.to(card, { y: -3, duration: 0.25, ease: 'power2.out', overwrite: 'auto' }));
+        card.addEventListener('mouseleave', () => gsap.to(card, { y: 0, duration: 0.2, ease: 'power2.in', overwrite: 'auto' }));
+        gsap.to(card, { y: -3, duration: 0.25, ease: 'power2.out', overwrite: 'auto' });
+      }
+    });
   }
 
   /* ---------------- 6. FAQ: smooth open / close ---------------- */
