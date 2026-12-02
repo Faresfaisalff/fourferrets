@@ -25,7 +25,7 @@ router.get('/', requireAuth, wrap(async (req, res) => {
   const p = await contractPermsFor(req.user);
   const out = {};
   if (p.admin || p.chat) {
-    const last = await ChatMessage.aggregate([{ $sort: { createdAt: -1 } }, { $group: { _id: '$clientUsername', sender: { $first: '$sender' } } }, { $match: { sender: 'client' } }, { $count: 'n' }]);
+    const last = await ChatMessage.aggregate([{ $sort: { clientUsername: 1, createdAt: -1 } }, { $group: { _id: '$clientUsername', sender: { $first: '$sender' } } }, { $match: { sender: 'client' } }, { $count: 'n' }]);
     out.chat = (last[0] && last[0].n) || 0;
   }
   if (p.admin || p.approveDiscount) out.discounts = await Reservation.countDocuments({ 'discountRequests.status': 'pending', status: { $ne: 'rejected' } });

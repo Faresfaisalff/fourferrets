@@ -101,7 +101,11 @@ router.post('/first-login', wrap(async (req, res) => {
   user.passwordHash = await bcrypt.hash(password, 10);
   user.mustChangeLogin = false;
   user.tokenVersion = (user.tokenVersion || 0) + 1;
-  await user.save();
+  try { await user.save(); } catch (e) {
+    // Someone took the same username a moment ago.
+    if (e && e.code === 11000) return res.status(409).json({ error: 'That username is already taken. Try another one.', field: 'username' });
+    throw e;
+  }
   await renameClient(old, newName);
   const { signToken, publicUser } = require('./auth');
   const token = signToken(user);
@@ -238,8 +242,9 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
     tries.n++; linkTries.set(u, tries);
     return res.status(400).json({ error: "These details don't match our records. Check them against your contract, or contact us." });
   }
-  if (c.username && c.username !== u) return res.status(409).json({ error: 'This contract is already linked to another account. Please contact us.' });
-  await Contract.updateOne({ contractNo: c.contractNo }, { $set: { username: u } });
+  // Linked only while it is still free (or already this account's), checked in the same step as the save.
+  const linked = await Contract.updateOne({ contractNo: c.contractNo, username: { $in: [null, '', u] } }, { $set: { username: u } });
+  if (!linked.matchedCount) return res.status(409).json({ error: 'This contract is already linked to another account. Please contact us.' });
   linkTries.delete(u);
   res.json({ contractNo: c.contractNo });
 }));

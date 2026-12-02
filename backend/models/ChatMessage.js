@@ -11,6 +11,9 @@ const ChatMessageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Each client's newest message first (the staff chat list and the alert counter).
+ChatMessageSchema.index({ clientUsername: 1, createdAt: -1 });
+
 // Personal data is saved encrypted (lib/encryptPlugin.js).
 ChatMessageSchema.plugin(encryptPlugin, { fields: ['text', 'senderName'] });
 

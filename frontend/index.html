@@ -906,6 +906,23 @@
   <button type="button" class="chat-widget-bubble" id="chatWidgetBubble" onclick="toggleChatWidget()" aria-label="Chat"><svg class="ff-ico ff-ico-lg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></button>
 </div>
 
+<!-- ============ "ASK US" HELP CHATBOT (visitors; only when set up on the server) ============ -->
+<div id="askWidget" class="chat-widget ask-widget hidden">
+  <div class="chat-widget-panel hidden" id="askPanel" role="dialog" aria-labelledby="askTitle">
+    <div class="chat-widget-header">
+      <span id="askTitle" data-i18n="ask.title">Ask Four Ferrets</span>
+      <button type="button" class="chat-widget-close" onclick="toggleAsk()" data-i18n-aria="ask.close" aria-label="Close">&times;</button>
+    </div>
+    <div class="chat-thread" id="askThread" aria-live="polite"></div>
+    <p class="ask-note" data-i18n="ask.note">An AI assistant answers from our public information and can make mistakes. Please don't write ID or phone numbers here.</p>
+    <form class="chat-input-row" onsubmit="return sendAsk(event)">
+      <input type="text" id="askInput" maxlength="600" required autocomplete="off" data-i18n-placeholder="ask.placeholder" placeholder="Ask about trips, Hajj or branches">
+      <button type="submit" class="btn btn-primary" id="askSend" data-i18n="dash.chatSend">Send</button>
+    </form>
+  </div>
+  <button type="button" class="chat-widget-bubble" id="askBubble" onclick="toggleAsk()" aria-controls="askPanel" aria-expanded="false" data-i18n-aria="ask.open" aria-label="Ask us a question"><svg class="ff-ico ff-ico-lg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.3"/><path d="M12 16.6h.01"/></svg></button>
+</div>
+
 <!-- Printable contract (Admin); filled by printContract() and only visible when printing -->
 <div id="printSheet" aria-hidden="true"></div>
 

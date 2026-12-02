@@ -296,6 +296,7 @@ async function importContracts(buffer, { dryRun = false } = {}) {
   const skipped = [];
   const parsed = [];
   const seen = new Set();
+  const rowOf = new Map(); // contract no. → its Excel row (for the warnings)
 
   const display = readDisplayRows(buffer);
 
@@ -329,6 +330,7 @@ async function importContracts(buffer, { dryRun = false } = {}) {
     const doc = rowToContract(row, rowNo, (wn) => warnings.push(wn), present);
     doc.sheet = display[i] && display[i].length ? display[i] : undefined; // the row exactly as in the file
     if (noNumber) doc.noContractNo = true;
+    rowOf.set(contractNo, rowNo);
     parsed.push(normalizedDoc(doc));
   });
 
@@ -338,7 +340,8 @@ async function importContracts(buffer, { dryRun = false } = {}) {
   const toCreate = [];
   const toUpdate = [];
   let unchanged = 0;
-  const ops = [];
+  const ops = [];       // new contracts (written together)
+  const replaces = [];  // changed contracts: { old, replacement }
 
   for (const parsedDoc of parsed) {
     const old = byNo.get(parsedDoc.contractNo);
@@ -368,12 +371,22 @@ async function importContracts(buffer, { dryRun = false } = {}) {
     if (webCancel) replacement.cancellation = { ...(doc.cancellation || {}), ...old.cancellation }; // keeps real dates
     // An extension made on the website moves the end date; the sheet doesn't know about it.
     if ((old.extensions || []).length) replacement.endOfContract = old.endOfContract;
-    ops.push({ replaceOne: { filter: { _id: old._id }, replacement } });
+    replaces.push({ old, replacement });
   }
 
-  if (!dryRun && ops.length) {
+  if (!dryRun && (ops.length || replaces.length)) {
     await Contract.ensureIndexesUpToDate();
-    await Contract.bulkWrite(Contract.encryptOps(ops), { ordered: false });
+    if (ops.length) await Contract.bulkWrite(Contract.encryptOps(ops), { ordered: false });
+    // Each contract is replaced only if nothing changed it since it was read above. A payment, booking
+    // or comment saved on the website during the import is never overwritten: that contract is left
+    // as it is and listed, to import again.
+    for (const { old, replacement } of replaces) {
+      const r = await Contract.replaceOne({ _id: old._id, updatedAt: old.updatedAt == null ? null : old.updatedAt }, replacement);
+      if (r.matchedCount) continue;
+      const i = toUpdate.findIndex((u) => u.contractNo === old.contractNo);
+      if (i >= 0) toUpdate.splice(i, 1);
+      warnings.push({ row: rowOf.get(old.contractNo), contractNo: old.contractNo, message: 'changed on the website during the import, so it was not updated; import the file again' });
+    }
   }
 
   return {

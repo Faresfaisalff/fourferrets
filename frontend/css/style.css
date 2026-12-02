@@ -2769,3 +2769,14 @@ html[dir="rtl"] #contact .contact-grid h2{font-family:var(--sans-ar); font-weigh
 .about-side .stat{padding:20px 16px; text-align:start;}
 .about-side .stat b{font-size:1.75rem; line-height:1.2;}
 @media (max-width:960px){ .about-side .stats{max-width:none;} }
+
+/* ---- "Ask us" help chatbot (same look as the clients' chat; sits where that chat sits) ---- */
+.ask-widget .chat-widget-panel{width:360px;}
+.ask-note{margin:0; padding:8px 12px; font-size:0.75rem; line-height:1.45; color:#5b544a; background:var(--parchment); border-top:1px solid var(--line);}
+.ask-error{border-color:#e8b04a; background:#fff6e5;}
+.ask-typing{display:flex; gap:4px; align-items:center;}
+.ask-typing span{width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.35; animation:askDot 1s infinite ease-in-out;}
+.ask-typing span:nth-child(2){animation-delay:.15s;} .ask-typing span:nth-child(3){animation-delay:.3s;}
+@keyframes askDot{50%{opacity:1; transform:translateY(-2px);}}
+@media (prefers-reduced-motion: reduce){ .ask-typing span{animation:none; opacity:.6;} }
+#askSend:disabled{opacity:.6; cursor:wait;}

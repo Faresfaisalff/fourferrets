@@ -16,33 +16,25 @@ router.use(requireAuth, requirePower('chat'));
 // GET /api/chat - one row per client who has an active conversation,
 // newest activity first.
 router.get('/', wrap(async (req, res) => {
-  const messages = await ChatMessage.find().sort({ createdAt: -1 });
+  // The database picks each client's newest message (the list refreshes every few seconds,
+  // so it must not read the whole chat history each time); only those few are decrypted.
+  const latest = await ChatMessage.aggregate([
+    { $sort: { clientUsername: 1, createdAt: -1 } },
+    { $group: { _id: '$clientUsername', text: { $first: '$text' }, sender: { $first: '$sender' }, createdAt: { $first: '$createdAt' } } },
+    { $sort: { createdAt: -1 } }
+  ]);
+  latest.forEach((m) => ChatMessage.decryptAny(m));
 
-  const latestByClient = new Map();
-  for (const m of messages) {
-    if (!latestByClient.has(m.clientUsername)) {
-      latestByClient.set(m.clientUsername, m);
-    }
-  }
-
-  const usernames = [...latestByClient.keys()];
-  const users = await User.find({ username: { $in: usernames } }).select('username name');
+  const users = await User.find({ username: { $in: latest.map((m) => m._id) } }).select('username name');
   const nameByUsername = Object.fromEntries(users.map(u => [u.username, u.name]));
 
-  const conversations = usernames
-    .map(u => {
-      const last = latestByClient.get(u);
-      return {
-        username: u,
-        clientName: nameByUsername[u] || u,
-        lastText: last.text,
-        lastSender: last.sender,
-        lastAt: last.createdAt
-      };
-    })
-    .sort((a, b) => new Date(b.lastAt) - new Date(a.lastAt));
-
-  res.json(conversations);
+  res.json(latest.map((m) => ({
+    username: m._id,
+    clientName: nameByUsername[m._id] || m._id,
+    lastText: m.text,
+    lastSender: m.sender,
+    lastAt: m.createdAt
+  })));
 }));
 
 // GET /api/chat/:username - full message thread with one client

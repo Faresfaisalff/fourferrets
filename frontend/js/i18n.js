@@ -910,6 +910,20 @@ Object.assign(STRINGS.ar, { 'bu.title':'النسخ الاحتياطية', 'bu.hi
   'bu.now':'نسخة احتياطية الآن', 'bu.working':'جارٍ حفظ النسخة…', 'bu.done':'تم حفظ النسخة', 'bu.none':'لا توجد نسخ بعد. تُعمل أول نسخة بعد دقيقة من تشغيل السيرفر.', 'bu.date':'التاريخ', 'bu.size':'الحجم', 'bu.download':'تنزيل' });
 
 /* WhatsApp */
+Object.assign(STRINGS.en, {
+  'ask.title':'Ask Four Ferrets', 'ask.open':'Ask us a question', 'ask.close':'Close',
+  'ask.greeting':'Hello. Ask me about our trips, Umrah and Hajj programs, branches or how to book.',
+  'ask.placeholder':'Ask about trips, Hajj or branches',
+  'ask.note':"An AI assistant answers from our public information and can make mistakes. Please don't write ID or phone numbers here.",
+  'ask.thinking':'Writing an answer', 'ask.failed':'The assistant is not available right now. Please contact us on WhatsApp.'
+});
+Object.assign(STRINGS.ar, {
+  'ask.title':'اسأل فور فيرتس', 'ask.open':'اسألنا سؤالًا', 'ask.close':'إغلاق',
+  'ask.greeting':'أهلًا بك. اسألني عن رحلاتنا وبرامج العمرة والحج وفروعنا وطريقة الحجز.',
+  'ask.placeholder':'اسأل عن الرحلات أو الحج أو الفروع',
+  'ask.note':'يجيب مساعد ذكي من معلوماتنا المنشورة وقد يخطئ. من فضلك لا تكتب أرقام البطاقة أو الهاتف هنا.',
+  'ask.thinking':'جارٍ كتابة الإجابة', 'ask.failed':'المساعد غير متاح الآن. من فضلك تواصل معنا على واتساب.'
+});
 Object.assign(STRINGS.en, { 'wa.label':'WhatsApp', 'wa.send':'Send a WhatsApp message to the client (opens WhatsApp with the message ready)', 'wa.fab':'Chat with us on WhatsApp' });
 Object.assign(STRINGS.ar, { 'wa.label':'واتساب', 'wa.send':'إرسال رسالة واتساب للعميل (يفتح واتساب والرسالة جاهزة)', 'wa.fab':'تواصل معنا على واتساب' });
 

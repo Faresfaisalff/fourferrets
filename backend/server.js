@@ -74,6 +74,7 @@ app.use('/api/trip-live', require('./routes/tripLive'));
 app.use('/api/guide', require('./routes/guide'));
 app.use('/api/photos', require('./routes/photos'));
 app.use('/api/audit', require('./routes/audit'));
+app.use('/api/assistant', require('./routes/assistant'));
 
 // Uploaded pictures (offers). nosniff so a file is never treated as anything but its image type.
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {

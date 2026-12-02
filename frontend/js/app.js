@@ -1408,6 +1408,7 @@ function renderChatBubbles(messages, viewerSender){
 }
 
 function updateChatWidgetVisibility(){
+  updateAskVisibility();
   const widget = document.getElementById('chatWidget');
   if(!widget) return;
   if(session && session.type === 'client'){
@@ -1460,6 +1461,66 @@ async function sendWidgetChatMessage(e){
   }catch(err){ alert(err.message); }
   return false;
 
+}
+
+/* ============================================================
+   "ASK US" HELP CHATBOT (public visitors) — /api/assistant
+   Answers from the site's public information. Shown only when the server has it set up, and only
+   to visitors who are not logged in (clients have the customer service chat, staff the portal).
+   The conversation lives only in this page; nothing is saved.
+   ============================================================ */
+let askOn = false, askBusy = false;
+const askLog = []; // [{ role: 'user'|'assistant', text }]
+apiFetch('/assistant').then((r) => { askOn = !!(r && r.on); updateAskVisibility(); }).catch(() => {});
+
+function updateAskVisibility(){
+  const w = document.getElementById('askWidget');
+  if(!w) return;
+  const show = askOn && !session;
+  w.classList.toggle('hidden', !show);
+  if(!show) setAskOpen(false);
+}
+function setAskOpen(open){
+  const panel = document.getElementById('askPanel'), bubble = document.getElementById('askBubble');
+  if(!panel) return;
+  panel.classList.toggle('hidden', !open);
+  bubble.setAttribute('aria-expanded', String(open));
+  if(open){ renderAsk(); document.getElementById('askInput').focus({ preventScroll: true }); }
+}
+function toggleAsk(){ setAskOpen(document.getElementById('askPanel').classList.contains('hidden')); }
+document.addEventListener('keydown', (e) => {
+  const panel = document.getElementById('askPanel');
+  if(e.key === 'Escape' && panel && !panel.classList.contains('hidden')){ setAskOpen(false); document.getElementById('askBubble').focus(); }
+});
+
+function renderAsk(){
+  const box = document.getElementById('askThread');
+  if(!box) return;
+  const greeting = `<div class="chat-bubble theirs" dir="auto">${escapeHtml(t('ask.greeting'))}</div>`;
+  box.innerHTML = greeting + askLog.map(m => `<div class="chat-bubble ${m.role === 'user' ? 'mine' : 'theirs'}${m.error ? ' ask-error' : ''}" dir="auto">${escapeHtml(m.text)}</div>`).join('')
+    + (askBusy ? `<div class="chat-bubble theirs ask-typing" aria-label="${escapeAttr(t('ask.thinking'))}"><span></span><span></span><span></span></div>` : '');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendAsk(e){
+  e.preventDefault();
+  const input = document.getElementById('askInput');
+  const text = input.value.trim();
+  if(!text || askBusy) return false;
+  askLog.push({ role: 'user', text });
+  input.value = '';
+  askBusy = true; document.getElementById('askSend').disabled = true;
+  renderAsk();
+  try{
+    const r = await apiFetch('/assistant', { method: 'POST', body: JSON.stringify({ messages: askLog.filter(m => !m.error).slice(-8).map(({ role, text }) => ({ role, text })) }) });
+    askLog.push({ role: 'assistant', text: r.reply });
+  }catch(err){
+    askLog.push({ role: 'assistant', text: err.message || t('ask.failed'), error: true });
+  }
+  askBusy = false; document.getElementById('askSend').disabled = false;
+  renderAsk();
+  input.focus({ preventScroll: true });
+  return false;
 }
 
 /* ============================================================
