@@ -194,6 +194,12 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
     if (err && err.code === 11000) return { status: 409, body: { error: `Contract ${c.contractNo} already has a booking on this trip.` } };
     throw err;
   }
+  // The trip was deleted while this booking was being made (routes/schedule.js cancels the ones
+  // it finds; this catches one saved just after): cancel it, so the nights go back.
+  if (!(await Schedule.exists({ _id: schedule._id }))) {
+    await cancelBooking(reservation, user.username, 'The trip was deleted.');
+    return { status: 404, body: { error: 'Trip not found.' } };
+  }
   // Into a shared room on the trip (a room with a free bed, or a new one).
   if (toSharedRoom) {
     try {

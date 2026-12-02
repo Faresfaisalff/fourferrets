@@ -58,17 +58,20 @@ function sameText(a, b) {
   return require('crypto').timingSafeEqual(h(a), h(b));
 }
 // Over a whole day, one username (not the built-in Admin) gets at most 50 wrong tries from all
-// networks together, then it's locked until the day is over (stops slow guessing from many places).
-const dayFails = new Map(); // username → { n, since }
+// networks together. After that, every network that made wrong tries on it is locked until the day
+// is over (stops slow guessing from many places), while the real person on a network with no wrong
+// tries can still log in (so a stranger can't lock someone out just by knowing their username).
+const dayFails = new Map(); // username → { n, since, ips: Set of networks with wrong tries }
 const DAY_MS = 24 * 60 * 60 * 1000, DAY_MAX = 50;
-function dayLocked(uname) {
+function dayLocked(uname, ip) {
   const f = dayFails.get(uname);
   if (f && Date.now() - f.since > DAY_MS) { dayFails.delete(uname); return false; }
-  return !!(f && f.n >= DAY_MAX);
+  return !!(f && f.n >= DAY_MAX && f.ips.has(ip));
 }
-function noteDayFail(uname) {
-  const f = dayFails.get(uname) || { n: 0, since: Date.now() };
+function noteDayFail(uname, ip) {
+  const f = dayFails.get(uname) || { n: 0, since: Date.now(), ips: new Set() };
   f.n += 1;
+  if (f.ips.size < 1000) f.ips.add(ip);
   dayFails.set(uname, f);
 }
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
@@ -116,7 +119,13 @@ router.post('/signup', async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const user = await User.create({ username, passwordHash, name, email, phone, address, role, isApproved: true });
+    let user;
+    try { user = await User.create({ username, passwordHash, name, email, phone, address, role, isApproved: true }); }
+    catch (e) {
+      // Someone took the same username a moment ago.
+      if (e && e.code === 11000) return res.status(409).json({ error: 'That username is already taken.' });
+      throw e;
+    }
 
     const token = signToken(user);
     setSessionCookie(res, token);
@@ -147,11 +156,11 @@ router.post('/login', async (req, res) => {
     const lockKey = uname + '|' + req.ip;
     const wait = lockedFor(lockKey);
     if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
-    if (!isBootstrap && dayLocked(uname)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
+    if (!isBootstrap && dayLocked(uname, req.ip)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).
     const fail = (exists) => {
-      noteFail(lockKey); if (!isBootstrap) noteDayFail(uname);
+      noteFail(lockKey); if (!isBootstrap) noteDayFail(uname, req.ip);
       const locked = lockedFor(lockKey) > 0;
       audit(req, locked ? 'login.locked' : 'login.fail', { by: '', target: exists ? uname : '(unknown username)' });
     };
@@ -290,3 +299,4 @@ module.exports = router;
 module.exports.signToken = signToken;
 module.exports.publicUser = publicUser;
 module.exports.isStrongPassword = isStrongPassword;
+module.exports.dayLimit = { dayLocked, noteDayFail, DAY_MAX }; // for test/loginLimit.test.js

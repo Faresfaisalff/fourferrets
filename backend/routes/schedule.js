@@ -152,6 +152,11 @@ router.delete('/:id', requireAuth, requirePower('schedule'), wrap(async (req, re
   const active = await require('../models/Reservation').countDocuments({ scheduleId: trip._id, status: { $ne: 'rejected' } });
   if (active) return res.status(409).json({ error: `This trip still has ${active} booking(s). Cancel them first, then delete the trip.` });
   await Schedule.deleteOne({ _id: trip._id });
+  // A booking made in the moment between the check and the delete: cancel it, so its nights go back.
+  const { cancelBooking } = require('../lib/bookingCore');
+  for (const r of await require('../models/Reservation').find({ scheduleId: trip._id, status: { $ne: 'rejected' } })) {
+    await cancelBooking(r, req.user.username, 'The trip was deleted.');
+  }
   ((trip && trip.photos) || []).forEach((p) => removePhotoFile(p.file)); // its photos go too
   res.json({ success: true });
 }));
