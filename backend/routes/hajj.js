@@ -489,17 +489,28 @@ router.post('/seasons/:id/draw', requireAuth, requirePower('hajjSeasons'), wrap(
   for (let i = entries.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [entries[i], entries[j]] = [entries[j], entries[i]]; }
   let left = places, winners = 0, persons = 0;
   const now = new Date();
+  // Each entry is claimed in one step while it is still waiting, so a second draw (or a staff
+  // decision) at the same moment can never undo a winner or decide the same entry twice.
+  const decide = (a, $set) => HajjApplication.updateOne({ _id: a._id, status: 'registered' }, { $set: { ...$set, decidedBy: req.user.username, decidedAt: now } });
   for (const a of entries) {
-    if (a.persons <= left && await takeSeats(a.seasonId, a.packageId, a.persons)) {
-      a.status = 'won'; a.seatsHeld = a.persons; a.wonByDraw = true; a.decidedBy = req.user.username; a.decidedAt = now;
-      await a.save();
-      hajjNotify(a, 'hajjWon');
-      left -= a.persons; winners++; persons += a.persons;
-    } else if (others === 'lost') {
-      a.status = 'lost'; a.decidedBy = req.user.username; a.decidedAt = now;
-      await a.save();
-      hajjNotify(a, 'hajjLost');
+    if (a.persons <= left) {
+      if (!(await decide(a, { status: 'won', seatsHeld: a.persons, wonByDraw: true })).modifiedCount) continue; // decided elsewhere just now
+      // The package is full (or the database failed): put the entry back exactly as it was.
+      const putBack = () => {
+        const $set = { status: 'registered', seatsHeld: a.seatsHeld || 0 }, $unset = {};
+        ['wonByDraw', 'decidedBy', 'decidedAt'].forEach((k) => { if (a[k] === undefined || a[k] === null) $unset[k] = 1; else $set[k] = a[k]; });
+        return HajjApplication.updateOne({ _id: a._id, status: 'won' }, { $set, ...(Object.keys($unset).length ? { $unset } : {}) });
+      };
+      let took;
+      try { took = await takeSeats(a.seasonId, a.packageId, a.persons); } catch (e) { await putBack(); throw e; }
+      if (took) {
+        hajjNotify(a, 'hajjWon');
+        left -= a.persons; winners++; persons += a.persons;
+        continue;
+      }
+      await putBack();
     }
+    if (others === 'lost' && (await decide(a, { status: 'lost' })).modifiedCount) hajjNotify(a, 'hajjLost');
   }
   await HajjSeason.updateOne({ _id: season._id }, { $push: { draws: { at: now, by: req.user.username, places, winners, persons, others } } });
   res.json({ winners, persons, placesLeft: left, entries: entries.length });

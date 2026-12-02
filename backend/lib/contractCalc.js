@@ -46,7 +46,7 @@ function buildSchedule(c, today = todayStr()) {
       const dueDate = addMonths(c.firstDueDate, i * every);
       let state;
       if (paid >= amount) state = 'paid';
-      else if (dueDate <= today) state = 'overdue';
+      else if (dueDate < today) state = 'overdue'; // the client has the whole due day to pay
       else if (paid > 0) state = 'partial';
       else state = 'upcoming';
       rows.push({ no: i + 1, dueDate, amount, paid, state });

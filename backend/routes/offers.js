@@ -87,7 +87,7 @@ router.post('/', withUpload, wrap(async (req, res) => {
   const { offer, error } = readOffer(req.body);
   if (error) { if (req.file) removeImage(req.file.filename); return res.status(400).json({ error }); }
   const created = await Offer.create({ ...offer, image: req.file ? req.file.filename : '', createdBy: req.user.username });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   if (created.active && (!created.startDate || created.startDate <= today) && (!created.endDate || created.endDate >= today)) {
     require('../lib/push').notifyAllClients('newOffer', { id: created._id, title: created.title });
   }

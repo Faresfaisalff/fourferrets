@@ -1,4 +1,7 @@
 require('dotenv').config();
+// "Today", report days and months are Egypt days, whatever zone the machine's clock is set to
+// (cloud servers run in UTC, 2-3 hours behind Cairo).
+process.env.TZ = process.env.TZ || 'Africa/Cairo';
 
 const express = require('express');
 const cors = require('cors');

@@ -50,3 +50,6 @@ e2e/playwright-report/
 
 # Browser screenshots taken while checking pages
 .playwright-mcp/
+
+# Graphify code map (rebuilt locally)
+graphify-out/

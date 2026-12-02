@@ -1,0 +1,27 @@
+# Never read client data, uploads, secrets or keys
+backend/data-import/
+backend/uploads/
+backend/secrets/
+.env
+*.env
+.env.*
+*.pem
+*.key
+*.p12
+*.xlsx
+*.xls
+*.csv
+# Build copies, test output and tool folders (not our source)
+node_modules/
+app/android/
+app/ios/
+app/www/
+e2e/test-results/
+e2e/playwright-report/
+.playwright-mcp/
+CLAUDE-SECURITY-*/
+graphify-out/
+.agents/
+.claude/
+# Ready-made libraries (not our code)
+*.min.js

@@ -235,7 +235,8 @@ async function confirmReservation(reservation) {
     }).join('; ') + '.' + (reservation.extrasTotal ? ` Extras: ${reservation.extrasTotal} EGP.` : '')
       + (reservation.discountAmount ? ` Discount: ${reservation.discountAmount} EGP (to pay ${reservation.extrasTotal - reservation.discountAmount} EGP).` : '')
     : '';
-  // Add it to the client's trips only if the booking is tied to a website account.
+  // Add it to the client's trips only if the booking is tied to a website account. If that fails,
+  // the booking goes back to waiting, so it is never confirmed without the client's trip.
   if (reservation.username) await Trip.create({
     username: reservation.username,
     destination: reservation.destination,
@@ -244,6 +245,9 @@ async function confirmReservation(reservation) {
       : 'Confirmed from a client website reservation.',
     start: reservation.start,
     end: reservation.end
+  }).catch(async (err) => {
+    await Reservation.updateOne({ _id: reservation._id, status: 'confirmed' }, { $set: { status: 'pending' } });
+    throw err;
   });
 
   reservation.status = 'confirmed';
