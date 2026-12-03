@@ -15,16 +15,18 @@ const STAFF_HASHES = ['booking-requests', 'place-requests', 'my-place-requests']
 let routes = [];          // [{ re, load }] in order
 let current = null;       // { mod, path, cleanup }
 let onScrollTo = null;    // set by main.js: scroll to a home section
+let legacyOf = null;      // the staff dashboard's own old links (name → new hash, or null = its start page)
 let navId = 0;            // the newest navigation wins (quick clicks)
 
 /** routes: [['/', () => import('../pages/home.js')], ['/account/book/:id', ...]] */
-export function defineRoutes(list, { scrollTo } = {}) {
+export function defineRoutes(list, { scrollTo, legacy } = {}) {
   routes = list.map(([pattern, load]) => {
     const keys = [];
     const re = new RegExp('^' + pattern.replace(/\/:([a-z]+)/gi, (_, k) => { keys.push(k); return '/([^/?]+)'; }) + '/?$');
     return { re, keys, load };
   });
   onScrollTo = scrollTo;
+  legacyOf = legacy || null;
 }
 
 /** The page address from location.hash, after translating old links. Returns null when it left the page. */
@@ -33,6 +35,7 @@ function resolve() {
   if (/^#reset=[a-f0-9]{64}$/.test(h)) { location.replace('#/reset?t=' + h.slice(7)); return null; }
   if (h.length > 1 && !h.startsWith('#/')) {
     const name = h.slice(1);
+    if (legacyOf) { location.replace(legacyOf(name) || '#/'); return null; }
     if (STAFF_HASHES.includes(name)) { location.href = '/staff/' + h; return null; }   // staff notifications
     if (LEGACY[name]) { location.replace(LEGACY[name]); return null; }
     // any other #id (offer buttons, old bookmarks): the home section with that id
@@ -55,8 +58,9 @@ export async function navigate() {
   const mod = await match.load();
   if (id !== navId) return; // a newer click arrived while this page was loading
   const main = document.getElementById('main');
-  // the same page module AND the same address: only an update (e.g. a home section link)
-  const same = current && current.mod === mod && current.path === r.path;
+  // the same page module AND the same address: only an update (e.g. a home section link). A module that
+  // exports stay = true keeps its page for all its addresses (a window opened over a list: #/contracts/123).
+  const same = current && current.mod === mod && (current.path === r.path || mod.stay === true);
   const swap = async () => {
     if (current && !same) { if (current.cleanup) current.cleanup(); current = null; }
     if (!same) {

@@ -8,6 +8,9 @@ export const toArabicDigits = (v) => String(v).replace(/[0-9]/g, (d) => AR_DIGIT
 /** A number as the reader writes it: "4.5" → "٤٫٥" in Arabic. */
 export const num = (v) => (LANG === 'ar' ? toArabicDigits(v).replace(/([٠-٩])\.([٠-٩])/g, '$1٫$2') : String(v));
 
+/** "12,500" / "١٢٬٥٠٠": a whole number with thousands separators. */
+export const int = (n) => Math.round(Number(n) || 0).toLocaleString(LANG === 'ar' ? 'ar-EG' : 'en-US');
+
 /** "12,500 EGP" / "١٢٬٥٠٠ ج.م" (whole pounds). '—' when empty. */
 export function money(n) {
   if (n === null || n === undefined || n === '' || isNaN(n)) return '—';

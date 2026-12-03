@@ -1,0 +1,51 @@
+/* Printed papers (contract, receipts), copied unchanged from the first dashboard (frontend/staff/css/style.css
+   996-1031 and 1546-1552). Owner decision: printed papers stay exactly as they are (staff-rebuild.md 12). */
+#printSheet{display:none; --sans:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; --sans-ar:'Cairo', Tahoma, Arial, sans-serif; --serif:'Fraunces', Georgia, serif;}
+@media print{
+  @page{size:A4; margin:14mm 12mm;}
+  body.is-printing{background:#fff !important;}
+  body.is-printing > *:not(#printSheet){display:none !important;}
+  body.is-printing #printSheet{display:block; color:#111; font-family:var(--sans); font-size:10.5pt; line-height:1.4;}
+  html[dir="rtl"] body.is-printing #printSheet{font-family:var(--sans-ar);}
+  .pr-head{display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #5c1019; padding-bottom:8px;}
+  .pr-brandbox{display:flex; align-items:center; gap:10px;}
+  .pr-logo{height:20mm; width:auto; object-fit:contain; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .pr-brand{font-family:var(--serif, serif); font-size:20pt; font-weight:600; color:#5c1019;}
+  .pr-sub{font-size:9pt; color:#666; text-transform:none; letter-spacing:0;}
+  .pr-ids{text-align:end; font-size:10pt; line-height:1.6;}
+  .pr-name{font-size:17pt; margin:12px 0 4px;}
+  .pr-sec{margin-top:12px;}
+  .pr-sec h2, .pr-sec h3{break-after:avoid;}
+  .pr-cols, .pr-kv{break-inside:avoid;}
+  .pr-num{white-space:nowrap;}
+  .pr-sec h2{font-size:11pt; color:#5c1019; border-bottom:1px solid #ccc; padding-bottom:3px; margin:0 0 6px; text-transform:none; letter-spacing:0;}
+  html[dir="rtl"] .pr-sec h2, html[dir="rtl"] .pr-sub{text-transform:none; letter-spacing:0;}
+  .pr-sec h3{font-size:10pt; margin:10px 0 4px;}
+  .pr-cols{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+  .pr-kv{width:100%; border-collapse:collapse;}
+  .pr-kv th{text-align:start; font-weight:600; color:#555; width:42%; padding:3px 6px 3px 0; vertical-align:top;}
+  .pr-kv td{padding:3px 0; vertical-align:top;}
+  .pr-kv tr{border-bottom:1px dotted #ddd;}
+  .pr-grid{width:100%; border-collapse:collapse; font-size:9.5pt;}
+  .pr-grid th, .pr-grid td{border:1px solid #bbb; padding:4px 6px; text-align:start; vertical-align:top;}
+  .pr-grid th{background:#f1ece0; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .pr-grid tr{break-inside:avoid;}
+  .pr-sec p{margin:4px 0;}
+  .pr-foot{margin-top:18px; padding-top:6px; border-top:1px solid #ccc; font-size:8.5pt; color:#777;}
+  .rc{max-width:150mm; margin:0 auto;}
+  .rc-amount{font-size:24pt; font-weight:600; text-align:center; margin:18px 0; padding:10px; border:2px solid #5c1019; color:#5c1019;}
+  .rc-kv th{width:35%;}
+  .rc-sign{display:flex; justify-content:space-between; margin-top:40px; font-size:10pt;}
+  .rc-sign span{border-top:1px solid #555; padding-top:4px; min-width:55mm; text-align:center;}
+}
+@media print{
+  .rp-print .rp-wrap, .rp-print .sx-table-wrap{max-height:none; overflow:visible; border:none;}
+  .rp-print .rp-table{font-size:8.5pt; width:100%; border-collapse:collapse;}
+  .rp-print .rp-table th, .rp-print .rp-table td{position:static; border:1px solid #bbb; padding:3px 5px;}
+  .rp-print .rp-table th{background:#f1ece0; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .rp-print .rp-table tr{break-inside:avoid;}
+  .rp-print .sx-stats{display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:10px 0;}
+  .rp-print .sx-stat{border:1px solid #ccc; padding:4px 6px;}
+  .rp-print a{color:inherit; text-decoration:none;}
+  .rp-print .hint{display:none;}
+}

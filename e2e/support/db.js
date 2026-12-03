@@ -14,8 +14,10 @@ const bcrypt = need('bcryptjs');
 const CONTRACT = 'ZZTEST-E2E-1';
 const CLIENT = 'zz_e2e_client';
 const STAFF = 'zz_e2e_staff';
+const NOACCESS = 'zz_e2e_noaccess';   // an employee the Admin gave nothing
+const CS = 'zz_e2e_cs';               // Customer Service: books trips, approves requests, payments, every booking
 const TRIP = 'ZZTEST E2E trip';
-const USERS = [CLIENT, STAFF];
+const USERS = [CLIENT, STAFF, NOACCESS, CS, 'zz_e2e_admin']; // (zz_e2e_admin: from an older run, cleaned up)
 const CONTRACT_RX = /^ZZTEST-E2E-/;
 
 function guard() {
@@ -40,9 +42,12 @@ async function seed() {
   await cleanup(); // a previous run that stopped half-way
   const User = model('User'), Contract = model('Contract'), Schedule = model('Schedule');
   const { saveAccess } = require(path.join(BE, 'lib', 'permissions'));
-  const passwords = { [CLIENT]: newPassword(), [STAFF]: newPassword() };
+  const passwords = { [CLIENT]: newPassword(), [STAFF]: newPassword(), [NOACCESS]: newPassword(), [CS]: newPassword() };
   await User.create({ username: CLIENT, role: 'client', name: 'ZZ E2E Client', passwordHash: await bcrypt.hash(passwords[CLIENT], 10), fromContract: true });
   await User.create({ username: STAFF, role: 'staff', name: 'ZZ E2E Staff', passwordHash: await bcrypt.hash(passwords[STAFF], 10), fromContract: true, department: 'cs', level: 'employee', jobTitle: 'Customer Service Employee' });
+  await User.create({ username: NOACCESS, role: 'staff', name: 'ZZ E2E No Access', passwordHash: await bcrypt.hash(passwords[NOACCESS], 10), fromContract: true });
+  await User.create({ username: CS, role: 'staff', name: 'ZZ E2E Customer Service', passwordHash: await bcrypt.hash(passwords[CS], 10), fromContract: true });
+  await saveAccess(CS, { read: true, sections: ['client', 'contract', 'payments', 'nights', 'team', 'notes', 'account'], reserve: true, approve: true, bookingAlerts: true, payment: true, bookings: true, discount: true, schedule: true, tripUpdates: true, clients: true, chat: true, inbox: true, hajj: true, reports: true }, 'e2e');
   // The staff member may open and edit every contract (and nothing else).
   await saveAccess(STAFF, { read: true, add: false, edit: 'all', sections: ['client', 'contract', 'payments', 'nights', 'team', 'notes', 'account'] }, 'e2e');
   // 18 nights, two people, linked to the test client.
@@ -95,4 +100,4 @@ async function makeBooking(tripId) {
 async function contractNow() { await connect(); const c = await model('Contract').findOne({ contractNo: CONTRACT }); return c && c.toObject(); } // not lean: client data is decrypted on load
 async function bookingsNow() { await connect(); return model('Reservation').find({ contractNo: CONTRACT }).lean(); }
 
-module.exports = { CONTRACT, CLIENT, STAFF, TRIP, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };
+module.exports = { CONTRACT, CLIENT, STAFF, NOACCESS, CS, TRIP, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };

@@ -1970,3 +1970,101 @@ Object.assign(STRINGS.ar, {
   'nx.hajj.signIn': 'سجّل الدخول للتقديم', 'nx.guide.signIn': 'سجّل الدخول لترى دليل مكة والمدينة',
   'nx.remove': 'حذف', 'nx.cancel': 'إلغاء', 'nx.close': 'إغلاق'
 });
+
+// ---------- the new staff dashboard (docs/designs/staff-rebuild.md), Stage 1 ----------
+Object.assign(STRINGS.en, {
+  'sx.today': 'Today', 'sx.morning': 'Good morning', 'sx.afternoon': 'Good afternoon', 'sx.evening': 'Good evening',
+  'sx.waiting': 'Waiting for you', 'sx.contractsNow': 'Contracts now', 'sx.yourSections': 'Your sections',
+  'sx.wait.bookings': 'Booking requests to approve', 'sx.wait.discounts': 'Discount requests',
+  'sx.wait.chat': 'Conversations to answer', 'sx.wait.placeRequests': 'Requests for more places',
+  'sx.wait.hajj': 'New Hajj applications', 'sx.wait.inbox': 'New messages',
+  'sx.seeAll': 'See all', 'sx.agoMin': '{n} min ago', 'sx.agoHour': '{n} h ago',
+  'sx.fold': 'Fold the menu', 'sx.publicSite': 'The public site', 'sx.oldDashboard': 'The current dashboard',
+  'sx.noAccessHere': 'You don\'t have access to this section. Ask the Admin if you need it.',
+  'sx.soon': 'This section of the new dashboard comes in stage {n}', 'sx.soonUse': 'Until then, it works as before in the current dashboard.',
+  'sx.openOld': 'Open it in the current dashboard',
+  'sx.retry': 'Try again', 'sx.ok': 'OK', 'sx.cancel': 'Cancel', 'sx.reason': 'Reason', 'sx.reasonNeeded': 'Write the reason first',
+  'sx.err.generic': 'Something went wrong. Try again.', 'sx.err.forbidden': 'You don\'t have access to do this.',
+  'sx.err.conflict': 'Someone else changed this meanwhile. Reload to see the latest, then try again.',
+  'sx.noResults': 'Nothing matches. Try other words or clear the filters.', 'sx.selectPage': 'Select all on this page', 'sx.selectRow': 'Select',
+  'sx.pages': 'Pages', 'sx.prev': 'Previous page', 'sx.next': 'Next page', 'sx.total': '{n} in total'
+});
+Object.assign(STRINGS.ar, {
+  'sx.today': 'اليوم', 'sx.morning': 'صباح الخير', 'sx.afternoon': 'مساء الخير', 'sx.evening': 'مساء الخير',
+  'sx.waiting': 'في انتظارك', 'sx.contractsNow': 'العقود الآن', 'sx.yourSections': 'أقسامك',
+  'sx.wait.bookings': 'طلبات حجز للموافقة', 'sx.wait.discounts': 'طلبات خصم',
+  'sx.wait.chat': 'محادثات تنتظر الرد', 'sx.wait.placeRequests': 'طلبات أماكن إضافية',
+  'sx.wait.hajj': 'طلبات حج جديدة', 'sx.wait.inbox': 'رسائل جديدة',
+  'sx.seeAll': 'عرض الكل', 'sx.agoMin': 'منذ {n} د', 'sx.agoHour': 'منذ {n} س',
+  'sx.fold': 'طي القائمة', 'sx.publicSite': 'الموقع العام', 'sx.oldDashboard': 'لوحة التحكم الحالية',
+  'sx.noAccessHere': 'ليس لديك صلاحية لهذا القسم. اطلبها من المدير إذا احتجتها.',
+  'sx.soon': 'هذا القسم من لوحة التحكم الجديدة يأتي في المرحلة {n}', 'sx.soonUse': 'حتى ذلك الحين، يعمل كما هو في لوحة التحكم الحالية.',
+  'sx.openOld': 'افتحه في لوحة التحكم الحالية',
+  'sx.retry': 'حاول مرة أخرى', 'sx.ok': 'موافق', 'sx.cancel': 'إلغاء', 'sx.reason': 'السبب', 'sx.reasonNeeded': 'اكتب السبب أولًا',
+  'sx.err.generic': 'حدث خطأ. حاول مرة أخرى.', 'sx.err.forbidden': 'ليس لديك صلاحية لهذا الإجراء.',
+  'sx.err.conflict': 'غيّر شخص آخر هذا في نفس الوقت. أعد التحميل لترى الأحدث ثم حاول مرة أخرى.',
+  'sx.noResults': 'لا توجد نتائج. جرّب كلمات أخرى أو امسح الفلاتر.', 'sx.selectPage': 'تحديد كل ما في هذه الصفحة', 'sx.selectRow': 'تحديد',
+  'sx.pages': 'الصفحات', 'sx.prev': 'الصفحة السابقة', 'sx.next': 'الصفحة التالية', 'sx.total': 'الإجمالي: {n}'
+});
+
+// ---------- the new staff dashboard, Stage 2: contracts ----------
+Object.assign(STRINGS.en, {
+  'sx.ct.all': 'All', 'sx.ct.searchIn': 'Search in', 'sx.ct.tools': 'More', 'sx.ct.clearFilters': 'Clear filters',
+  'sx.ct.linked': 'Has a website account', 'sx.ct.parts': 'Parts of the contract', 'sx.ct.actions': 'Actions',
+  'sx.ct.saved': 'Changes saved', 'sx.ct.added': 'Contract added', 'sx.ct.paySaved': 'Payment recorded', 'sx.ct.deleted': 'Payment removed',
+  'sx.ct.bookingsStage3': 'Booking a trip, payments towards extras and discounts move here in stage 3. Until then:',
+  'sx.ct.discardTitle': 'Leave without saving?', 'sx.ct.discardOk': 'Leave without saving',
+  'sx.ct.bulkRunning': 'Logins are still being made. Closing this window doesn\'t stop it; you can download the list from the server later.',
+  'sx.ct.impFile': 'Excel file (.xlsx)', 'sx.ct.impPreview': 'Check the file',
+  'sx.ct.impHint': 'Nothing changes until you press "Import now": first you see what would be added, updated and skipped.'
+});
+Object.assign(STRINGS.ar, {
+  'sx.ct.all': 'الكل', 'sx.ct.searchIn': 'البحث في', 'sx.ct.tools': 'المزيد', 'sx.ct.clearFilters': 'مسح الفلاتر',
+  'sx.ct.linked': 'له حساب على الموقع', 'sx.ct.parts': 'أجزاء العقد', 'sx.ct.actions': 'الإجراءات',
+  'sx.ct.saved': 'تم حفظ التغييرات', 'sx.ct.added': 'تمت إضافة العقد', 'sx.ct.paySaved': 'تم تسجيل الدفعة', 'sx.ct.deleted': 'تم حذف الدفعة',
+  'sx.ct.bookingsStage3': 'حجز رحلة والدفعات على الإضافات والخصومات تنتقل إلى هنا في المرحلة ٣. حتى ذلك الحين:',
+  'sx.ct.discardTitle': 'الخروج بدون حفظ؟', 'sx.ct.discardOk': 'الخروج بدون حفظ',
+  'sx.ct.bulkRunning': 'لا يزال إنشاء الحسابات جاريًا. إغلاق هذه النافذة لا يوقفه.',
+  'sx.ct.impFile': 'ملف إكسل (‎.xlsx‎)', 'sx.ct.impPreview': 'فحص الملف',
+  'sx.ct.impHint': 'لا يتغير شيء حتى تضغط "استيراد الآن": سترى أولًا ما سيُضاف ويُحدَّث ويُتخطى.'
+});
+
+// ---------- the new staff dashboard, Stage 3: bookings ----------
+Object.assign(STRINGS.en, {
+  'sx.bk.mine': 'My bookings', 'sx.bk.rooms': 'Rooms', 'sx.bk.all': 'All bookings', 'sx.bk.sortBy': 'Sort by', 'sx.bk.note': 'Note to the employee',
+  'sx.bk.approved': 'Booking approved', 'sx.bk.cancelled': 'Booking cancelled', 'sx.bk.discountSent': 'Discount request sent',
+  'sx.bk.discountOk': 'Discount approved', 'sx.bk.discountNo': 'Discount declined'
+});
+Object.assign(STRINGS.ar, {
+  'sx.bk.mine': 'حجوزاتي', 'sx.bk.rooms': 'الغرف', 'sx.bk.all': 'كل الحجوزات', 'sx.bk.sortBy': 'الترتيب حسب', 'sx.bk.note': 'ملاحظة للموظف',
+  'sx.bk.approved': 'تمت الموافقة على الحجز', 'sx.bk.cancelled': 'تم إلغاء الحجز', 'sx.bk.discountSent': 'تم إرسال طلب الخصم',
+  'sx.bk.discountOk': 'تمت الموافقة على الخصم', 'sx.bk.discountNo': 'تم رفض الخصم'
+});
+
+// ---------- the new staff dashboard, Stage 4: trips, follow-up, clients, chat, inbox, Hajj, reports ----------
+Object.assign(STRINGS.en, {
+  'sx.tr.departures': 'Departures', 'sx.tr.deleted': 'Trip removed', 'sx.tr.placesAdded': 'Places added', 'sx.tr.declined': 'Request declined',
+  'sx.tr.deleteConfirm': 'Remove the trip {t}? Its bookings are cancelled with it. This can\'t be undone.',
+  'sx.tl.empty': 'Choose a status or write a message first', 'sx.tl.scheduledN': '{n} planned|{n} planned',
+  'sx.cl.search': 'Search by name or username', 'sx.cl.pick': 'Choose a client from the list to see their account', 'sx.cl.linked': 'Contract linked',
+  'sx.cl.tripDel': 'Remove this trip from the client\'s account?',
+  'sx.ch.waiting': 'Waiting', 'sx.ch.send': 'Send', 'sx.ch.none': 'No messages yet', 'sx.hj.paperSaved': 'Paper saved'
+});
+Object.assign(STRINGS.ar, {
+  'sx.tr.departures': 'الرحلات', 'sx.tr.deleted': 'تم حذف الرحلة', 'sx.tr.placesAdded': 'تمت إضافة الأماكن', 'sx.tr.declined': 'تم رفض الطلب',
+  'sx.tr.deleteConfirm': 'حذف الرحلة {t}؟ تُلغى حجوزاتها معها. لا يمكن التراجع.',
+  'sx.tl.empty': 'اختر حالة أو اكتب رسالة أولًا', 'sx.tl.scheduledN': 'مجدولة واحدة|مجدولتان|{n} مجدولة|{n} مجدولة|{n} مجدولة',
+  'sx.cl.search': 'ابحث بالاسم أو اسم المستخدم', 'sx.cl.pick': 'اختر عميلًا من القائمة لترى حسابه', 'sx.cl.linked': 'تم ربط العقد',
+  'sx.cl.tripDel': 'حذف هذه الرحلة من حساب العميل؟',
+  'sx.ch.waiting': 'في الانتظار', 'sx.ch.send': 'إرسال', 'sx.ch.none': 'لا توجد رسائل بعد', 'sx.hj.paperSaved': 'تم حفظ الورقة'
+});
+
+// ---------- the new staff dashboard, Stage 5: offers, staff, settings, guide ----------
+Object.assign(STRINGS.en, {
+  'of.hint': 'Offers show on the home page between their start and end dates, in the order you set.',
+  'sx.of.deleted': 'Offer removed', 'sx.st.removed': 'Employee removed'
+});
+Object.assign(STRINGS.ar, {
+  'of.hint': 'تظهر العروض في الصفحة الرئيسية بين تاريخ البداية والنهاية، بالترتيب الذي تحدده.',
+  'sx.of.deleted': 'تم حذف العرض', 'sx.st.removed': 'تم حذف الموظف'
+});
