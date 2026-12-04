@@ -3,15 +3,13 @@
 // button, offline bar. On phone browsers: the "Install the app" banner.
 import { html, render, $, $$ } from '../core/html.js';
 import { tr } from '../core/i18n.js';
-import { getUser, isStaff, IS_NATIVE, STAFF_HOME } from '../core/session.js';
+import { getUser, isStaff, IS_NATIVE, STAFF_HOME, isIOS, plugin } from '../core/session.js';
 import { closeMenu } from './shell.js';
 import { icon } from './icons.js';
 import { scrollToTop, scrollToEl } from '../motion/motion.js';
 
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const isAppMode = () => IS_NATIVE || standalone();
-const plugin = (name) => (IS_NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins[name] : null);
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /* ---------- bottom tab bar ---------- */
 const TABS = [['home', '#/', 'home', 'an.home'], ['trips', '#/trips', 'plane', 'an.trips'], ['contact', '#/#contact', 'phone', 'an.contact'], ['account', '', 'user', 'an.account']];

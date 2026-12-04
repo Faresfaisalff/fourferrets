@@ -12,7 +12,7 @@ const { computeContract } = require('../lib/contractCalc');
 const { receiptUsedBy } = require('../lib/receipts');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 /* ------------------------------------------------------------
    Booking trips FOR clients (employees with the "reserve" power,

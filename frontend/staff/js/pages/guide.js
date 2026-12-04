@@ -4,7 +4,7 @@
 // phone or from a Google Maps link, branches, logo and photos), hide / show and remove places.
 // Same requests and rules as frontend/staff/js/app.js@before-staff-switch 8802-9138.
 import { html, render, $, $$ } from '../../../js/core/html.js';
-import { api, FILES_BASE } from '../../../js/core/api.js';
+import { api, uploadUrl } from '../../../js/core/api.js';
 import { tr, isAr } from '../../../js/core/i18n.js';
 import { num, sep } from '../../../js/core/format.js';
 import { IS_NATIVE } from '../../../js/core/session.js';
@@ -16,7 +16,7 @@ import { enterSection, enterItems, flash } from '../motion/staff-motion.js';
 
 const CATS = ['visit', 'restaurant', 'hospital', 'shopping', 'transport'];
 const CAT_ICON = { visit: 'landmark', restaurant: 'home', hospital: 'shield', shopping: 'tag', transport: 'bus', emergency: 'phone' };
-const pic = (file) => `${FILES_BASE}/uploads/guide/${encodeURIComponent(file)}`;
+const pic = (file) => uploadUrl('guide', file);
 const gName = (p) => (isAr() ? p.name.ar || p.name.en : p.name.en || p.name.ar) || '';
 const gAbout = (p) => (p.about ? (isAr() ? p.about.ar || p.about.en : p.about.en || p.about.ar) : '') || '';
 const brLabel = (b) => (isAr() ? b.label.ar || b.label.en : b.label.en || b.label.ar) || '';

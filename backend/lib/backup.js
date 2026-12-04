@@ -33,7 +33,7 @@ async function writeBackup() {
   const tmp = path.join(DIR, file + '.part');
   const { EJSON } = mongoose.mongo.BSON;
   const gz = zlib.createGzip();
-  const out = fs.createWriteStream(tmp);
+  const out = fs.createWriteStream(tmp, { mode: 0o600 }); // readable by the server's own user only, until encrypted
   // A write error (disk full, no permission) must fail this backup, never crash the server.
   let failed = null;
   const finished = new Promise((resolve, reject) => {
@@ -68,7 +68,8 @@ async function writeBackup() {
   }
   // The whole file is encrypted with the data key (lib/dataCrypto.js); restore with scripts/restore-backup.js.
   const { encBuffer } = require('./dataCrypto');
-  await fs.promises.writeFile(path.join(DIR, file), encBuffer(await fs.promises.readFile(tmp)));
+  await fs.promises.writeFile(path.join(DIR, file), encBuffer(await fs.promises.readFile(tmp)), { mode: 0o600 });
+  await fs.promises.chmod(path.join(DIR, file), 0o600).catch(() => {}); // also when a file of that name was already there
   await fs.promises.unlink(tmp);
   // Keep only the newest few.
   listBackups().slice(KEEP).forEach((b) => fs.promises.unlink(path.join(DIR, b.file)).catch(() => {}));
@@ -89,7 +90,14 @@ async function backupIfDue() {
   return r;
 }
 
+/** A backup cut short (server stopped half way) leaves its unencrypted .part file: remove it. */
+function removeLeftovers() {
+  if (running || !fs.existsSync(DIR)) return;
+  for (const f of fs.readdirSync(DIR)) if (f.endsWith('.ndjson.gz.part')) fs.promises.unlink(path.join(DIR, f)).catch(() => {});
+}
+
 function startAutoBackups() {
+  removeLeftovers();
   const tick = () => backupIfDue().catch((e) => console.error('Backup failed:', e.message));
   setTimeout(tick, 60 * 1000); // a minute after start-up, then every hour
   setInterval(tick, 60 * 60 * 1000).unref();

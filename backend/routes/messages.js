@@ -5,7 +5,7 @@ const { requirePower } = require('../lib/permissions');
 const { rateLimit } = require('../lib/security');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 // The contact form is open to everyone: at most 10 messages per hour from one address (stops inbox flooding).

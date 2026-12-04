@@ -2,9 +2,9 @@
 // delete a trip with its photos, and the requests for more places on full trips. #/trips, #/trips/place-requests.
 // Same requests and rules as frontend/staff/js/app.js@before-staff-switch 1614-1752, 5240-5378, 7935-7973.
 import { html, raw, render, $, $$ } from '../../../js/core/html.js';
-import { api, FILES_BASE } from '../../../js/core/api.js';
+import { api, uploadUrl } from '../../../js/core/api.js';
 import { tr, L } from '../../../js/core/i18n.js';
-import { num, date, hijri, sep, rarr, count, nights } from '../../../js/core/format.js';
+import { num, date, hijri, sep, rarr, count, nights, today } from '../../../js/core/format.js';
 import { icon } from '../../../js/ui/icons.js';
 import { can } from '../core/perms.js';
 import { preqWhat } from '../ui/booking-bits.js';
@@ -13,8 +13,7 @@ import { busy, errorText, toast, showError, loadError } from '../ui/feedback.js'
 import { enterSection, enterItems, flash } from '../motion/staff-motion.js';
 
 export const stay = true;
-const photoUrl = (file) => `${FILES_BASE}/uploads/trips/${encodeURIComponent(file)}`;
-const today = () => new Date().toLocaleDateString('en-CA');
+const photoUrl = (file) => uploadUrl('trips', file);
 const facts = (t) => [t.tripNights ? nights(t.tripNights) : '', t.tripNo ? `#${t.tripNo}` : '', t.airline || '',
   ...['makkah', 'madinah'].map((c) => (t[c] && t[c].nights ? `${tr('city.' + c)} (${num(t[c].nights)})` : ''))].filter(Boolean).join(sep());
 

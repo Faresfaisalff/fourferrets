@@ -11,7 +11,7 @@ const PushSubscription = require('../models/PushSubscription');
 const push = require('../lib/push');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const staffAlerts = requirePower('bookingAlerts');
 const onlyAlerts = [requireAuth, (req, res, next) => (req.user.role === 'client' ? next() : staffAlerts(req, res, next))];
 

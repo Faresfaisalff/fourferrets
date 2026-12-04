@@ -47,6 +47,7 @@ const corsOrigin = anyOrigin ? true
 app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use('/api', apiLimit);
 app.use(express.json());
+app.use('/api', require('./lib/security').noOperatorKeys); // no $-commands smuggled into database lookups
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'four-ferrets-backend' }));
 

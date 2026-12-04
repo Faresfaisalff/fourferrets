@@ -54,6 +54,9 @@ export function daysUntil(iso) {
 }
 
 /** Between short facts: "9 nights · 40 seats" / Arabic comma (a dot next to Arabic digits reads as ٠). */
+/** Today as YYYY-MM-DD in this device's own time zone (for comparing with trip and payment dates). */
+export const today = () => new Date().toLocaleDateString('en-CA');
+
 export const sep = () => (LANG === 'ar' ? '، ' : ' · ');
 /** The arrow from → to, pointing the reading direction. */
 export const rarr = () => (LANG === 'ar' ? '←' : '→');

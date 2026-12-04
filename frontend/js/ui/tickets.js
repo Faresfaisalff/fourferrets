@@ -3,10 +3,10 @@
 import { html } from '../core/html.js';
 import { tr, L } from '../core/i18n.js';
 import { date, hijri, count, nights } from '../core/format.js';
-import { FILES_BASE } from '../core/api.js';
+import { uploadUrl } from '../core/api.js';
 import { getUser, isClient, isStaff } from '../core/session.js';
 
-const photoUrl = (file) => `${FILES_BASE}/uploads/trips/${encodeURIComponent(file)}`;
+const photoUrl = (file) => uploadUrl('trips', file);
 // The photos of the cards on screen, for the gallery (trip id → { title, photos }).
 export const tripPhotos = new Map();
 

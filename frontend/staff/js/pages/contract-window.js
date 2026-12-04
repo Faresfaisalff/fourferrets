@@ -7,7 +7,7 @@ import { html, render, raw, $, $$ } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
 import { getUser } from '../../../js/core/session.js';
-import { num, int, money, date, hijri, sep, rarr, count, plural } from '../../../js/core/format.js';
+import { num, int, money, date, hijri, sep, rarr, count, plural, today } from '../../../js/core/format.js';
 import { loadLists, options as listOptions } from '../../../js/core/lists.js';
 import { icon } from '../../../js/ui/icons.js';
 import { can, isAdmin, canEditAll } from '../core/perms.js';
@@ -26,7 +26,6 @@ const STATUS = { finished: 'is-ink', active: 'is-green', paid: 'is-blue', expire
 const STATE = { paid: 'is-green', overdue: 'is-red', partial: 'is-gold', upcoming: 'is-grey' };
 export const statusBadge = (st) => (st ? html`<span class="sx-tag ${STATUS[st] || 'is-grey'}">${tr('ct.status.' + st)}</span>` : '');
 const changed = () => window.dispatchEvent(new CustomEvent('sx:contract-changed'));
-const today = () => new Date().toLocaleDateString('en-CA');
 const at = (u) => html`<bdi dir="ltr">@${u}</bdi>`;
 const whenOf = (iso) => (iso ? `${date(String(iso).slice(0, 10))} ${new Date(iso).toLocaleTimeString(lang() === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : '');
 

@@ -85,4 +85,18 @@ const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, message: 'Too m
 // Everything else: 3000 requests per 5 minutes per address (a whole office shares one address).
 const apiLimit = rateLimit({ windowMs: 5 * 60 * 1000, max: 3000, message: 'Too many requests. Please wait a minute and try again.' });
 
-module.exports = { COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit };
+/** A key that is a database command word ($ne, $gt, $where...) anywhere in the data, at most 20 levels deep. */
+function hasOperatorKey(v, depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 20) return false;
+  if (Array.isArray(v)) return v.some((x) => hasOperatorKey(x, depth + 1));
+  return Object.keys(v).some((k) => k.startsWith('$') || hasOperatorKey(v[k], depth + 1));
+}
+/** Refuse any request whose JSON body or address query carries a database command word. Forms never send
+ *  one; a crafted request could otherwise turn "username = x" into "username is anything" in a lookup that
+ *  forgot to insist on text (e.g. ?status[$ne]=x). */
+function noOperatorKeys(req, res, next) {
+  if (hasOperatorKey(req.body) || hasOperatorKey(req.query)) return res.status(400).json({ error: 'The request is not valid.' });
+  next();
+}
+
+module.exports = { COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys };

@@ -129,6 +129,15 @@ export function printPage(title, subtitle, body) {
 
 /** The client's login slip (username and temporary password), in its own small window. */
 export function printLoginSlip(r, name) {
+  // The phone app can't open a second window: there the slip goes through the app's print screen like a receipt.
+  if (IS_NATIVE) {
+    const s = sheet();
+    render(s, html`<div class="slip" dir="rtl" lang="ar"><header class="pr-head">${brand('بيانات الدخول')}<div class="pr-ids"><div><bdi>${name || ''}</bdi>${sep()}عقد ${r.contractNo}</div></div></header>
+      <table class="pr-kv"><tbody><tr><th>الموقع</th><td dir="ltr">https://fourferrets.net</td></tr><tr><th>اسم المستخدم</th><td dir="ltr"><b>${r.username}</b></td></tr>
+      <tr><th>كلمة المرور المؤقتة</th><td dir="ltr"><b>${r.password}</b></td></tr></tbody></table>
+      <p>عند أول دخول سيُطلب منك اختيار اسم مستخدم وكلمة مرور جديدين.</p><div class="pr-foot">${printedOn()}</div></div>`);
+    return printSheet(s);
+  }
   const w = window.open('', '_blank', 'width=480,height=560');
   if (!w) return;
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>Four Ferrets</title>

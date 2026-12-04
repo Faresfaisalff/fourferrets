@@ -17,8 +17,7 @@ const { bookOnContract, cancelBooking, clientNameOf, cleanHotelNames, roomsIn } 
 const { extrasOf } = require('../lib/bookingPrices');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const { wrap, escapeRegex } = require('../lib/http');
 const { SIZE_KEY, roomSize } = require('../lib/sharedRooms'); // the room size setting lives in one place
 const { giftsAllowedOf } = require('../lib/gifts');
 

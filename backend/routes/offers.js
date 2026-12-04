@@ -8,7 +8,7 @@ const Offer = require('../models/Offer');
 const { requireAuth, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 // Offer pictures are saved in backend/uploads/offers and served at /uploads/offers/<file>.
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads', 'offers');
@@ -109,7 +109,9 @@ router.put('/:id', withUpload, wrap(async (req, res) => {
 
 // PATCH /api/offers/:id/active  { active }
 router.patch('/:id/active', wrap(async (req, res) => {
-  const o = await Offer.findByIdAndUpdate(req.params.id, { active: !!(req.body && req.body.active) }, { new: true }).catch(() => null);
+  const v = req.body && req.body.active;
+  if (![true, false, 'true', 'false'].includes(v)) return res.status(400).json({ error: 'Choose on or off.' }); // "false" is off, not on
+  const o = await Offer.findByIdAndUpdate(req.params.id, { active: v === true || v === 'true' }, { new: true }).catch(() => null);
   if (!o) return res.status(404).json({ error: 'Offer not found.' });
   res.json(o);
 }));

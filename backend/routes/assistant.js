@@ -6,7 +6,7 @@ const assistant = require('../lib/assistant');
 const { rateLimit } = require('../lib/security');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 // One visitor: 20 questions per 10 minutes. The whole site: AI_DAILY_MAX per day (the free quota).
 const perVisitor = rateLimit({ windowMs: 10 * 60 * 1000, max: 20, message: 'Too many questions. Please wait a few minutes, or contact us on WhatsApp.' });

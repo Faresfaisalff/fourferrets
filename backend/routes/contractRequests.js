@@ -14,7 +14,7 @@ const ContractRequest = require('../models/ContractRequest');
 const User = require('../models/User');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const OPEN = ['new', 'contacted'];
 const MAX_OPEN = 3;
 // What the client sees of their own request (no staff names).

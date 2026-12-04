@@ -13,7 +13,7 @@ const { getCatalog } = require('../lib/bookingPrices');
 
 const router = express.Router();
 // Errors in async routes go to the error handler (a JSON answer) instead of stopping the server.
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 // The one password rule for every account (lib/passwordRule.js).

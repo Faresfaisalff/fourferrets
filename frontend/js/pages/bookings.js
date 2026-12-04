@@ -2,7 +2,7 @@
 // server leaves them out) and the travellers' photo and passport: view, upload or replace until departure.
 import { html, render, $$ } from '../core/html.js';
 import { tr, lang } from '../core/i18n.js';
-import { num, date, rarr, count } from '../core/format.js';
+import { num, date, rarr, count, today } from '../core/format.js';
 import { api } from '../core/api.js';
 import { clientOnly } from '../core/auth.js';
 import { loadLists, label } from '../core/lists.js';
@@ -13,7 +13,6 @@ import { page, revealBlocks } from '../motion/motion.js';
 
 const KINDS = ['photo', 'passport'];
 const STATUS = { confirmed: ['reservation.confirmed', 'badge--green'], rejected: ['reservation.rejected', ''], pending: ['reservation.pending', 'badge--gold'] };
-const today = () => new Date().toLocaleDateString('en-CA');
 const extraName = (r, k) => { const p = r.extraPrices && r.extraPrices[k]; return (p && typeof p === 'object' && (lang() === 'ar' ? (p.ar || p.en) : (p.en || p.ar))) || tr('bk.x.' + k); };
 
 function booking(r) {

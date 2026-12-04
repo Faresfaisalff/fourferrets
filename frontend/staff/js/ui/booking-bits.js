@@ -5,7 +5,7 @@
 import { html, render, $, $$ } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, L } from '../../../js/core/i18n.js';
-import { num, money, date, sep, rarr, count, plural, nights } from '../../../js/core/format.js';
+import { num, money, date, sep, rarr, count, plural, nights, today } from '../../../js/core/format.js';
 import { loadLists, values as listValues, options as listOptions } from '../../../js/core/lists.js';
 import { icon } from '../../../js/ui/icons.js';
 import { can, isAdmin } from '../core/perms.js';
@@ -13,7 +13,6 @@ import { extrasMoney, hotelNamesOf, travExtras, bookingXInfo } from '../core/boo
 import { openDialog } from './dialog.js';
 import { busy, showError, toast } from './feedback.js';
 
-const today = () => new Date().toLocaleDateString('en-CA');
 const RS = { confirmed: ['reservation.confirmed', 'is-green'], rejected: ['reservation.rejected', 'is-grey'], pending: ['reservation.pending', 'is-gold'] };
 export const bookingTag = (st) => { const [k, c] = RS[st] || RS.pending; return html`<span class="sx-tag ${c}">${tr(k)}</span>`; };
 const at = (u) => html`<bdi dir="ltr">@${u}</bdi>`;

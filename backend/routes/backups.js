@@ -6,7 +6,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { DIR, NAME_RX, listBackups, runBackup } = require('../lib/backup');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 router.use(requireAuth, requirePower('backups'));
 
 router.get('/', (req, res) => res.json({ backups: listBackups(), everyDays: 7, keep: 8 }));

@@ -24,7 +24,7 @@ const { normalizePhone } = require('../lib/contractCalc');
 const { receiptUsedBy } = require('../lib/receipts');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Date().toLocaleDateString('en-CA');
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -111,15 +111,16 @@ function missingDocs(o) {
   return missing;
 }
 
-/** An application as sent to the browser. Hides ID numbers unless allowed. */
-function view(a, { showIds = true, staff = true } = {}) {
+/** An application as sent to the browser. Hides ID numbers and phones unless allowed. */
+// staff views hide phones unless the caller passes showPhonesFor(req); a client sees their own
+function view(a, { showIds = true, staff = true, showPhones = !staff } = {}) {
   const o = a.toObject ? a.toObject() : { ...a };
   const due = r2(dueOf(o));
   const out = {
     ...o,
     documents: docList(o),
     docsMissing: missingDocs(o),
-    applicants: (o.applicants || []).map((p) => ({ ...p, idNumber: showIds ? p.idNumber : mask(p.idNumber) })),
+    applicants: (o.applicants || []).map((p) => ({ ...p, idNumber: showIds ? p.idNumber : mask(p.idNumber), phone: showPhones ? p.phone : '' })),
     due, paid: r2(o.paid), remaining: r2(Math.max(0, due - (o.paid || 0)))
   };
   // ID fingerprints are only for lookups inside the server.
@@ -303,6 +304,8 @@ const staffOnly = wrap(async (req, res, next) => {
 });
 const needHajj = (req, res, next) => (req.perms.admin || req.perms.hajj ? next() : res.status(403).json({ error: 'Your department cannot change Hajj applications.' }));
 const showIdsFor = (req) => req.perms.admin || req.perms.sections.includes('idNumber');
+// phones are client details: shown (and searchable) for those given the client section
+const showPhonesFor = (req) => req.perms.admin || req.perms.sections.includes('client');
 
 // GET /api/hajj/seasons → every season with counts (staff)
 router.get('/seasons', requireAuth, staffOnly, wrap(async (req, res) => {
@@ -387,13 +390,13 @@ router.get('/applications', requireAuth, staffOnly, wrap(async (req, res) => {
   const q = text(req.query.q, 60).toLowerCase();
   if (q) {
     const digits = q.replace(/\D/g, '');
-    const canIds = showIdsFor(req), canPhones = req.perms.admin || req.perms.sections.includes('client');
+    const canIds = showIdsFor(req), canPhones = showPhonesFor(req);
     list = list.filter((a) => [a.appNo, a.contractNo, a.username, ...a.applicants.map((p) => p.name)].some((v) => v && String(v).toLowerCase().includes(q))
       // phones and ID numbers are searched only by people who may see them
       || (digits.length >= 4 && a.applicants.some((p) => (canPhones && (p.phone || '').includes(digits)) || (canIds && (p.idNumber || '').endsWith(digits)))));
   }
   const showIds = showIdsFor(req);
-  const rows = list.map((a) => view(a, { showIds }));
+  const rows = list.map((a) => view(a, { showIds, showPhones: showPhonesFor(req) }));
   const live = rows.filter((a) => a.status !== 'cancelled');
   const sum = (arr, k) => r2(arr.reduce((s, a) => s + (a[k] || 0), 0));
   res.json({
@@ -417,7 +420,7 @@ router.get('/applications', requireAuth, staffOnly, wrap(async (req, res) => {
 router.post('/applications', requireAuth, staffOnly, needHajj, wrap(async (req, res) => {
   const out = await createApplication({ body: req.body, user: req.user, source: 'staff', allowClosed: req.perms.admin, perms: req.perms });
   if (out.status === 201) hajjNotify(out.body, 'hajjRegistered');
-  res.status(out.status).json(out.status === 201 ? view(out.body, { showIds: showIdsFor(req) }) : out.body);
+  res.status(out.status).json(out.status === 201 ? view(out.body, { showIds: showIdsFor(req), showPhones: showPhonesFor(req) }) : out.body);
 }));
 
 // PATCH /api/hajj/applications/:id { action: 'won'|'lost'|'reopen'|'cancel', reason }
@@ -470,7 +473,7 @@ router.patch('/applications/:id', requireAuth, staffOnly, needHajj, wrap(async (
   } else {
     return res.status(400).json({ error: 'Unknown action.' });
   }
-  res.json(view(await HajjApplication.findById(a._id), { showIds: showIdsFor(req) }));
+  res.json(view(await HajjApplication.findById(a._id), { showIds: showIdsFor(req), showPhones: showPhonesFor(req) }));
 }));
 
 // POST /api/hajj/seasons/:id/draw { places, others: 'lost'|'keep' } - Admin.
@@ -546,7 +549,7 @@ router.post('/applications/:id/payments', requireAuth, staffOnly, canPay, wrap(a
   ).lean();
   if (!updated) return res.status(409).json({ error: 'The application changed meanwhile. Please try again.' });
   hajjNotify(updated, 'hajjPayment', { amount, id: updated.payments[updated.payments.length - 1]._id });
-  res.status(201).json(view(updated, { showIds: showIdsFor(req) }));
+  res.status(201).json(view(updated, { showIds: showIdsFor(req), showPhones: showPhonesFor(req) }));
 }));
 
 router.delete('/applications/:id/payments/:pid', requireAuth, requirePower('deletePayments'), wrap(async (req, res) => {
@@ -555,8 +558,9 @@ router.delete('/applications/:id/payments/:pid', requireAuth, requirePower('dele
   const p = a && a.payments.find((x) => String(x._id) === req.params.pid);
   if (!p) return res.status(404).json({ error: 'Payment not found.' });
   const updated = await HajjApplication.findOneAndUpdate({ _id: a._id, 'payments._id': p._id }, { $pull: { payments: { _id: p._id } }, $inc: { paid: -p.amount } }, { new: true }).lean();
+  if (!updated) return res.status(409).json({ error: 'This payment was already removed.' }); // removed by someone else meanwhile
   if (updated.paid < 0.005) { await HajjApplication.updateOne({ _id: a._id }, { $set: { paid: 0 } }); updated.paid = 0; }
-  res.json(view(updated, { showIds: showIdsFor(req) }));
+  res.json(view(updated, { showIds: showIdsFor(req), showPhones: showPhonesFor(req) }));
 }));
 
 /* ---------------- ID papers (private files) ----------------

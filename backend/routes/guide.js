@@ -9,7 +9,7 @@ const { requireAuth } = require('../middleware/auth');
 const { requirePower, contractPermsFor } = require('../lib/permissions');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const canEdit = requirePower('schedule', 'tripUpdates');
 const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const CITIES = ['makkah', 'madinah', 'both'], CATS = ['visit', 'restaurant', 'hospital', 'shopping', 'transport', 'emergency'];

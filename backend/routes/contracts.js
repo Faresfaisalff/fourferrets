@@ -16,7 +16,7 @@ const { contractPermsFor, isOwnContract, visibleSections, redactContract, redact
 const router = express.Router();
 
 // Express 4 doesn't catch errors from async handlers on its own.
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap, escapeRegex } = require('../lib/http');
 
 // Who can do what is set per department by the Admin (lib/permissions.js, Staff tab).
 // Admin always has full access. Import, export, linking and the money summary stay Admin-only.
@@ -48,7 +48,6 @@ const upload = multer({
 // One collator for all sorting (making a new one per comparison is very slow on 15,000 rows).
 const COLLATOR = new Intl.Collator('ar', { numeric: true });
 
-const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Arabic letters that are often written interchangeably in names.
 const ARABIC_VARIANTS = [
@@ -620,6 +619,12 @@ router.get('/:contractNo', wrap(async (req, res) => {
   });
 }));
 
+/** A contract as this employee may see it (hidden sections removed), with what they may do on it. */
+const contractReply = (req, c) => {
+  const sections = visibleSections(req.perms, req.user, c);
+  return { ...redactContract(toStaffView(c), sections), visibleSections: sections, permissions: permissionsFor(req.user, c, req.perms) };
+};
+
 // Fields staff may edit by hand. Keys are dotted paths; values convert the input.
 // '' clears a field; undefined means "invalid".
 const toNum = (v) => (v === '' || v === null ? '' : v === undefined ? undefined : Number(v));
@@ -671,7 +676,7 @@ router.put('/:contractNo', wrap(async (req, res) => {
   if (Object.keys($unset).length) update.$unset = $unset;
   const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, update, { new: true, runValidators: true }).lean();
   if (!c) return res.status(404).json({ error: 'Contract not found.' });
-  res.json(toStaffView(c));
+  res.json(contractReply(req, c)); // only the sections this employee may see
 }));
 
 /* ---------------- money received on the website (deposit, installments, extensions) ---------------- */
@@ -687,10 +692,6 @@ async function payableContract(req) {
   if (!c || (!req.perms.read && !isOwnContract(req.user, c))) return { status: 404, error: 'Contract not found.' };
   return { c };
 }
-const contractReply = (req, c) => {
-  const sections = visibleSections(req.perms, req.user, c);
-  return { ...redactContract(toStaffView(c), sections), visibleSections: sections, permissions: permissionsFor(req.user, c, req.perms) };
-};
 
 // POST /api/contracts/:contractNo/payments { kind: 'deposit'|'installment', amount, date, method, receiptNo, note }
 router.post('/:contractNo/payments', wrap(async (req, res) => {

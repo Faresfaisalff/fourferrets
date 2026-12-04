@@ -6,7 +6,7 @@
 import { html, render, $, $$ } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, L } from '../../../js/core/i18n.js';
-import { num, int, money, date, sep, rarr, count, plural } from '../../../js/core/format.js';
+import { num, int, money, date, sep, rarr, count, plural, today } from '../../../js/core/format.js';
 import { loadLists, options as listOptions } from '../../../js/core/lists.js';
 import { icon } from '../../../js/ui/icons.js';
 import { upload as uploadPaper, uploadAll, view as viewPaper, okSize, ACCEPT } from '../../../js/ui/papers.js';
@@ -18,7 +18,6 @@ import { waBtn, WA } from '../ui/wa.js';
 import { printReceipt } from '../ui/print.js';
 import { enterSection, enterItems, countNow, flash } from '../motion/staff-motion.js';
 
-const today = () => new Date().toLocaleDateString('en-CA');
 const pkgName = (p) => (p && (L(p.name || p) || (p.name ? p.name.en || p.name.ar : ''))) || '—';
 const age = (d) => (d ? Math.floor((Date.now() - new Date(d + 'T00:00:00')) / 31557600000) : '');
 const ST = { registered: 'is-gold', won: 'is-green', lost: 'is-grey', booked: 'is-blue', cancelled: 'is-red' };

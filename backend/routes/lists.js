@@ -3,7 +3,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { getLists, setList, resetList } = require('../lib/dropdowns');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 // GET /api/lists - every dropdown's options (labels only; used by the forms, also the public Hajj form).
 router.get('/', wrap(async (req, res) => {

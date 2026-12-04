@@ -11,7 +11,7 @@ const { contractPermsFor } = require('../lib/permissions');
 const docs = require('../lib/privateDocs');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const AREA = 'bookings';
 const KINDS = ['photo', 'passport'];
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -77,6 +77,8 @@ router.delete('/:id/:docId', wrap(async (req, res) => {
   const r = await bookingFor(req, req.params.id, 'edit');
   const d = r && (r.documents || []).find((x) => String(x._id) === req.params.docId);
   if (!d) return res.status(404).json({ error: 'File not found.' });
+  // the same rule as uploading: a client changes the papers only until the trip departs
+  if (req.user.role === 'client' && r.start < today()) return res.status(400).json({ error: 'This trip has already departed.' });
   r.documents = r.documents.filter((x) => String(x._id) !== req.params.docId);
   await r.save();
   docs.remove(AREA, r._id, d.file);

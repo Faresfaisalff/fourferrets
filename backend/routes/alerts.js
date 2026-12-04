@@ -17,7 +17,7 @@ const Reservation = require('../models/Reservation');
 const HajjApplication = require('../models/HajjApplication');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 const sinceOf = (v) => { const d = new Date(v); return isNaN(d) || d > new Date() ? new Date(Date.now() - WEEK) : d; };
 

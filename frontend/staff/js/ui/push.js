@@ -4,14 +4,12 @@
 import { html, render, $ } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
-import { IS_NATIVE } from '../../../js/core/session.js';
+import { IS_NATIVE, isIOS, installed } from '../../../js/core/session.js';
 import { sep } from '../../../js/core/format.js';
 import { icon } from '../../../js/ui/icons.js';
 import { bookingAlertsOn } from '../core/perms.js';
 import { busy } from './feedback.js';
 
-const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const supported = () => !IS_NATIVE && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const device = () => { const ua = navigator.userAgent;
   const os = /Android/.test(ua) ? 'Android' : isIOS() ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Device';

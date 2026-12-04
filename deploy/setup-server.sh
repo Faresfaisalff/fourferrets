@@ -36,6 +36,12 @@ sed -i 's/^  bindIp: .*/  bindIp: 127.0.0.1/' /etc/mongod.conf
 systemctl enable --now mongod
 sleep 5
 
+# Run again on a server that is already set up: keep the existing database logins (new passwords would
+# no longer match the database and the site could not reach its data). The lines below are not indented
+# on purpose: the database commands inside need their end marker at the start of a line.
+if [ -f /root/four-ferrets-db.env ]; then
+echo "== Database logins already set up (kept in /root/four-ferrets-db.env)"
+else
 DB_PASS=$(openssl rand -hex 24)
 ADMIN_PASS=$(openssl rand -hex 24)
 # The passwords go to mongosh through stdin, never on the command line (other programs can read
@@ -58,6 +64,7 @@ unset DB_PASS ADMIN_PASS
 # from now on the database asks for a password
 grep -q '^security:' /etc/mongod.conf || printf '\nsecurity:\n  authorization: enabled\n' >> /etc/mongod.conf
 systemctl restart mongod
+fi
 
 echo "== app user and folders"
 id fourferrets >/dev/null 2>&1 || useradd --system --create-home --shell /usr/sbin/nologin fourferrets

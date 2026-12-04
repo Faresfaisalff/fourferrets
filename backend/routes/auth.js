@@ -234,7 +234,7 @@ router.post('/logout', (req, res) => {
 const crypto = require('crypto');
 const { isConfigured, sendMail, siteUrl } = require('../lib/mailer');
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
-const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const { escapeRegex } = require('../lib/http');
 const RESET_MS = 60 * 60 * 1000;
 // At most 3 emails per address per hour (stops someone flooding a mailbox).
 const resetAsks = new Map();
@@ -279,13 +279,15 @@ router.post('/reset', async (req, res) => {
     const { token, password } = req.body || {};
     if (!token || !/^[a-f0-9]{64}$/.test(String(token))) return res.status(400).json({ error: 'This reset link is not valid.' });
     if (!isStrongPassword(password)) return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
-    const user = await User.findOne({ resetTokenHash: sha256(token), resetExpires: { $gt: new Date() } });
-    if (!user) return res.status(400).json({ error: 'This reset link has expired or was already used. Ask for a new one.' });
-    user.passwordHash = await bcrypt.hash(password, 10);
-    user.resetTokenHash = undefined;
-    user.resetExpires = undefined;
-    user.tokenVersion = (user.tokenVersion || 0) + 1; // every older login stops working
-    await user.save();
+    const gone = () => res.status(400).json({ error: 'This reset link has expired or was already used. Ask for a new one.' });
+    const valid = { resetTokenHash: sha256(token), resetExpires: { $gt: new Date() } };
+    if (!(await User.exists(valid))) return gone();
+    const passwordHash = await bcrypt.hash(password, 10);
+    // Use the link and set the password in one step: if the same link is sent twice at once, only one wins.
+    const user = await User.findOneAndUpdate(valid,
+      { $set: { passwordHash }, $unset: { resetTokenHash: 1, resetExpires: 1 }, $inc: { tokenVersion: 1 } }, // every older login stops working
+      { new: true });
+    if (!user) return gone();
     require('../middleware/auth').forgetEmployee(user.username);
     audit(req, 'password.reset', { by: '', target: user.username, detail: 'by email link' });
     res.json({ ok: true });

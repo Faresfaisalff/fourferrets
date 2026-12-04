@@ -1,0 +1,77 @@
+// The server's protection rules added after the backend review, checked through the real server.
+// Fake accounts, the fake trip and fake requests only (zz_e2e_*, ZZTEST E2E trip); clean-up removes them.
+const { test, expect } = require('@playwright/test');
+const { loginAs } = require('../support/login');
+const db = require('../support/db');
+
+test.describe.configure({ mode: 'serial' });
+test.afterAll(async () => { await db.setAccess(db.NOACCESS, {}); await db.disconnect(); });
+
+/** A call made by the page itself (the site's own request helper, with this login). */
+const call = (page, path, opts = {}) => page.evaluate(async ([p, o]) => {
+  const { api } = await import('/js/core/api.js');
+  try { return { ok: true, body: await api(p, o) }; } catch (e) { return { ok: false, status: e.status, error: e.message }; }
+}, [path, opts]);
+
+test('a database command word in a request is refused', async ({ page }) => {
+  await loginAs(page, db.CS);
+  await page.goto('/staff/');
+  const r = await call(page, '/contracts?status[$ne]=x');
+  expect(r.status).toBe(400);
+  expect((await call(page, '/contracts?status=active')).ok).toBe(true);       // a normal search still works
+});
+
+test('an employee who may only link accounts does not get the contract details', async ({ page }) => {
+  test.setTimeout(90000);
+  await db.setAccess(db.NOACCESS, { clients: true, link: true, read: false, sections: [] });
+  await page.waitForTimeout(16000);                                            // the server re-reads access every 15 s
+  await loginAs(page, db.NOACCESS);
+  await page.goto('/staff/');
+  const r = await call(page, '/clients/' + db.CLIENT);
+  expect(r.ok, JSON.stringify(r)).toBe(true);
+  const linked = r.body.contracts.find((c) => c.contractNo === db.CONTRACT);
+  expect(linked).toBeTruthy();
+  expect(linked.clientName).toBeTruthy();                                      // the name is always shown
+  expect(linked.balance).toBeUndefined();                                      // money only with the payments section
+  expect(linked.phones).toBeUndefined();                                       // phones only with the client section
+  expect(r.body.contract.purchasePrice).toBeUndefined();
+  expect(r.body.contract.client.phones).toBeUndefined();
+});
+
+test('trip seats must be a whole number from 0', async ({ page }) => {
+  await loginAs(page, db.CS);
+  await page.goto('/staff/');
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const r = await call(page, '/schedule', { method: 'POST', body: { destination: 'ZZTEST E2E bad seats', start: day(60), end: day(69), nights: 9, seats: -5 } });
+  expect(r.status).toBe(400);
+  expect(r.error).toMatch(/whole number/);
+});
+
+test('two people approving the same "more places" request at once add the seats only once', async ({ page }) => {
+  const { tripId } = require('../support/login').run();
+  await loginAs(page, db.CS);
+  await page.goto('/staff/');
+  const made = await call(page, '/place-requests', { method: 'POST', body: { scheduleId: tripId, kind: 'seats', places: 2 } });
+  expect(made.ok).toBe(true);
+  const before = await db.tripSeats();
+  const both = await page.evaluate(async (id) => {
+    const { api } = await import('/js/core/api.js');
+    const one = () => api('/place-requests/' + id, { method: 'PATCH', body: { action: 'approve', seats: 2 } }).then(() => 200, (e) => e.status);
+    return Promise.all([one(), one()]);
+  }, made.body._id);
+  // exactly one wins; the other is refused (400 if it arrives after, 409 if both raced)
+  expect(both.filter((x) => x === 200).length, JSON.stringify(both)).toBe(1);
+  expect([400, 409]).toContain(both.find((x) => x !== 200));
+  expect(await db.tripSeats()).toBe(before + 2);
+});
+
+test('a password-reset link works once, even when used twice at the same moment', async ({ page }) => {
+  const token = await db.makeResetLink();
+  await page.goto('/');
+  const both = await page.evaluate(async (t) => {
+    const { api } = await import('/js/core/api.js');
+    const one = (pw) => api('/auth/reset', { method: 'POST', body: { token: t, password: pw } }).then(() => 200, (e) => e.status);
+    return Promise.all([one('Zz!first-Pass9'), one('Zz!second-Pass9')]);
+  }, token);
+  expect(both.sort()).toEqual([200, 400]);
+});

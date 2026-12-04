@@ -9,7 +9,7 @@ const { loadAll, accessFor, saveAccess, removeAccess, normalize } = require('../
 
 const router = express.Router();
 const { audit } = require('../lib/audit'); // security log (Admin: Staff tab)
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 // Any account that isn't a client or the Admin is an employee ('staff', or an older role name).
 const EMPLOYEE = { role: { $nin: ['client', 'admin'] } };

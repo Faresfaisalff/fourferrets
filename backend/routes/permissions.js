@@ -4,7 +4,7 @@ const { SECTIONS, EXTRAS, contractPermsFor } = require('../lib/permissions');
 
 const router = express.Router();
 router.use(requireAuth);
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 // GET /api/permissions/me - what the logged-in user may do (any account).
 router.get('/me', wrap(async (req, res) => {

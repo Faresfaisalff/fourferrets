@@ -29,23 +29,30 @@ function singleFile(req, res, next) {
   });
 }
 
+/** The folder of one record's papers. Only known area names and database record numbers are accepted,
+ *  so a path can never lead outside the private folder. */
+function dirOf(area, recordId) {
+  if (!/^[a-z][a-z-]{0,30}$/.test(String(area)) || !/^[a-f0-9]{24}$/.test(String(recordId))) throw new Error('Bad document folder');
+  return path.join(ROOT, area, String(recordId));
+}
+
 /** Save an uploaded file. Returns { file, mime, size } or { error }. */
 async function save(area, recordId, uploaded) {
   if (!uploaded) return { error: 'Choose a file.' };
   const type = sniff(uploaded.buffer);
   if (!type) return { error: 'Upload a photo (JPG, PNG, WEBP) or a PDF.' };
-  const dir = path.join(ROOT, area, String(recordId));
+  const dir = dirOf(area, recordId);
   await fs.promises.mkdir(dir, { recursive: true });
   const file = crypto.randomBytes(16).toString('hex') + '.' + type.ext;
   await fs.promises.writeFile(path.join(dir, file), encBuffer(uploaded.buffer)); // saved encrypted
   return { file, mime: type.mime, size: uploaded.size };
 }
 
-const remove = (area, recordId, file) => fs.promises.unlink(path.join(ROOT, area, String(recordId), path.basename(file))).catch(() => {});
+const remove = (area, recordId, file) => { try { return fs.promises.unlink(path.join(dirOf(area, recordId), path.basename(file))).catch(() => {}); } catch (e) { return Promise.resolve(); } };
 
 /** Send a stored file privately (never cached, never guessed as another type). */
 function send(res, area, recordId, doc) {
-  const full = path.join(ROOT, area, String(recordId), path.basename(doc.file));
+  const full = path.join(dirOf(area, recordId), path.basename(doc.file));
   if (!fs.existsSync(full)) return res.status(404).json({ error: 'File not found.' });
   res.setHeader('Content-Type', doc.mime || 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');

@@ -4,7 +4,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { requirePower } = require('../lib/permissions');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // A trip as sent to the browser, with the nights it uses worked out.
@@ -35,6 +35,8 @@ function fieldsFrom(body) {
   if (nights !== 9 && nights !== 18) return { error: 'Choose the trip length: 9 or 18 nights.' };
   const back = new Date(start + 'T00:00:00Z'); back.setUTCDate(back.getUTCDate() + nights);
   if (end !== back.toISOString().slice(0, 10)) return { error: `The return date must be ${nights} nights after the departure date.` };
+  const seatCount = seats === undefined || seats === '' || seats === null ? 0 : Number(seats);
+  if (!Number.isInteger(seatCount) || seatCount < 0 || seatCount > 5000) return { error: 'Seats: a whole number from 0 to 5000.' };
   const hotelNights = (Number(body.makkah && body.makkah.nights) || 0) + (Number(body.madinah && body.madinah.nights) || 0);
   if (hotelNights > nights) return { error: `Makkah + Madinah nights (${hotelNights}) are more than the trip's ${nights} nights.` };
   const str = (v, max = 120) => String(v == null ? '' : v).trim().slice(0, max);
@@ -55,7 +57,7 @@ function fieldsFrom(body) {
       destination: typeof destination === 'object' ? destination : { en: destination, ar: destination },
       description: typeof description === 'object' ? description : { en: description || '', ar: description || '' },
       start, end,
-      seats: Number(seats) || 0,
+      seats: seatCount,
       tripNo: str(body.tripNo, 30) || undefined,
       airline: str(body.airline, 60) || undefined,
       flight: str(body.flight, 200) || undefined,

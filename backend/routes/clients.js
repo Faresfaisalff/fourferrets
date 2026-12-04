@@ -5,7 +5,7 @@ const Trip = require('../models/Trip');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { requirePower } = require('../lib/permissions');
 const { computeContract, toStaffView, normalizePhone } = require('../lib/contractCalc');
-const { contractPermsFor } = require('../lib/permissions');
+const { contractPermsFor, visibleSections, redactContract } = require('../lib/permissions');
 
 // Linking contracts here needs the 'link' power (Admin always; Managers if the Admin allows it).
 const canLink = async (req, res, next) => {
@@ -17,7 +17,7 @@ const canLink = async (req, res, next) => {
 
 const router = express.Router();
 // Errors in async routes go to the error handler (a JSON answer) instead of stopping the server.
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 // Everything in this file is staff-only (Admin or Manager).
 // Client accounts: the Admin and employees with the "clients" power.
@@ -32,7 +32,15 @@ router.get('/', wrap(async (req, res) => {
 }));
 
 // Short summary of a contract for the client page.
-function contractSummary(c) {
+// Which summary fields belong to which contract section (an employee sees only the sections given to them).
+const SUMMARY_SECTIONS = { client: ['phones'],  // the name is always shown (as everywhere in the contract rules)
+   payments: ['purchasePrice', 'paidPercent', 'balance'], nights: ['nightsBalance'] };
+function contractSummary(c, sections) {
+  const out = contractSummaryAll(c);
+  Object.entries(SUMMARY_SECTIONS).forEach(([sec, keys]) => { if (!sections.includes(sec)) keys.forEach((k) => delete out[k]); });
+  return out;
+}
+function contractSummaryAll(c) {
   const comp = computeContract(c);
   return {
     contractNo: c.contractNo,
@@ -57,7 +65,8 @@ router.get('/:username', wrap(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'Client not found.' });
 
   // Contracts are Admin / Customer Service only, so Managers get the client and trips without them.
-  if (!(await contractPermsFor(req.user)).link) {
+  const perms = await contractPermsFor(req.user);
+  if (!perms.link) {
     const trips = await Trip.find({ username }).sort({ start: 1 });
     return res.json({ user, trips });
   }
@@ -71,9 +80,10 @@ router.get('/:username', wrap(async (req, res) => {
 
   res.json({
     user,
-    contract: linked[0] ? toStaffView(linked[0]) : null,
-    contracts: linked.map(contractSummary),
-    suggestedContracts: suggested.map(contractSummary),
+    // only the contract sections this employee may see (linking alone doesn't open the whole contract)
+    contract: linked[0] ? redactContract(toStaffView(linked[0]), visibleSections(perms, req.user, linked[0])) : null,
+    contracts: linked.map((c) => contractSummary(c, visibleSections(perms, req.user, c))),
+    suggestedContracts: suggested.map((c) => contractSummary(c, visibleSections(perms, req.user, c))),
     trips
   });
 }));

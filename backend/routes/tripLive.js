@@ -10,7 +10,7 @@ const { requirePower } = require('../lib/permissions');
 const { statusLabel, travellersOf, sendUpdate } = require('../lib/tripUpdates');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 router.use(requireAuth, requirePower('schedule', 'tripUpdates'));
 
 const DAY = 86400000;

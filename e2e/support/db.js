@@ -18,7 +18,8 @@ const NOACCESS = 'zz_e2e_noaccess';   // an employee the Admin gave nothing
 const CS = 'zz_e2e_cs';               // Customer Service: books trips, approves requests, payments, every booking
 const TRIP = 'ZZTEST E2E trip';
 const SIGNUP = 'zz_e2e_signup';      // made by the sign-up test (a new person with no contract)
-const USERS = [CLIENT, STAFF, NOACCESS, CS, SIGNUP, 'zz_e2e_admin']; // (zz_e2e_admin: from an older run, cleaned up)
+const RESETUSER = 'zz_e2e_reset';    // made by the password-reset test
+const USERS = [CLIENT, STAFF, NOACCESS, CS, SIGNUP, RESETUSER, 'zz_e2e_admin']; // (zz_e2e_admin: from an older run, cleaned up)
 const CONTRACT_RX = /^ZZTEST-E2E-/;
 
 function guard() {
@@ -73,7 +74,8 @@ async function cleanup() {
     trips: (await Schedule.deleteMany({ 'destination.en': TRIP })).deletedCount,
     contracts: (await Contract.deleteMany({ contractNo: CONTRACT_RX })).deletedCount,
     users: (await User.deleteMany({ username: { $in: USERS } })).deletedCount,
-    contractRequests: (await model('ContractRequest').deleteMany({ username: { $in: USERS } })).deletedCount
+    contractRequests: (await model('ContractRequest').deleteMany({ username: { $in: USERS } })).deletedCount,
+    placeRequests: (await model('PlaceRequest').deleteMany({ requestedBy: { $in: USERS } })).deletedCount
   };
   for (const u of USERS) await removeAccess(u);
   try { out.logLines = (await model('AuditLog').deleteMany({ $or: [{ by: { $in: USERS } }, { target: { $in: USERS } }] })).deletedCount; } catch (e) { /* no log yet */ }
@@ -98,8 +100,25 @@ async function makeBooking(tripId) {
   if (out.status !== 201) throw new Error('Test booking not made: ' + JSON.stringify(out.body));
 }
 
+/** Give a fake employee exactly this access (the tests that check what an employee may see). */
+async function setAccess(username, access) {
+  if (!/^zz_e2e_/.test(username)) throw new Error('Only fake accounts');
+  await connect();
+  await require(path.join(BE, 'lib', 'permissions')).saveAccess(username, access, 'e2e');
+}
+/** A fake account with a valid password-reset link (as if the email had been sent); returns the link's token. */
+async function makeResetLink() {
+  await connect();
+  const token = crypto.randomBytes(32).toString('hex');
+  const hash = crypto.createHash('sha256').update(token).digest('hex');
+  await model('User').deleteMany({ username: RESETUSER });
+  await model('User').create({ username: RESETUSER, role: 'client', name: 'ZZ E2E Reset', fromContract: true, passwordHash: await bcrypt.hash(newPassword(), 10), resetTokenHash: hash, resetExpires: new Date(Date.now() + 3600e3) });
+  return token;
+}
+async function tripSeats() { await connect(); const t = await model('Schedule').findOne({ 'destination.en': TRIP }).lean(); return t && t.seats; }
+
 /** Read-only checks used by the tests. */
 async function contractNow() { await connect(); const c = await model('Contract').findOne({ contractNo: CONTRACT }); return c && c.toObject(); } // not lean: client data is decrypted on load
 async function bookingsNow() { await connect(); return model('Reservation').find({ contractNo: CONTRACT }).lean(); }
 
-module.exports = { CONTRACT, CLIENT, STAFF, NOACCESS, CS, SIGNUP, TRIP, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };
+module.exports = { CONTRACT, CLIENT, STAFF, NOACCESS, CS, SIGNUP, RESETUSER, TRIP, setAccess, makeResetLink, tripSeats, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };

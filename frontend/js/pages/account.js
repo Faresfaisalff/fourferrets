@@ -5,7 +5,7 @@ import { html, render, $, $$ } from '../core/html.js';
 import { tr, L, lang } from '../core/i18n.js';
 import { num, money, date, hijri, plural, count, daysUntil, sep } from '../core/format.js';
 import { api, FILES_BASE } from '../core/api.js';
-import { getUser, setAuth, getToken, clearAuth, IS_NATIVE } from '../core/session.js';
+import { getUser, setAuth, getToken, clearAuth, IS_NATIVE, isIOS, installed } from '../core/session.js';
 import { clientOnly, logout, strongPassword } from '../core/auth.js';
 import { icon } from '../ui/icons.js';
 import { page, revealBlocks, shake, reduced } from '../motion/motion.js';
@@ -231,8 +231,6 @@ function tripNowPage() {
 }
 
 /* ---------------- notifications on this device ---------------- */
-const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushOk = () => !IS_NATIVE && window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 async function pushState() {
   if (!window.isSecureContext) return 'needHttps';

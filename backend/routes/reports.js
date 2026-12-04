@@ -20,7 +20,7 @@ const { allContracts } = require('../lib/contractCache');
 
 const { roomsIn } = require('../lib/bookingCore');
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const MAX_ROWS = 5000;

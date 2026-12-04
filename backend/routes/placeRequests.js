@@ -14,7 +14,7 @@ const Contract = require('../models/Contract');
 const { clientNameOf } = require('../lib/bookingCore');
 
 const router = express.Router();
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 const isId = (v) => mongoose.isValidObjectId(v);
 const text = (v, n) => String(v || '').trim().slice(0, n);
 const push = () => require('../lib/push');
@@ -72,11 +72,17 @@ router.patch('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res
   if (!r) return res.status(404).json({ error: 'Request not found.' });
   if (r.status !== 'open') return res.status(400).json({ error: 'This request was already answered.' });
   const b = req.body || {};
+  if (!['approve', 'decline'].includes(b.action)) return res.status(400).json({ error: 'Approve or decline.' });
+  const seats = parseInt(b.seats, 10);
+  if (b.action === 'approve' && !(seats >= 1 && seats <= 100)) return res.status(400).json({ error: 'Seats to add must be from 1 to 100.', field: 'seats' });
+  // Claim the request first: if two people answer it at the same moment, only one adds the seats.
+  const claimed = await PlaceRequest.findOneAndUpdate({ _id: r._id, status: 'open' }, { $set: { status: b.action === 'approve' ? 'done' : 'declined' } });
+  if (!claimed) return res.status(409).json({ error: 'This request was already answered.' });
+  try {
   if (b.action === 'approve') {
-    const seats = parseInt(b.seats, 10);
-    if (!(seats >= 1 && seats <= 100)) return res.status(400).json({ error: 'Seats to add must be from 1 to 100.', field: 'seats' });
     const trip = await Schedule.findByIdAndUpdate(r.scheduleId, { $inc: { seats } }, { new: true }).lean();
-    if (!trip) return res.status(404).json({ error: 'Trip not found.' });
+    if (!trip) { await PlaceRequest.updateOne({ _id: r._id }, { $set: { status: 'open' } }); return res.status(404).json({ error: 'Trip not found.' }); }
+    r.seatsAdded = seats; // known now, so a failure below can take them back
     if (r.kind === 'room') {
       // A new empty shared room on the trip (next number), ready for the client.
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -89,15 +95,19 @@ router.patch('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res
         } catch (e) { if (e.code !== 11000) throw e; }
       }
     }
-    r.status = 'done'; r.seatsAdded = seats;
-  } else if (b.action === 'decline') {
-    r.status = 'declined';
+    r.status = 'done';
   } else {
-    return res.status(400).json({ error: 'Approve or decline.' });
+    r.status = 'declined';
   }
   r.reply = text(b.reply, 300) || undefined;
   r.decidedBy = req.user.username; r.decidedAt = new Date();
   await r.save();
+  } catch (e) {
+    // something failed half way: take the added seats back and reopen the request, so it can be answered again
+    if (r.seatsAdded) await Schedule.updateOne({ _id: r.scheduleId }, { $inc: { seats: -r.seatsAdded } }).catch(() => {});
+    await PlaceRequest.updateOne({ _id: r._id }, { $set: { status: 'open' }, $unset: { seatsAdded: 1, roomNumber: 1 } }).catch(() => {});
+    throw e;
+  }
   // Tell the employee who asked.
   push().sendToUsers([r.requestedBy], (lang) => ({
     title: r.status === 'done' ? (lang === 'en' ? 'Your request was approved ✓' : 'تمت الموافقة على طلبك ✓') : (lang === 'en' ? 'Your request was declined' : 'تم رفض طلبك'),

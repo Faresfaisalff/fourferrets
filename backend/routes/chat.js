@@ -6,7 +6,7 @@ const { requirePower } = require('../lib/permissions');
 
 const router = express.Router();
 // Errors in async routes go to the error handler (a JSON answer) instead of stopping the server.
-const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const { wrap } = require('../lib/http');
 
 // Customer Service handles the chats day-to-day; Admin can also view them
 // for oversight. Managers are not included — this isn't their job.

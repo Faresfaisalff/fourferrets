@@ -10,6 +10,9 @@ export const API_BASE = IS_NATIVE ? String(window.FF_APP_SERVER || 'https://four
 export const FILES_BASE = API_BASE.replace(/\/api$/, '');
 
 /** GET/POST/PUT/PATCH/DELETE to /api. Returns the JSON answer; throws an Error with .status/.data/.field. */
+/** The address of an uploaded public picture: uploadUrl('trips', 'abc.jpg'). */
+export const uploadUrl = (area, file) => `${FILES_BASE}/uploads/${area}/${encodeURIComponent(file)}`;
+
 export async function api(path, { method = 'GET', body, headers = {} } = {}) {
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   const h = { ...headers };

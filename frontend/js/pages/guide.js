@@ -4,7 +4,7 @@
 import { html, render, $$ } from '../core/html.js';
 import { tr, L, lang } from '../core/i18n.js';
 import { num, sep } from '../core/format.js';
-import { api, FILES_BASE } from '../core/api.js';
+import { api, uploadUrl } from '../core/api.js';
 import { getUser, isStaff, IS_NATIVE } from '../core/session.js';
 import { toStaff } from '../core/auth.js';
 import { icon } from '../ui/icons.js';
@@ -13,7 +13,7 @@ import { page, revealHeads, revealBlocks } from '../motion/motion.js';
 const CATS = ['visit', 'restaurant', 'hospital', 'shopping', 'transport'];
 const CAT_ICON = { visit: 'landmark', restaurant: 'home', hospital: 'shield', shopping: 'card', transport: 'plane', emergency: 'phone' };
 const CENTER = { makkah: { lat: 21.4225, lng: 39.8262 }, madinah: { lat: 24.4672, lng: 39.6111 } };
-const pic = (file) => `${FILES_BASE}/uploads/guide/${encodeURIComponent(file)}`;
+const pic = (file) => uploadUrl('guide', file);
 const name = (p) => (lang() === 'ar' ? (p.name.ar || p.name.en) : (p.name.en || p.name.ar)) || '';
 const about = (p) => (p.about ? (lang() === 'ar' ? (p.about.ar || p.about.en) : (p.about.en || p.about.ar)) : '') || '';
 const branchLabel = (b) => (lang() === 'ar' ? (b.label.ar || b.label.en) : (b.label.en || b.label.ar)) || '';

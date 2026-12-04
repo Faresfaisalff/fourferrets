@@ -2,9 +2,8 @@
 // (frontend/staff/js/app.js@before-staff-switch initNativeApp): status bar colour, the launch screen hidden, the Android back button
 // (close what is open first, then go back, then leave the app), and a bar while there is no internet.
 import { tr } from '../../../js/core/i18n.js';
-import { IS_NATIVE } from '../../../js/core/session.js';
+import { IS_NATIVE, plugin } from '../../../js/core/session.js';
 
-const plugin = (name) => (IS_NATIVE && window.Capacitor.Plugins ? window.Capacitor.Plugins[name] : null);
 
 export function initNative() {
   if (!IS_NATIVE) return;
