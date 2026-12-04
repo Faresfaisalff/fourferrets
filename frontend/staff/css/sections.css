@@ -42,7 +42,17 @@
 
 /* clients */
 .cl-cols{display:grid; grid-template-columns:minmax(240px, 320px) minmax(0,1fr); gap:var(--s4); align-items:start;}
-@media (max-width:900px){ .cl-cols{grid-template-columns:1fr;} }
+@media (max-width:900px){
+  /* phone: the list and the open client take turns, so a tapped client is never hidden below the list */
+  .cl-cols{grid-template-columns:1fr;}
+  .cl-cols .cl-list{position:static; max-height:none;}
+  .cl-cols.has-open .cl-list, .cl-cols:not(.has-open) .cl-detail{display:none;}
+}
+.cl-back{display:none; align-items:center; gap:var(--s2); margin-block-end:var(--s3); font-weight:600; color:var(--text-2); text-decoration:none; min-height:44px;}
+.cl-back .ico{width:18px; height:18px; transform:scaleX(-1);}
+html[dir="rtl"] .cl-back .ico{transform:none;}
+@media (max-width:900px){ .cl-back{display:inline-flex;} }
+.cl-more{margin:0 0 var(--s2);}
 .cl-list{display:grid; gap:var(--s2); padding:var(--s3); position:sticky; top:calc(var(--top-h) + var(--s3)); max-height:calc(100vh - var(--top-h) - 48px); overflow:auto;}
 .cl-list .sx-search-box{border:1px solid var(--line-strong); border-radius:var(--r-sm); background:#fff;}
 .cl-row{display:grid; padding:var(--s2) var(--s3); border-radius:var(--r-sm); text-decoration:none; color:var(--text); transition:background .15s;}
@@ -58,7 +68,13 @@
 
 /* conversations */
 .ch-cols{display:grid; grid-template-columns:minmax(240px, 320px) minmax(0,1fr); gap:var(--s4); min-height:60vh;}
-@media (max-width:900px){ .ch-cols{grid-template-columns:1fr;} }
+@media (max-width:900px){
+  /* phone: the list and the open conversation take turns (as in Client users) */
+  .ch-cols{grid-template-columns:1fr;}
+  .ch-cols .ch-list{max-height:none;}
+  .ch-cols.has-open .ch-list, .ch-cols:not(.has-open) .ch-thread{display:none;}
+  .ch-thread .cl-back{display:inline-flex;}
+}
 .ch-list{padding:var(--s2); display:grid; gap:2px; align-content:start; max-height:70vh; overflow:auto;}
 .ch-row{display:grid; gap:2px; padding:var(--s2) var(--s3); border-radius:var(--r-sm); text-decoration:none; color:var(--text); transition:background .15s;}
 .ch-row:hover, .ch-row:focus-visible{background:var(--sx-hover); outline:none;}

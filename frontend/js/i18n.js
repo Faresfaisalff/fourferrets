@@ -2044,7 +2044,7 @@ Object.assign(STRINGS.en, {
   'sx.tr.departures': 'Departures', 'sx.tr.deleted': 'Trip removed', 'sx.tr.placesAdded': 'Places added', 'sx.tr.declined': 'Request declined',
   'sx.tr.deleteConfirm': 'Remove the trip {t}? Its bookings are cancelled with it. This can\'t be undone.',
   'sx.tl.empty': 'Choose a status or write a message first', 'sx.tl.scheduledN': '{n} planned|{n} planned',
-  'sx.cl.search': 'Search by name or username', 'sx.cl.pick': 'Choose a client from the list to see their account', 'sx.cl.linked': 'Contract linked',
+  'sx.cl.search': 'Search by name or username', 'sx.cl.pick': 'Choose a client from the list to see their account', 'sx.cl.back': 'All client users', 'sx.ch.back': 'All conversations', 'sx.cl.more': 'Showing {n} of {t}. Search to find the others', 'sx.cl.linked': 'Contract linked',
   'sx.cl.tripDel': 'Remove this trip from the client\'s account?',
   'sx.ch.waiting': 'Waiting', 'sx.ch.send': 'Send', 'sx.ch.none': 'No messages yet', 'sx.hj.paperSaved': 'Paper saved'
 });
@@ -2052,7 +2052,7 @@ Object.assign(STRINGS.ar, {
   'sx.tr.departures': 'الرحلات', 'sx.tr.deleted': 'تم حذف الرحلة', 'sx.tr.placesAdded': 'تمت إضافة الأماكن', 'sx.tr.declined': 'تم رفض الطلب',
   'sx.tr.deleteConfirm': 'حذف الرحلة {t}؟ تُلغى حجوزاتها معها. لا يمكن التراجع.',
   'sx.tl.empty': 'اختر حالة أو اكتب رسالة أولًا', 'sx.tl.scheduledN': 'مجدولة واحدة|مجدولتان|{n} مجدولة|{n} مجدولة|{n} مجدولة',
-  'sx.cl.search': 'ابحث بالاسم أو اسم المستخدم', 'sx.cl.pick': 'اختر عميلًا من القائمة لترى حسابه', 'sx.cl.linked': 'تم ربط العقد',
+  'sx.cl.search': 'ابحث بالاسم أو اسم المستخدم', 'sx.cl.pick': 'اختر عميلًا من القائمة لترى حسابه', 'sx.cl.back': 'كل مستخدمي العملاء', 'sx.ch.back': 'كل المحادثات', 'sx.cl.more': 'يظهر {n} من {t}. ابحث للوصول إلى الباقي', 'sx.cl.linked': 'تم ربط العقد',
   'sx.cl.tripDel': 'حذف هذه الرحلة من حساب العميل؟',
   'sx.ch.waiting': 'في الانتظار', 'sx.ch.send': 'إرسال', 'sx.ch.none': 'لا توجد رسائل بعد', 'sx.hj.paperSaved': 'تم حفظ الورقة'
 });

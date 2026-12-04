@@ -11,24 +11,29 @@ import { enterSection, enterItems } from '../motion/staff-motion.js';
 
 export const stay = true;
 let main = null, ac = null, cur = null, convos = [], msgs = [], timer = null, lseq = 0, tseq = 0, alive = false;
+/** On a phone the list and the open conversation take turns (one column): mark which one shows. */
+const sides = () => { const c = main && $('.ch-cols', main); if (c) c.classList.toggle('has-open', !!cur); };
 
 export function mount(el, { params }) {
   main = el; ac = new AbortController(); cur = params.user || null; alive = true; convos = []; msgs = [];
   render(main, html`<div class="sx-page"><header class="sx-head"><h1>${tr('support.conversations')}</h1></header>
     <div class="ch-cols"><aside class="sx-card ch-list" data-ch-list aria-label="${tr('support.conversations')}"></aside>
-      <section class="sx-card ch-thread" aria-live="polite"><h2 class="sx-h2" data-ch-title>${tr('support.selectConvo')}</h2><div class="ch-msgs" data-ch-msgs></div>
+      <section class="sx-card ch-thread" aria-live="polite"><a class="cl-back" href="#/chat">${icon('arrow', { dir: true })} ${tr('sx.ch.back')}</a><h2 class="sx-h2" data-ch-title>${tr('support.selectConvo')}</h2><div class="ch-msgs" data-ch-msgs></div>
         <form class="ch-form" data-ch-form ${cur ? '' : html`hidden`} novalidate><label class="sr-only" for="chIn">${tr('dash.chatPlaceholder')}</label>
           <textarea id="chIn" name="text" rows="2" maxlength="1000" dir="auto" placeholder="${tr('dash.chatPlaceholder')}" required></textarea>
           <button type="submit" class="btn btn--primary">${tr('sx.ch.send')}</button><p class="form-msg" data-msg></p></form></section></div></div>`);
   enterSection(main);
-  loadList(true); loadThread(true);
+  sides(); loadList(true); loadThread(true);
   wire();
   timer = setInterval(() => { if (!document.hidden) { loadList(false); if (cur) loadThread(false); } }, 6000);
   const onLang = () => { drawList(); drawThread(false); };
   window.addEventListener('ff:lang', onLang);
   return () => { alive = false; ac.abort(); clearInterval(timer); window.removeEventListener('ff:lang', onLang); };
 }
-export function update({ params }) { cur = params.user || null; msgs = []; drawList(); $('[data-ch-form]', main).hidden = !cur; loadThread(true); }
+export function update({ params }) {
+  cur = params.user || null; msgs = []; sides(); drawList(); $('[data-ch-form]', main).hidden = !cur; loadThread(true);
+  if (cur && matchMedia('(max-width:900px)').matches) window.scrollTo(0, 0); // the conversation starts at its top
+}
 
 async function loadList(first) {
   const my = ++lseq;

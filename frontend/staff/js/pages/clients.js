@@ -14,6 +14,9 @@ import { enterSection, enterItems, flash } from '../motion/staff-motion.js';
 
 export const stay = true;
 let main = null, ac = null, list = [], cur = null, q = '', dseq = 0, timer = null;
+const SHOW = 200; // rows drawn at once (there are thousands of client accounts): search finds the rest
+/** On a phone the list and the open client take turns (one column): mark which one shows. */
+const sides = () => { const c = main && $('.cl-cols', main); if (c) c.classList.toggle('has-open', !!cur); };
 
 export function mount(el, { params }) {
   main = el; ac = new AbortController(); cur = params.id || null; q = '';
@@ -21,13 +24,16 @@ export function mount(el, { params }) {
     <div class="cl-cols"><aside class="sx-card cl-list"><span class="sx-search-box">${icon('search')}<label class="sr-only" for="clQ">${tr('sx.cl.search')}</label><input id="clQ" type="search" placeholder="${tr('sx.cl.search')}" data-cl-q></span>
       <div data-cl-list></div></aside><section class="cl-detail" data-cl-detail aria-live="polite"></section></div></div>`);
   enterSection(main);
-  loadList(); detail();
+  sides(); loadList(); detail();
   wire();
   const onLang = () => { drawList(); detail(); };
   window.addEventListener('ff:lang', onLang);
   return () => { ac.abort(); clearTimeout(timer); window.removeEventListener('ff:lang', onLang); };
 }
-export function update({ params }) { cur = params.id || null; drawList(); detail(); }
+export function update({ params }) {
+  cur = params.id || null; sides(); drawList(); detail();
+  if (cur && matchMedia('(max-width:900px)').matches) window.scrollTo(0, 0); // the client's page starts at its top
+}
 
 async function loadList() {
   const box = $('[data-cl-list]', main);
@@ -38,8 +44,8 @@ function drawList() {
   const box = main && $('[data-cl-list]', main);
   if (!box) return;
   const ql = q.toLowerCase();
-  const rows = list.filter((c) => !ql || `${c.name} ${c.username}`.toLowerCase().includes(ql));
-  render(box, rows.length ? html`${rows.map((c) => html`<a class="cl-row ${cur === c.username ? 'is-on' : ''}" href="#/clients/${encodeURIComponent(c.username)}" data-key="${c.username}" ${cur === c.username ? html`aria-current="true"` : ''}>
+  const all = list.filter((c) => !ql || `${c.name} ${c.username}`.toLowerCase().includes(ql)), rows = all.slice(0, SHOW);
+  render(box, rows.length ? html`${all.length > rows.length ? html`<p class="hint cl-more">${tr('sx.cl.more').replace('{n}', num(rows.length)).replace('{t}', num(all.length))}</p>` : ''}${rows.map((c) => html`<a class="cl-row ${cur === c.username ? 'is-on' : ''}" href="#/clients/${encodeURIComponent(c.username)}" data-key="${c.username}" ${cur === c.username ? html`aria-current="true"` : ''}>
       <b><bdi>${c.name}</bdi></b><small class="sx-muted" dir="ltr">@${c.username}</small></a>`)}`
     : html`<p class="hint">${tr(list.length ? 'sx.noResults' : 'admin.noClients')}</p>`);
 }
@@ -55,7 +61,7 @@ async function detail() {
   const crow = (c, suggested) => html`<div class="cl-contract" data-key="${c.contractNo}"><div><a class="sx-mono" href="#/contracts/${encodeURIComponent(c.contractNo)}">${num(c.contractNo)}</a>
       <span class="sx-muted">${c.clientName || ''}${sep()}${c.office || '—'}${sep()}${money(c.balance)}</span> ${statusBadge(c.status)}</div>
     ${suggested ? html`<button type="button" class="btn btn--line" data-link="${c.contractNo}">${tr('admin.linkBtn')}</button>` : html`<button type="button" class="btn btn--quiet" data-unlink="${c.contractNo}">${tr('admin.unlink')}</button>`}</div>`;
-  render(box, html`<article class="sx-card cl-card"><header class="cl-head">${u ? photoBox(u.username, u.name) : ''}<div><h2>${u ? u.name : who}</h2><p class="sx-muted" dir="ltr">@${who}</p>
+  render(box, html`<a class="cl-back" href="#/clients">${icon('arrow', { dir: true })} ${tr('sx.cl.back')}</a><article class="sx-card cl-card"><header class="cl-head">${u ? photoBox(u.username, u.name) : ''}<div><h2>${u ? u.name : who}</h2><p class="sx-muted" dir="ltr">@${who}</p>
       <p class="sx-muted">${u && u.email ? u.email : '—'}${sep()}<span dir="ltr">${u && u.phone ? u.phone : '—'}</span>${sep()}${u && u.address ? u.address : '—'}</p></div></header>
     ${p.contracts === undefined ? '' : html`<h3 class="sx-h2">${tr('admin.linkedContracts')}</h3>${linked.length ? linked.map((c) => crow(c, false)) : html`<p class="hint">${tr('admin.noLinked')}</p>`}
       ${sugg.length ? html`<h3 class="sx-h2">${tr('admin.suggestedContracts')}</h3>${sugg.map((c) => crow(c, true))}` : ''}
