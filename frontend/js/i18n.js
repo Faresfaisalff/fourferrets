@@ -1182,11 +1182,13 @@ Object.assign(STRINGS.ar, {
 
 // App mode (home screen): bottom tabs, install banner
 Object.assign(STRINGS.en, {
+  'an.nav': 'App sections',
   'an.home': 'Home', 'an.trips': 'Trips', 'an.contact': 'Contact', 'an.account': 'My account', 'an.dashboard': 'Dashboard',
   'ib.title': 'Install the Four Ferrets app', 'ib.hint': 'Open it from your home screen like any app', 'ib.btn': 'Install',
   'ib.ios': 'Tap the Share button, then "Add to Home Screen"'
 });
 Object.assign(STRINGS.ar, {
+  'an.nav': 'أقسام التطبيق',
   'an.home': 'الرئيسية', 'an.trips': 'الرحلات', 'an.contact': 'تواصل', 'an.account': 'حسابي', 'an.dashboard': 'لوحة التحكم',
   'ib.title': 'ثبّت تطبيق Four Ferrets', 'ib.hint': 'افتحه من الشاشة الرئيسية مثل أي تطبيق', 'ib.btn': 'تثبيت',
   'ib.ios': 'اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"'

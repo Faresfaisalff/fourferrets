@@ -1,12 +1,14 @@
 @echo off
 title Four Ferrets - test phone
-rem One click: starts the system (server), opens the virtual phone and opens the Four Ferrets app on it.
+rem One click: starts the system (server), opens the virtual phone, puts the newest test app on it and opens it.
+rem The test app (test-phone\four-ferrets-test.apk) talks to THIS computer (10.0.2.2 inside the virtual phone),
+rem so new features work before the live site is updated. Never upload it to Google Play.
 set ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe
 set EMU=%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe
 "%ADB%" start-server >nul 2>&1
 
 echo.
-echo  [1/3] The system (server)...
+echo  [1/4] The system (server)...
 netstat -ano | findstr /r /c:":5000 .*LISTENING" >nul
 if errorlevel 1 (
   start "Four Ferrets server - keep this window open" /min cmd /k "cd /d "%~dp0..\backend" && npm run dev"
@@ -15,7 +17,7 @@ if errorlevel 1 (
   echo        already running.
 )
 
-echo  [2/3] The virtual phone...
+echo  [2/4] The virtual phone...
 tasklist /fi "imagename eq qemu-system-x86_64.exe" | findstr /i "qemu" >nul
 if errorlevel 1 (
   start "" "%EMU%" -avd Medium_Phone_API_37.0 -memory 2048 -no-snapshot-save -no-boot-anim
@@ -32,7 +34,20 @@ if not "%BOOT%"=="1" (
   goto waitboot
 )
 
-echo  [3/3] Opening the Four Ferrets app...
+echo  [3/4] Putting the newest app on the phone...
+if exist "%~dp0test-phone\four-ferrets-test.apk" (
+  "%ADB%" install -r "%~dp0test-phone\four-ferrets-test.apk" >nul 2>&1
+  if errorlevel 1 (
+    rem a copy signed differently is on the phone: replace it (the phone forgets the login)
+    "%ADB%" uninstall net.fourferrets.app >nul 2>&1
+    "%ADB%" install "%~dp0test-phone\four-ferrets-test.apk" >nul 2>&1
+  )
+  echo        done.
+) else (
+  echo        no test app found - the phone keeps the app it has.
+)
+
+echo  [4/4] Opening the Four Ferrets app...
 set TRIES=0
 :openapp
 "%ADB%" shell monkey -p net.fourferrets.app -c android.intent.category.LAUNCHER 1 2>nul | findstr /c:"Events injected: 1" >nul

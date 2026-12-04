@@ -28,6 +28,7 @@ export function initMotion() {
   if (window.Lenis) {
     lenis = new Lenis({ duration: 1.1, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) });
     lenis.on('scroll', ScrollTrigger.update);
+    document.addEventListener('ff:page', () => lenis.resize()); // a new page: its own length
     gsap.ticker.add((time) => lenis.raf(time * 1000));
     gsap.ticker.lagSmoothing(0);
   }
@@ -38,7 +39,13 @@ export const lockScroll = (on) => { if (lenis) on ? lenis.stop() : lenis.start()
 export function scrollToEl(el) {
   if (!el) return;
   const offset = -(document.querySelector('.header')?.offsetHeight || 68) - 12;
-  if (lenis) lenis.scrollTo(el, { offset }); else window.scrollTo({ top: el.getBoundingClientRect().top + scrollY + offset, behavior: reduced() ? 'auto' : 'smooth' });
+  // re-measure first: right after a page change the smooth scroller still knows the old page's length and
+  // would stop short (Contact from the Trips page stopped half way down the home page)
+  if (lenis) { lenis.resize(); lenis.scrollTo(el, { offset }); } else window.scrollTo({ top: el.getBoundingClientRect().top + scrollY + offset, behavior: reduced() ? 'auto' : 'smooth' });
+}
+/** Back to the top of the page (the tab of the page already open was tapped again). */
+export function scrollToTop() {
+  if (lenis) { lenis.resize(); lenis.scrollTo(0); } else window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
 }
 
 /** Wrap each word of an element so it can rise from behind a mask. Returns the inner spans. */

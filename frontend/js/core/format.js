@@ -31,11 +31,21 @@ export function hijri(iso) {
   if (!iso || String(iso).length < 10) return '';
   const d = new Date(String(iso).slice(0, 10) + 'T12:00:00');
   if (isNaN(d)) return '';
+  // Only the numbers come from the browser (Umm al-Qura calendar); the month names are ours. The phone app's
+  // browser gets the numbers right but puts Gregorian month names and "BC" on them ("Jun 24, 1448 BC").
   try {
-    return new Intl.DateTimeFormat(LANG === 'ar' ? 'ar-SA-u-ca-islamic-umalqura-nu-arab' : 'en-u-ca-islamic-umalqura',
-      { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+    const parts = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(d);
+    // (a phone may still answer in Arabic-Indic or Persian digits: turn them into 0-9 first)
+    const latin = (v) => String(v || '').replace(/[٠-٩]/g, (c) => c.charCodeAt(0) - 0x660).replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 0x6f0);
+    const get = (t) => parseInt(latin((parts.find((p) => p.type === t) || {}).value), 10);
+    const day = get('day'), month = get('month'), year = get('year');
+    if (!(day >= 1 && day <= 30 && month >= 1 && month <= 12 && year > 1300)) return '';
+    const digits = (n) => (LANG === 'ar' ? new Intl.NumberFormat('ar-SA-u-nu-arab', { useGrouping: false }).format(n) : String(n));
+    return LANG === 'ar' ? `${digits(day)} ${HIJRI_AR[month - 1]} ${digits(year)} هـ` : `${day} ${HIJRI_EN[month - 1]} ${year} AH`;
   } catch (e) { return ''; }
 }
+const HIJRI_EN = ['Muharram', 'Safar', 'Rabi I', 'Rabi II', 'Jumada I', 'Jumada II', 'Rajab', 'Shaban', 'Ramadan', 'Shawwal', 'Dhul Qadah', 'Dhul Hijjah'];
+const HIJRI_AR = ['محرم', 'صفر', 'ربيع الأول', 'ربيع الآخر', 'جمادى الأولى', 'جمادى الآخرة', 'رجب', 'شعبان', 'رمضان', 'شوال', 'ذو القعدة', 'ذو الحجة'];
 
 /** Days from today to a "YYYY-MM-DD" date (negative when past). */
 export function daysUntil(iso) {

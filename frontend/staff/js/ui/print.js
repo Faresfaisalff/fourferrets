@@ -3,7 +3,7 @@
 import { html, render, esc } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
-import { getUser } from '../../../js/core/session.js';
+import { getUser, IS_NATIVE } from '../../../js/core/session.js';
 import { money, date, sep, rarr } from '../../../js/core/format.js';
 import { bookingXInfo, travExtras, extrasMoney, loadCatalog } from '../core/booking-money.js';
 
@@ -33,6 +33,13 @@ async function printSheet(s) {
   await Promise.all([printFont(), imgs.length ? Promise.race([Promise.all(imgs.map((i) => new Promise((ok) => { i.onload = i.onerror = ok; }))), new Promise((ok) => setTimeout(ok, 3000))]) : null]);
   document.body.classList.add('is-printing');
   const done = () => { document.body.classList.remove('is-printing'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  // Inside the phone app the app browser ignores window.print(): Android's own print screen is used instead
+  // (app/android/.../PrintPlugin.java). It answers when the person printed or cancelled.
+  const native = IS_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FFPrint;
+  if (native) {
+    try { await native.print({ name: 'Four Ferrets' }); } finally { done(); }
+    return;
+  }
   window.addEventListener('afterprint', done);
   window.print();
 }

@@ -1,7 +1,7 @@
 // Logging in and out, the staff hand-off, and who may open the account pages
 // (docs/designs/frontend-rebuild.md 7.2 and 7.4).
 import { api, API_BASE } from './api.js';
-import { getUser, getToken, setAuth, clearAuth, isStaff } from './session.js';
+import { getUser, getToken, setAuth, clearAuth, isStaff, STAFF_HOME } from './session.js';
 
 /** After a login answer: keep the profile, then go where this person belongs. */
 export function afterLogin(data, next) {
@@ -15,7 +15,7 @@ export function afterLogin(data, next) {
 /** Staff work in the staff portal (/staff/): it opens on the dashboard because ff_view says so. */
 export function toStaff() {
   try { sessionStorage.setItem('ff_view', JSON.stringify({ v: 'portal' })); } catch (e) { /* ignore */ }
-  location.href = '/staff/';
+  location.href = STAFF_HOME;
 }
 
 export const login = (username, password) => api('/auth/login', { method: 'POST', body: { username, password } });

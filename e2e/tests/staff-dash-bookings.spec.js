@@ -76,6 +76,6 @@ test('rooms of a trip open for the trip; phone width has no sideways scrolling',
   await page.setViewportSize({ width: 390, height: 844 });
   await loginAs(page, db.CS);
   await page.goto('/staff/#/bookings/rooms');
-  await expect(page.getByLabel('Trip')).toBeVisible();
+  await expect(page.getByLabel('Trip', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

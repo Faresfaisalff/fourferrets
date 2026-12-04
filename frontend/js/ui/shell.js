@@ -2,13 +2,13 @@
 // privacy window, cookie notice.
 import { html, render, $, $$ } from '../core/html.js';
 import { tr, setLanguage, lang } from '../core/i18n.js';
-import { getUser, isStaff, IS_NATIVE } from '../core/session.js';
+import { getUser, isStaff, IS_NATIVE, STAFF_HOME } from '../core/session.js';
 import { icon } from './icons.js';
 import { lockScroll, openPanel } from '../motion/motion.js';
 import { logout } from '../core/auth.js';
 
 // Where the account pages are (staff work in the staff portal at /staff/).
-export const LINKS = { login: '#/login', signup: '#/signup', account: '#/account', staff: '/staff/' };
+export const LINKS = { login: '#/login', signup: '#/signup', account: '#/account', staff: STAFF_HOME };
 
 function authButtons(where) {
   const u = getUser();

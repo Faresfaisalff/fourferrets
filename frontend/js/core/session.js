@@ -3,6 +3,9 @@
 // site). The phone app can't use cookies, so it keeps the login token in ff_token.
 
 export const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+/** The staff dashboard's address. Inside the phone app a folder address (/staff/) loads the site's own start
+ *  page instead of the dashboard, so the app names the file. */
+export const STAFF_HOME = IS_NATIVE ? '/staff/index.html' : '/staff/';
 
 export function getUser() {
   try { return JSON.parse(localStorage.getItem('ff_user') || 'null'); } catch (e) { return null; }

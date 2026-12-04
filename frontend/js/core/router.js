@@ -2,6 +2,8 @@
 // One static page, so links work in the phone app and need no server rules. Old links (notifications already
 // sent, emails, offer buttons) are translated on the first load and on every hash change.
 
+import { STAFF_HOME } from './session.js';
+
 const LEGACY = {
   'my-bookings': '#/account/bookings',
   'my-contract': '#/account/contract',
@@ -36,7 +38,7 @@ function resolve() {
   if (h.length > 1 && !h.startsWith('#/')) {
     const name = h.slice(1);
     if (legacyOf) { location.replace(legacyOf(name) || '#/'); return null; }
-    if (STAFF_HASHES.includes(name)) { location.href = '/staff/' + h; return null; }   // staff notifications
+    if (STAFF_HASHES.includes(name)) { location.href = STAFF_HOME + h; return null; }   // staff notifications
     if (LEGACY[name]) { location.replace(LEGACY[name]); return null; }
     // any other #id (offer buttons, old bookmarks): the home section with that id
     return { path: '/', query: {}, section: name };

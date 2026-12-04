@@ -9,6 +9,7 @@ import { initMotion, scrollToEl } from './motion/motion.js';
 import { initApp } from './ui/app.js';
 import { openGallery } from './ui/gallery.js';
 import { tripPhotos } from './ui/tickets.js';
+import { IS_NATIVE } from './core/session.js';
 
 setLanguage(savedLanguage());
 initShell();
@@ -45,7 +46,8 @@ libs().then(() => {
   startRouter();
 });
 
-// One service worker for the whole site (offline copy + phone notifications).
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+// One service worker for the whole site (offline copy + phone notifications). Not inside the phone app:
+// the app already has its files, and sw.js isn't packed into it.
+if (!IS_NATIVE && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

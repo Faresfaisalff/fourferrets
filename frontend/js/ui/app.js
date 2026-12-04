@@ -3,9 +3,10 @@
 // button, offline bar. On phone browsers: the "Install the app" banner.
 import { html, render, $, $$ } from '../core/html.js';
 import { tr } from '../core/i18n.js';
-import { getUser, isStaff, IS_NATIVE } from '../core/session.js';
+import { getUser, isStaff, IS_NATIVE, STAFF_HOME } from '../core/session.js';
 import { closeMenu } from './shell.js';
 import { icon } from './icons.js';
+import { scrollToTop, scrollToEl } from '../motion/motion.js';
 
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export const isAppMode = () => IS_NATIVE || standalone();
@@ -16,13 +17,30 @@ const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.
 const TABS = [['home', '#/', 'home', 'an.home'], ['trips', '#/trips', 'plane', 'an.trips'], ['contact', '#/#contact', 'phone', 'an.contact'], ['account', '', 'user', 'an.account']];
 function tabBar() {
   const u = getUser();
-  const accHref = !u ? '#/login' : isStaff(u) ? '/staff/' : '#/account';
+  const accHref = !u ? '#/login' : isStaff(u) ? STAFF_HOME : '#/account';
   const accLabel = !u ? tr('nav.login') : isStaff(u) ? tr('an.dashboard') : tr('an.account');
   const h = location.hash || '#/';
   const on = (k) => (k === 'account' ? /^#\/(account|login|signup|hajj|guide)/.test(h) : k === 'trips' ? h.startsWith('#/trips') : k === 'contact' ? h === '#contact' : !/^#\/(account|login|signup|trips|hajj|guide)/.test(h) && h !== '#contact');
   return html`${TABS.map(([k, href, ic, label]) => html`<a href="${k === 'account' ? accHref : k === 'contact' ? '#contact' : href}" class="${on(k) ? 'is-on' : ''}" ${on(k) ? html`aria-current="page"` : ''}>${icon(ic)}<span>${k === 'account' ? accLabel : tr(label)}</span></a>`)}`;
 }
-const drawTabs = () => { const bar = $('.tabbar'); if (bar) render(bar, tabBar()); };
+/* The bar floats as an oval over the page. A tinted thumb slides to the chosen tab (it stays in the DOM so it
+   can move from where it was); the tab links are redrawn on every page change. */
+function drawTabs() {
+  const links = $('.tabbar-links');
+  if (!links) return;
+  render(links, tabBar());
+  const bar = $('.tabbar');
+  bar.setAttribute('aria-label', tr('an.nav'));
+  placeThumb();
+}
+function placeThumb() {
+  const thumb = $('.tabbar-thumb'), on = $('.tabbar-links a.is-on');
+  if (!thumb) return;
+  if (!on || !on.offsetWidth) { thumb.style.opacity = '0'; return; }
+  thumb.style.width = on.offsetWidth + 'px';
+  thumb.style.transform = `translateX(${on.offsetLeft}px)`;
+  thumb.style.opacity = '1';
+}
 
 /* ---------- the logo intro (app and installed app only; a tap skips it; never more than 7 s) ---------- */
 function intro() {
@@ -99,10 +117,24 @@ export function initApp() {
     root.classList.add('is-app');
     const bar = document.createElement('nav');
     bar.className = 'tabbar';
-    bar.setAttribute('aria-label', 'App');
+    render(bar, html`<span class="tabbar-thumb" aria-hidden="true"></span><div class="tabbar-links"></div>`);
     document.body.appendChild(bar);
     drawTabs();
     ['hashchange', 'ff:lang', 'ff:session'].forEach((ev) => addEventListener(ev, drawTabs));
+    addEventListener('resize', placeThumb);
+    // the tab of the page already open: no page change happens, so take the person to its top (or to Contact)
+    bar.addEventListener('click', (e) => {
+      const a = e.target.closest('a'); if (!a) return;
+      const href = a.getAttribute('href'), h = location.hash || '#/';
+      const home = (x) => x === '#/' || x === '' || x === '#';
+      if (href === '#contact' && h === '#contact') { e.preventDefault(); scrollToEl(document.getElementById('contact')); }
+      else if (home(href) && (home(h) || !h.startsWith('#/'))) {
+        // Home while on the home page (or one of its sections, like Contact): back to its top
+        e.preventDefault();
+        if (h !== '#/') { history.replaceState(null, '', '#/'); drawTabs(); }
+        scrollToTop();
+      } else if (href === h) { e.preventDefault(); scrollToTop(); }
+    });
     intro();
   }
   if (IS_NATIVE) { root.classList.add('is-native'); nativeApp(); }
