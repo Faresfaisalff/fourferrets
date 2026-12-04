@@ -7,7 +7,9 @@ module.exports = {
   appId: 'net.fourferrets.app',
   appName: 'Four Ferrets',
   webDir: 'www',
-  server: { androidScheme: 'https', ...(testServer ? { cleartext: true } : {}) },
+  // Test builds run the app itself over http too: an https app page may not show http pictures (offer photos
+  // from the test server were blocked as "mixed content"). Store builds stay https.
+  server: { androidScheme: testServer ? 'http' : 'https', ...(testServer ? { cleartext: true } : {}) },
   android: { backgroundColor: '#f3eee1', ...(testServer ? { allowMixedContent: true } : {}) },
   ios: { backgroundColor: '#f3eee1', contentInset: 'never' },
   plugins: {
