@@ -1,8 +1,8 @@
 // Four Ferrets app: lets the site install as an app and open (with the last saved pages) when offline.
 // Always tries the network first, so updates show straight away; the saved copy is only used offline.
 // The server's data (/api) is never saved here.
-const CACHE = 'ff-site-v3';
-const SHELL = ['./', 'staff/', 'css/tokens.css', 'css/base.css', 'css/components.css', 'css/pages/home.css', 'css/pages/account.css', 'css/pages/flows.css', 'vendor/lenis.css',
+const CACHE = 'ff-site-v4'; // v4: the rebuilt staff dashboard at staff/
+const SHELL = ['./', 'staff/', 'staff/css/staff.css', 'staff/js/main.js', 'css/tokens.css', 'css/base.css', 'css/components.css', 'css/pages/home.css', 'css/pages/account.css', 'css/pages/flows.css', 'vendor/lenis.css',
   'js/app-config.js', 'js/pre-paint.js', 'js/i18n.js', 'js/main.js', 'js/core/api.js', 'js/core/format.js', 'js/core/html.js',
   'js/core/i18n.js', 'js/core/router.js', 'js/core/session.js', 'js/core/auth.js', 'js/ui/chat.js', 'js/pages/auth.js', 'js/pages/account.js', 'js/pages/book.js', 'js/pages/bookings.js', 'js/pages/hajj.js', 'js/pages/guide.js', 'js/core/lists.js', 'js/ui/papers.js', 'js/ui/app.js', 'js/ui/gallery.js', 'js/ui/ask.js', 'js/ui/icons.js', 'js/ui/shell.js', 'js/ui/tickets.js',
   'js/motion/motion.js', 'js/pages/home.js', 'js/pages/trips.js', 'assets/hero-makkah-720.webp',

@@ -53,7 +53,7 @@ router.get('/trip-now', requireRole('client'), wrap(async (req, res) => {
 /* ---------- delete my account (clients; required by the App Store and Google Play) ---------- */
 
 // DELETE /api/me { password } - the client's login and website data are deleted: the account, chat,
-// notification devices and "My Trips". Contracts, bookings and Hajj applications are company records:
+// notification devices, "My Trips" and contract requests. Contracts, bookings and Hajj applications are company records:
 // they stay, no longer tied to the deleted login.
 router.delete('/', requireRole('client'), wrap(async (req, res) => {
   const password = req.body && req.body.password;
@@ -68,6 +68,7 @@ router.delete('/', requireRole('client'), wrap(async (req, res) => {
     require('../models/HajjApplication').updateMany({ username: u }, { $unset: { username: 1 } }),
     ChatMessage.deleteMany({ clientUsername: u }),
     Trip.deleteMany({ username: u }),
+    require('../models/ContractRequest').deleteMany({ username: u }),
     require('../models/PushSubscription').deleteMany({ username: u })
   ]);
   await User.deleteOne({ _id: user._id });

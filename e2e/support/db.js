@@ -17,7 +17,8 @@ const STAFF = 'zz_e2e_staff';
 const NOACCESS = 'zz_e2e_noaccess';   // an employee the Admin gave nothing
 const CS = 'zz_e2e_cs';               // Customer Service: books trips, approves requests, payments, every booking
 const TRIP = 'ZZTEST E2E trip';
-const USERS = [CLIENT, STAFF, NOACCESS, CS, 'zz_e2e_admin']; // (zz_e2e_admin: from an older run, cleaned up)
+const SIGNUP = 'zz_e2e_signup';      // made by the sign-up test (a new person with no contract)
+const USERS = [CLIENT, STAFF, NOACCESS, CS, SIGNUP, 'zz_e2e_admin']; // (zz_e2e_admin: from an older run, cleaned up)
 const CONTRACT_RX = /^ZZTEST-E2E-/;
 
 function guard() {
@@ -71,7 +72,8 @@ async function cleanup() {
     rooms: tripIds.length ? (await Room.deleteMany({ scheduleId: { $in: tripIds } })).deletedCount : 0,
     trips: (await Schedule.deleteMany({ 'destination.en': TRIP })).deletedCount,
     contracts: (await Contract.deleteMany({ contractNo: CONTRACT_RX })).deletedCount,
-    users: (await User.deleteMany({ username: { $in: USERS } })).deletedCount
+    users: (await User.deleteMany({ username: { $in: USERS } })).deletedCount,
+    contractRequests: (await model('ContractRequest').deleteMany({ username: { $in: USERS } })).deletedCount
   };
   for (const u of USERS) await removeAccess(u);
   try { out.logLines = (await model('AuditLog').deleteMany({ $or: [{ by: { $in: USERS } }, { target: { $in: USERS } }] })).deletedCount; } catch (e) { /* no log yet */ }
@@ -100,4 +102,4 @@ async function makeBooking(tripId) {
 async function contractNow() { await connect(); const c = await model('Contract').findOne({ contractNo: CONTRACT }); return c && c.toObject(); } // not lean: client data is decrypted on load
 async function bookingsNow() { await connect(); return model('Reservation').find({ contractNo: CONTRACT }).lean(); }
 
-module.exports = { CONTRACT, CLIENT, STAFF, NOACCESS, CS, TRIP, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };
+module.exports = { CONTRACT, CLIENT, STAFF, NOACCESS, CS, SIGNUP, TRIP, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };

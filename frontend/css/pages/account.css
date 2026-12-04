@@ -104,3 +104,45 @@
 /* customer service chat (clients) */
 .fab--chat{inset-inline-end:20px; background:var(--red); color:var(--cream);}
 .bubble small{display:block; margin-block-start:4px; opacity:.6; font-size:.7rem;}
+
+/* asking for a new contract: the card on the overview, the form's choice groups, the client's own requests */
+.req-card{display:flex; align-items:center; justify-content:space-between; gap:var(--s4); flex-wrap:wrap;}
+.req-card > div{display:grid; gap:var(--s1); min-width:0; flex:1 1 280px;}
+.req-card h2{font-size:var(--fs-xl);}
+.req-set{border:0; padding:0; margin:0; min-width:0; display:grid; gap:var(--s2);}
+.req-set legend{padding:0; margin-block-end:var(--s2); font-weight:600; font-size:var(--fs-sm);}
+.req-pick{grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));}
+.req-pick .pkg{min-height:44px; align-content:center;}
+.req-pick .pkg:has(input:focus-visible){box-shadow:var(--focus);}
+.req-set.is-error .pkg{border-color:var(--red);}
+.req-stars{color:var(--gold-ink); letter-spacing:1px;}
+.req-acts{display:flex; align-items:center; gap:var(--s2); flex-wrap:wrap; justify-content:flex-end;}
+.req-step{display:flex; align-items:stretch; gap:var(--s2);}
+.req-step input{flex:1; min-width:0; text-align:center; font-variant-numeric:tabular-nums;}
+.req-step .btn{min-width:48px; min-height:48px; padding:0; font-size:1.25rem; line-height:1;}
+.field-err{color:var(--danger); font-size:var(--fs-sm); margin:0;}
+.req-set.is-error legend{color:var(--danger);}
+.field.is-error select{border-color:var(--danger);}
+
+/* choice cards: a round marker at the end that fills when chosen (not only the border) */
+.req-pick .pkg{padding-inline-end:52px;}
+.req-pick .pkg::after{content:""; position:absolute; inset-inline-end:16px; top:50%; width:20px; height:20px; margin-top:-10px; border-radius:50%;
+  border:1.5px solid var(--line-strong); background:var(--raised); transition:background .15s, border-color .15s, box-shadow .15s;}
+.req-pick .pkg:has(input:checked)::after{border-color:var(--red); background:var(--red); box-shadow:inset 0 0 0 4px var(--raised);}
+.req-pick .pkg:hover{border-color:var(--text-2);}
+.req-step .btn[aria-disabled="true"]{opacity:.45; cursor:not-allowed;}
+
+/* where a request stands: Sent → We called you → Contract made */
+.req-row{grid-template-columns:minmax(0, 1fr) auto;}
+.req-row .req-track{grid-column:1 / -1;}
+.req-track{list-style:none; margin:var(--s1) 0 0; padding:0; display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--s2);}
+.req-track li{position:relative; display:grid; gap:6px; font-size:var(--fs-xs); color:var(--muted);}
+.req-track li::before{content:""; position:absolute; top:5px; inset-inline-start:14px; inset-inline-end:calc(-1 * var(--s2)); height:2px; background:var(--line);}
+.req-track li:last-child::before{display:none;}
+.req-track li.is-done::before{background:var(--success);}
+.req-dot{position:relative; z-index:1; width:12px; height:12px; border-radius:50%; background:var(--raised); border:2px solid var(--line-strong);}
+.req-track li.is-done .req-dot{background:var(--success); border-color:var(--success);}
+.req-track li.is-now .req-dot{background:var(--red); border-color:var(--red); box-shadow:0 0 0 4px rgba(163,31,46,.15);}
+.req-track li.is-done, .req-track li.is-now{color:var(--text);}
+.req-track li.is-now{font-weight:600;}
+[data-req-msg]:empty{display:none;}

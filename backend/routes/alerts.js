@@ -4,6 +4,7 @@
 //  inbox      contact-form messages since this person last opened the Inbox
 //  hajj       Hajj applications clients sent online since they last opened the Hajj tab
 //  bookings   trips clients booked themselves that wait for Customer Service's approval
+//  contractRequests  requests for a new contract nobody has handled yet (Inbox power)
 //  placeRequests  open requests for more places on full trips (Admin / manage trips)
 //  newBookings  the newest of those sent after ?bookingsSince= (for the pop-up), max 5
 // "since" times come from the browser (when that person last opened the tab).
@@ -29,7 +30,10 @@ router.get('/', requireAuth, wrap(async (req, res) => {
     out.chat = (last[0] && last[0].n) || 0;
   }
   if (p.admin || p.approveDiscount) out.discounts = await Reservation.countDocuments({ 'discountRequests.status': 'pending', status: { $ne: 'rejected' } });
-  if (p.admin || p.inbox) out.inbox = await Message.countDocuments({ createdAt: { $gt: sinceOf(req.query.inbox) } });
+  if (p.admin || p.inbox) {
+    out.inbox = await Message.countDocuments({ createdAt: { $gt: sinceOf(req.query.inbox) } });
+    out.contractRequests = await require('../models/ContractRequest').countDocuments({ status: 'new' });
+  }
   if (p.admin || p.hajj || p.payment) out.hajj = await HajjApplication.countDocuments({ source: 'client', createdAt: { $gt: sinceOf(req.query.hajj) } });
   if (p.admin || p.bookingAlerts) {
     out.bookings = await Reservation.countDocuments({ status: 'pending' }); // client bookings waiting for approval

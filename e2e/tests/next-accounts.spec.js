@@ -74,11 +74,11 @@ test('old notification links go to the new pages', async ({ page }) => {
 
 test('staff: the new login hands over to the staff dashboard at /staff/', async ({ page }) => {
   await logIn(page, STAFF);
-  await expect(page).toHaveURL(/\/staff\/$/);
-  await expect(page.locator('#portal-admin')).toBeVisible();
+  await expect(page).toHaveURL(/\/staff\/(#\/)?$/);
+  await expect(page.locator('#sxSide')).toBeVisible();        // the staff dashboard's side menu
   // a client page sends staff back to their dashboard
   await page.goto('/#/account');
-  await expect(page).toHaveURL(/\/staff\/$/);
+  await expect(page).toHaveURL(/\/staff\/(#\/)?$/);
 });
 
 test('a staff notification link goes to the staff site, which asks a logged-out person to log in', async ({ page }) => {

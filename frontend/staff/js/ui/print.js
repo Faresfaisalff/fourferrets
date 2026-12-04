@@ -1,0 +1,137 @@
+// Printed papers: the contract (Admin), payment receipts and the client's login slip. Same content and layout
+// as the first dashboard (frontend/staff/js/app.js@before-staff-switch 4193-4454, 525-541); owner decision: unchanged.
+import { html, render, esc } from '../../../js/core/html.js';
+import { api } from '../../../js/core/api.js';
+import { tr, lang } from '../../../js/core/i18n.js';
+import { getUser } from '../../../js/core/session.js';
+import { money, date, sep, rarr } from '../../../js/core/format.js';
+import { bookingXInfo, travExtras, extrasMoney, loadCatalog } from '../core/booking-money.js';
+
+const LOGO = '../assets/logo.webp';
+const n0 = (n) => (n === null || n === undefined || n === '' || isNaN(n) ? '—' : Number(n).toLocaleString(lang() === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 1 }));
+const brand = (sub) => html`<div class="pr-brandbox"><img class="pr-logo" src="${LOGO}" alt="Four Ferrets"><div><div class="pr-brand">Four Ferrets</div><div class="pr-sub">${sub}</div></div></div>`;
+const printedOn = () => tr('pr.printedOn').replace('{d}', new Date().toLocaleString(lang() === 'ar' ? 'ar-EG' : 'en-GB')).replace('{u}', '@' + (getUser()?.username || ''));
+
+function sheet() {
+  let s = document.getElementById('printSheet');
+  if (!s) { s = document.createElement('div'); s.id = 'printSheet'; s.setAttribute('aria-hidden', 'true'); document.body.appendChild(s); }
+  return s;
+}
+// The papers were always printed in Inter: load it only when printing (not for every page view).
+function printFont() {
+  if (!document.getElementById('prInter')) {
+    const l = document.createElement('link');
+    l.id = 'prInter'; l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
+    document.head.appendChild(l);
+  }
+  return document.fonts ? Promise.race([document.fonts.load('10pt Inter'), new Promise((ok) => setTimeout(ok, 2000))]) : Promise.resolve();
+}
+/** Print the sheet once its logo and font have loaded (at most a few seconds). */
+async function printSheet(s) {
+  const imgs = [...s.querySelectorAll('img')].filter((i) => !i.complete);
+  await Promise.all([printFont(), imgs.length ? Promise.race([Promise.all(imgs.map((i) => new Promise((ok) => { i.onload = i.onerror = ok; }))), new Promise((ok) => setTimeout(ok, 3000))]) : null]);
+  document.body.classList.add('is-printing');
+  const done = () => { document.body.classList.remove('is-printing'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+}
+
+/** One receipt page: who paid, for what, how much, how, and who received it. */
+export function printReceipt(r) {
+  const line = (label, value) => (value ? html`<tr><th>${label}</th><td>${value}</td></tr>` : '');
+  const s = sheet();
+  render(s, html`<div class="rc">
+    <header class="pr-head">${brand(tr('rc.title'))}
+      <div class="pr-ids"><div>${tr('pay.receipt')}: <b>${r.receiptNo || '—'}</b></div><div>${tr('pay.date')}: <b>${date(r.date)}</b></div></div></header>
+    <div class="rc-amount">${money(r.amount)}</div>
+    <table class="pr-kv rc-kv">
+      ${line(tr('rc.from'), html`<bdi>${r.client || '—'}</bdi>`)}
+      ${line(tr('ct.col.no'), r.contractNo || '')}
+      ${line(tr('rc.for'), r.forWhat || '')}
+      ${line(tr('pay.method'), tr('pay.m.' + (r.method || 'cash')))}
+      ${line(tr('rc.left'), r.remaining !== undefined && r.remaining !== null ? money(r.remaining) : '')}
+      ${line(tr('rc.by'), r.recordedBy ? '@' + r.recordedBy : '')}
+    </table>
+    <div class="rc-sign"><span>${tr('rc.signReceiver')}</span><span>${tr('rc.signClient')}</span></div>
+    <div class="pr-foot">${printedOn()}</div></div>`);
+  return printSheet(s);
+}
+
+/** The whole contract on paper (Admin), with its bookings. */
+export async function printContract(c) {
+  let bookings = [];
+  try { [bookings] = await Promise.all([api('/reservations/by-contract/' + encodeURIComponent(c.contractNo)), loadCatalog()]); } catch (e) { bookings = bookings || []; }
+  const comp = c.computed || {}, cl = c.client || {};
+  const v = (x) => (x === undefined || x === null || x === '' ? '—' : String(x));
+  const rows = (pairs) => html`<table class="pr-kv"><tbody>${pairs.map(([k, val]) => html`<tr><th>${k}</th><td>${val}</td></tr>`)}</tbody></table>`;
+  const sec = (title, body) => html`<section class="pr-sec"><h2>${title}</h2>${body}</section>`;
+  const yn = (b) => tr(b ? 'ct.yes' : 'ct.no');
+  const flags = Object.entries(c.flags || {}).filter(([, on]) => on).map(([k]) => k).join(', ');
+  const parts = [];
+  parts.push(sec(tr('ct.sec.client'), html`<div class="pr-cols">${rows([
+    [tr('ct.f.name'), v(cl.name)], [tr('ct.f.spouse'), v(cl.spouseName)], [tr('ct.f.job'), v(cl.job)],
+    [tr('ct.f.nationality'), v(cl.nationality)], [tr('ct.f.idType'), v(cl.idType)], [tr('ct.f.idNumber'), v(cl.idNumber)]])}${rows([
+    [tr('ct.f.phones'), (cl.phones || []).length ? html`<span dir="ltr">${cl.phones.join(sep())}</span>` : '—'],
+    [tr('ct.f.email'), v(cl.email)], [tr('ct.f.address'), v(cl.address)], [tr('ct.f.area'), v(cl.area)]])}</div>`));
+  parts.push(sec(tr('cd.tab.overview'), html`<div class="pr-cols">${rows([
+    [tr('ct.f.contractDate'), date(c.contractDate)], [tr('ct.f.pax'), c.pax ? n0(c.pax) : '—'], [tr('ct.f.hotels'), c.hotelsLevel ? '★'.repeat(Math.min(5, c.hotelsLevel)) : '—'],
+    [tr('ct.f.end'), date(c.endOfContract)], [tr('ct.f.years'), v(c.yearsOfContract)]])}${rows([
+    [tr('ct.f.office'), v(c.office)], [tr('ct.f.csOffice'), v(c.csOffice)], [tr('ct.f.owner'), v(c.accountOwner)], [tr('ct.f.sales'), v(c.team && c.team.sales)]])}</div>`));
+  const mon = [[tr('ct.f.type'), v(c.purchaseType ? tr('ct.type.' + c.purchaseType) : '')], [tr('ct.f.price'), money(c.purchasePrice)],
+    [tr('ct.f.deposit'), money(c.deposit)], [tr('ct.f.depositCollected'), money(c.depositCollected)],
+    [tr('ct.f.totalPaid'), html`<b>${money(comp.totalPaid)}</b> (${n0(comp.paidPercent || 0)}%)`]];
+  const inst = c.purchaseType === 'installments' ? [[tr('ct.f.totalInst'), money(comp.totalInstallments)],
+    [tr('ct.f.instCollected'), `${money(c.installmentsCollected)} (${n0(c.installmentsPaidCount)} / ${n0(comp.installmentsCount)})`],
+    [tr('ct.f.discounts'), money(c.discounts)], [tr('ct.f.balance'), html`<b>${money(comp.installmentsBalance)}</b>`],
+    [tr('ct.f.firstDue'), date(c.firstDueDate)], [tr('ct.f.lastDue'), date(comp.lastDueDate)]] : [];
+  const schedule = comp.schedule || [];
+  parts.push(sec(tr('ct.sec.payments'), html`<div class="pr-cols">${rows(mon)}${inst.length ? rows(inst) : ''}</div>
+    ${schedule.length ? html`<h3>${tr('ct.f.schedule')}</h3><table class="pr-grid"><thead><tr><th>#</th><th>${tr('ct.sched.due')}</th><th>${tr('ct.sched.amount')}</th><th>${tr('ct.sched.paid')}</th><th>${tr('ct.sched.state')}</th></tr></thead>
+      <tbody>${schedule.map((r) => html`<tr><td>${n0(r.no)}</td><td>${date(r.dueDate)}</td><td>${money(r.amount)}</td><td>${money(r.paid)}</td><td>${tr('ct.state.' + r.state)}</td></tr>`)}</tbody></table>` : ''}`));
+  parts.push(sec(tr('ct.sec.nights'), html`<div class="pr-cols">${rows([
+    [tr('ct.f.nights'), n0(c.nights)], [tr('ct.f.nightsUsed'), n0(c.nightsUsed)], ...(c.websiteNights ? [[tr('ct.f.websiteNights'), n0(c.websiteNights)]] : []),
+    [tr('ct.f.nightsBalance'), html`<b>${n0(comp.nightsBalance)}</b>`], [tr('ct.f.reserved'), n0(c.reservedNights)]])}${rows([
+    [tr('ct.f.umrahCount'), n0(c.umrahCount)], [tr('ct.f.umrahStatus'), v(c.umrahStatus ? tr('ct.umrah.' + c.umrahStatus) : '')],
+    [tr('ct.f.lastTrip'), c.lastTrip && (c.lastTrip.no || c.lastTrip.date) ? html`${c.lastTrip.no ? html`<bdi dir="ltr">#${c.lastTrip.no}</bdi>${sep()}` : ''}${date(c.lastTrip.date)}` : '—'],
+    [tr('ct.f.active'), yn(c.isActive)], [tr('ct.f.flags'), v(flags)]])}</div>`));
+  if (c.cancellation) parts.push(sec(tr('ct.sec.cancel'), rows([[tr('ct.f.cancelReason'), v(c.cancellation.reason)], [tr('ct.f.cancelPaid'), money(c.cancellation.totalPaid)],
+    [tr('ct.f.cancelFees'), money(c.cancellation.fees)], [tr('ct.f.refunded'), money(c.cancellation.refunded)]])));
+  if (c.remarks || c.sheetNotes) parts.push(sec(tr('ct.sec.notes'), html`${c.remarks ? html`<p dir="auto">${c.remarks}</p>` : ''}${c.sheetNotes ? html`<p dir="auto">${c.sheetNotes}</p>` : ''}`));
+  if (bookings.length) parts.push(sec(tr('cd.tab.bookings'), html`<table class="pr-grid"><thead><tr>
+      <th>${tr('pr.trip')}</th><th>${tr('ct.col.status')}</th><th>${tr('bk.travName')}</th><th>${tr('bk.totalFees')}</th><th>${tr('dr.discount')}</th><th>${tr('pay.due')}</th><th>${tr('pay.paid')}</th><th>${tr('pay.remaining')}</th></tr></thead>
+    <tbody>${bookings.map((r) => { const m = extrasMoney(r); return html`<tr>
+      <td>${r.destination}<br><small>${date(r.start)} ${rarr()} ${date(r.end)}</small></td><td>${tr('reservation.' + r.status)}</td>
+      <td>${(r.travelers || []).length ? (r.travelers || []).map((x, i) => { const ex = travExtras(x).map((k) => bookingXInfo(r, k).name); if (x.extraPerson) ex.push(bookingXInfo(r, 'extraPerson').name);
+        return html`${i ? html`<br>` : ''}<bdi>${x.name}</bdi>${x.age && x.age !== 'adult' ? ` [${tr('age.' + x.age)}]` : ''}${ex.length ? html` <small>(${ex.join(', ')})</small>` : ''}`; }) : '—'}</td>
+      <td class="pr-num">${money(r.extrasTotal || 0)}</td><td class="pr-num">${r.discountAmount ? '− ' + money(r.discountAmount) : '—'}</td><td class="pr-num">${money(m.due)}</td><td class="pr-num">${money(m.paid)}</td><td class="pr-num"><b>${money(m.remaining)}</b></td></tr>`; })}</tbody></table>`));
+  const s = sheet();
+  render(s, html`<header class="pr-head">${brand(tr('pr.subtitle'))}
+      <div class="pr-ids"><div>${tr('ct.col.no')}: <b>${c.contractNo}</b></div>${c.ref ? html`<div>${tr('ct.refShort')}: <b>${c.ref}</b></div>` : ''}
+        <div>${tr('ct.col.status')}: <b>${tr('ct.status.' + (comp.status || 'active'))}</b></div></div></header>
+    <h1 class="pr-name"><bdi>${cl.name || '—'}</bdi></h1>${parts}<div class="pr-foot">${printedOn()}</div>`);
+  return printSheet(s);
+}
+
+/** Any page on paper with the letterhead: a title, a line about what it shows, and the body (reports). */
+export function printPage(title, subtitle, body) {
+  const s = sheet();
+  render(s, html`<header class="pr-head">${brand(title)}<div class="pr-ids"><div>${subtitle}</div></div></header>${body}<div class="pr-foot">${printedOn()}</div>`);
+  return printSheet(s);
+}
+
+/** The client's login slip (username and temporary password), in its own small window. */
+export function printLoginSlip(r, name) {
+  const w = window.open('', '_blank', 'width=480,height=560');
+  if (!w) return;
+  w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>Four Ferrets</title>
+    <style>body{font-family:Arial,sans-serif;padding:24px;color:#181410}h2{margin:0 0 4px}.box{border:1px dashed #999;border-radius:8px;padding:16px;margin:16px 0}
+    .row{display:flex;justify-content:space-between;margin:8px 0;font-size:16px}code{font-size:20px;font-weight:bold;letter-spacing:1px}</style></head><body>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><img src="${esc(new URL(LOGO, location.href).href)}" alt="" style="height:56px;width:auto"><h2 style="margin:0">Four Ferrets</h2></div><div>${esc(name || '')}${esc(sep())}عقد ${esc(r.contractNo)}</div>
+    <div class="box"><div class="row"><span>الموقع</span><span dir="ltr">${esc(location.origin)}</span></div>
+    <div class="row"><span>اسم المستخدم</span><code dir="ltr">${esc(r.username)}</code></div>
+    <div class="row"><span>كلمة المرور المؤقتة</span><code dir="ltr">${esc(r.password)}</code></div></div>
+    <p>عند أول دخول سيُطلب منك اختيار اسم مستخدم وكلمة مرور جديدين.</p>
+    <script>window.onload=function(){window.print()}<\/script></body></html>`);
+  w.document.close();
+}

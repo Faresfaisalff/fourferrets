@@ -70,6 +70,7 @@ app.use('/api/alerts', require('./routes/alerts'));
 app.use('/api/lists', require('./routes/lists'));
 app.use('/api/push', require('./routes/push'));
 app.use('/api/place-requests', require('./routes/placeRequests'));
+app.use('/api/contract-requests', require('./routes/contractRequests'));
 app.use('/api/trip-live', require('./routes/tripLive'));
 app.use('/api/guide', require('./routes/guide'));
 app.use('/api/photos', require('./routes/photos'));

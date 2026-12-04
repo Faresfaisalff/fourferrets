@@ -1,7 +1,10 @@
 # Staff dashboard rebuild
 
 Status: draft 3 (2026-12-02), owner decisions in (section 12), Codex review folded in (section 8.1). Stages 1-5
-built (preview at `/staff-next/`); Stage 6 (checks and the switch) next. The Admin screens are tested with
+built (preview at `/staff-next/`). Stage 6 checks done: phone-app support added (back button, launch
+screen, offline bar), accessibility (axe, WCAG 2.1 AA) clean on every section in both languages, security
+review of the browser code, app files build. Switched (owner's go-ahead, 2026-12-03): the rebuilt dashboard is at `/staff/`; the first dashboard is kept
+in the git tag `before-staff-switch`. The Admin screens are tested with
 made-up server answers (the only Admin is the built-in account, whose password is a server secret).
 
 ## 1. Why
@@ -171,8 +174,10 @@ Old hashes (section 5.9 item 29) are mapped on load and on every `hashchange`.
 Rich motion everywhere, using the site's GSAP presets (`frontend/js/motion/motion.js`) plus new staff ones:
 - Page changes: View Transitions between sections; the section title and toolbar rise in, the table rows and
   cards arrive in a short stagger.
-- Side menu: the highlight glides to the chosen section; counters on menu items pop when they change; the menu
-  folds open/closed smoothly; the drawer slides on a phone.
+- Side menu: the chosen section is a tinted row with a red bar (it does not slide, owner's request 2026-12-03);
+  counters on menu items pop when they change; pointing at a menu item makes only its icon pop (bigger) until it
+  is clicked or the pointer leaves (owner's request 2026-12-03); the menu folds open/closed smoothly; the drawer
+  slides on a phone.
 - "Today" page: figures count up, progress rings and bars draw, shortcut cards lift on hover.
 - Tables: sort and filter changes reorder rows with FLIP (rows slide to their new place), new rows slide in,
   removed rows fold away, a saved row flashes once, selected rows tint in, the multi-select bar slides up.

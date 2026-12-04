@@ -1,8 +1,9 @@
 // The client area (inventory 5.3 items 13-15, 20, 22, 24): overview, contract, my trip now, notifications,
-// settings. Routes: #/account, #/account/contract, #/account/trip-now, #/account/alerts, #/account/settings.
+// settings, and asking for a new contract. Routes: #/account, #/account/contract, #/account/trip-now, #/account/alerts,
+// #/account/settings, #/account/request.
 import { html, render, $, $$ } from '../core/html.js';
 import { tr, L, lang } from '../core/i18n.js';
-import { num, money, date, hijri, plural, daysUntil, sep } from '../core/format.js';
+import { num, money, date, hijri, plural, count, daysUntil, sep } from '../core/format.js';
 import { api, FILES_BASE } from '../core/api.js';
 import { getUser, setAuth, getToken, clearAuth, IS_NATIVE } from '../core/session.js';
 import { clientOnly, logout, strongPassword } from '../core/auth.js';
@@ -40,6 +41,7 @@ function overview() {
   const c = contract && contract.computed;
   return html`
     <div class="acc-grid">
+      ${contract ? '' : requestCard()}
       ${next ? html`<div class="countdown span-12">
         <div class="countdown-days">${d === 0 ? '✓' : num(d)}</div>
         <div><p>${d === 0 ? tr('nx.acc.today') : `${tr('nx.acc.nextTrip')}${sep()}${plural('nx.acc.daysLeft', d)}`}</p>
@@ -69,6 +71,7 @@ function overview() {
             ${daysUntil(t.end) < 0 ? html`<span class="badge">${tr('nx.trip.done')}</span>` : html`<span class="badge badge--gold">${tr('ct.state.upcoming')}</span>`}</div>`)}</div>`
         : html`<p class="empty">${tr('dash.noTrips')}</p><a class="btn btn--line" href="#/trips">${tr('nx.allTrips')}</a>`}
       </section>
+      ${contract ? requestCard() : ''}
       <a class="panel span-6" href="#/trips" style="text-decoration:none; grid-template-columns:auto 1fr; align-items:center">${icon('plane')}<div><b>${tr('nx.allTrips')}</b><p class="hint">${tr('nx.trips.sub')}</p></div></a>
       <a class="panel span-6" href="#/guide" style="text-decoration:none; grid-template-columns:auto 1fr; align-items:center">${icon('map')}<div><b>${tr('gd.title')}</b><p class="hint">${tr('gp.lede')}</p></div></a>
     </div>`;
@@ -81,6 +84,80 @@ function paidBar(contract) {
     <div class="paid-legend"><span>${tr('dash.ct.paidProgress')}</span><b>${num(pct)}%</b></div>
     <div class="paid-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${tr('dash.ct.paidProgress')}"><span style="width:${pct}%" data-paid></span></div>
     <div class="paid-legend"><span>${tr('nx.acc.paid')}: ${money(c.totalPaid)}</span><span>${tr('nx.acc.price')}: ${money(contract.purchasePrice)}</span></div>
+  </div>`;
+}
+
+/* ---------------- asking for a new contract ---------------- */
+const crSummary = (r) => [count('cr.personsN', r.persons), tr('cr.starsN').replace('{n}', num(r.stars)), tr(r.payment === 'cash' ? 'cr.cash' : 'cr.inst'), count('cr.yearsN', r.years)].join(sep());
+
+/** On the overview: the button to ask for a contract (and where an open request stands). */
+function requestCard() {
+  const open = (state.requests || []).find((r) => r.status === 'new' || r.status === 'contacted');
+  return html`<section class="panel span-12 req-card">
+    <div><h2>${tr('cr.cardTitle')}</h2><p class="hint">${open ? html`${tr('cr.open')}: ${crSummary(open)}` : tr('cr.cardText')}</p></div>
+    <a class="btn btn--primary" href="#/account/request">${tr('cr.button')}</a></section>`;
+}
+
+/** Where a request stands, as three steps: Sent → We called you → Contract made. */
+const TRACK = ['new', 'contacted', 'done'];
+function track(status) {
+  const at = TRACK.indexOf(status);
+  return html`<ol class="req-track" aria-label="${tr('cr.mine')}">${TRACK.map((k, i) => html`<li class="${i < at ? 'is-done' : i === at ? 'is-now' : ''}" ${i === at ? html`aria-current="step"` : ''}>
+    <span class="req-dot" aria-hidden="true"></span><span>${tr('cr.st.' + k)}</span></li>`)}</ol>`;
+}
+const errLine = (name) => html`<p class="field-err" id="crErr-${name}" data-err="${name}" hidden></p>`;
+/** The request form: the error goes right under its field, which is marked and gets the focus. */
+function reqError(f, name, text) {
+  const line = $(`[data-err="${name}"]`, f);
+  const box = line ? line.closest('.field, .req-set') : null;
+  if (!line || !box) { const m = $('[data-msg]', f); if (m) { m.className = 'form-msg is-error'; m.textContent = text; } return; }
+  line.textContent = text; line.hidden = false; box.classList.add('is-error'); shake(box);
+  const inputs = $$('input, select', box);
+  inputs.forEach((i) => i.setAttribute('aria-invalid', 'true'));
+  (inputs.find((i) => i.type !== 'radio') || inputs[0]).focus();
+}
+/** − is greyed out at 1 and + at 20 (still pressable: pressing it at the limit gives a small shake). */
+function stepLimits() {
+  const i = $('#crPersons'); if (!i) return;
+  const n = parseInt(i.value, 10) || 0;
+  const box = i.closest('.req-step');
+  const less = $('[data-step="-1"]', box), more = $('[data-step="1"]', box);
+  if (less) less.setAttribute('aria-disabled', String(n <= 1));
+  if (more) more.setAttribute('aria-disabled', String(n >= 20));
+}
+function reqClear(f) {
+  $$('[data-err]', f).forEach((l) => { l.hidden = true; l.textContent = ''; });
+  $$('.field, .req-set', f).forEach((b) => b.classList.remove('is-error'));
+  $$('[aria-invalid]', f).forEach((i) => i.removeAttribute('aria-invalid'));
+  const m = $('[data-msg]', f); if (m) { m.className = 'form-msg'; m.textContent = ''; }
+}
+
+function requestPage() {
+  const list = state.requests || [];
+  const radio = (name, value, label, hint, on) => html`<label class="pkg"><input type="radio" name="${name}" value="${value}" ${on ? 'checked' : ''}><b>${label}</b>${hint ? html`<small>${hint}</small>` : ''}</label>`;
+  return html`<div class="acc-grid">
+    <section class="panel span-7"><div class="panel-title"><h2>${tr('cr.title')}</h2></div><p class="hint">${tr('cr.hint')}</p>
+      <form class="auth-form" data-request novalidate>
+        <div class="field"><label for="crPersons">${tr('cr.persons')}</label>
+          <div class="req-step"><button type="button" class="btn btn--line" data-step="-1" aria-label="${tr('cr.less')}" aria-controls="crPersons">−</button>
+            <input id="crPersons" name="persons" type="number" inputmode="numeric" min="1" max="20" step="1" value="2" dir="ltr" required aria-describedby="crPersonsHint crErr-persons">
+            <button type="button" class="btn btn--line" data-step="1" aria-label="${tr('cr.more')}" aria-controls="crPersons">+</button></div>
+          <span class="hint" id="crPersonsHint">${tr('cr.range').replace('{a}', num(1)).replace('{b}', num(20))}</span>${errLine('persons')}</div>
+        <fieldset class="req-set" data-field="stars" aria-describedby="crErr-stars"><legend>${tr('cr.stars')}</legend><div class="pkg-pick req-pick">
+          ${[3, 4, 5].map((n) => radio('stars', n, html`<span aria-hidden="true" class="req-stars">${'★'.repeat(n)}</span> ${tr('cr.starsN').replace('{n}', num(n))}`, '', false))}</div>${errLine('stars')}</fieldset>
+        <fieldset class="req-set" data-field="payment" aria-describedby="crErr-payment"><legend>${tr('cr.payment')}</legend><div class="pkg-pick req-pick">
+          ${radio('payment', 'cash', tr('cr.cash'), tr('cr.cashHint'), false)}${radio('payment', 'installments', tr('cr.inst'), tr('cr.instHint'), false)}</div>${errLine('payment')}</fieldset>
+        <div class="field"><label for="crYears">${tr('cr.years')}</label><select id="crYears" name="years" required aria-describedby="crErr-years">
+          <option value="">—</option>${Array.from({ length: 3 }, (_, i) => i + 1).map((n) => html`<option value="${n}">${count('cr.yearsN', n)}</option>`)}</select>${errLine('years')}</div>
+        <button type="submit" class="btn btn--primary">${tr('cr.send')}</button><p class="form-msg" role="status" data-msg></p>
+      </form></section>
+    <section class="panel span-5"><div class="panel-title"><h2>${tr('cr.mine')}</h2></div><p class="form-msg is-ok" role="status" data-req-msg>${state.reqMsg || ''}</p>
+      ${list.length ? html`<div class="rows">${list.map((r) => html`<div class="row req-row"><div><b>${crSummary(r)}</b><small>${date(String(r.createdAt).slice(0, 10))}</small></div>
+        <div class="req-acts">${r.status === 'declined' ? html`<span class="badge">${tr('cr.st.declined')}</span>` : ''}
+        ${r.status === 'new' ? html`<button type="button" class="btn btn--quiet" data-req-cancel="${r._id}">${tr('cr.withdraw')}</button>` : ''}</div>
+        ${r.status === 'declined' ? '' : track(r.status)}</div>`)}</div>`
+      : html`<p class="empty">${tr('cr.none')}</p>`}
+    </section>
   </div>`;
 }
 
@@ -100,7 +177,7 @@ function linkForm() {
 /* ---------------- contract ---------------- */
 function contractPage() {
   const ct = state.contract;
-  if (!ct) return html`<section class="panel"><p class="empty">${tr('dash.noContract')}</p>${linkForm()}</section>`;
+  if (!ct) return html`<section class="panel"><p class="empty">${tr('dash.noContract')}</p><a class="btn btn--line" href="#/account/request" style="justify-self:start">${tr('cr.button')}</a>${linkForm()}</section>`;
   const c = ct.computed || {};
   const rows = c.schedule || [];
   return html`<div class="acc-grid">
@@ -238,19 +315,35 @@ function settingsPage() {
 function say(f, text, ok, fieldName) {
   const m = $('[data-msg]', f);
   m.className = 'form-msg ' + (ok ? 'is-ok' : 'is-error'); m.textContent = text;
-  $$('.field', f).forEach((x) => x.classList.remove('is-error'));
-  const input = fieldName && f.elements[fieldName];
-  if (input) { const b = input.closest('.field'); b.classList.add('is-error'); shake(b); input.focus(); }
+  $$('.field, .req-set', f).forEach((x) => x.classList.remove('is-error'));
+  let input = fieldName && f.elements[fieldName];
+  if (input && input instanceof RadioNodeList) input = input[0];
+  if (input) { const b = input.closest('.field, .req-set'); b.classList.add('is-error'); shake(b); input.focus(); }
 }
 
 async function onSubmit(e, sub, redraw) {
   const f = e.target;
-  if (!f.matches('[data-link], [data-profile], [data-password], [data-delete]')) return;
+  if (!f.matches('[data-link], [data-profile], [data-password], [data-delete], [data-request]')) return;
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f));
   const btn = $('[type="submit"]', f);
   try {
-    if (f.matches('[data-link]')) {
+    if (f.matches('[data-request]')) {
+      reqClear(f);
+      const persons = Number(v.persons), years = Number(v.years);
+      if (!(Number.isInteger(persons) && persons >= 1 && persons <= 20)) return reqError(f, 'persons', tr('cr.range').replace('{a}', num(1)).replace('{b}', num(20)));
+      if (!v.stars) return reqError(f, 'stars', tr('cr.errStars'));
+      if (!v.payment) return reqError(f, 'payment', tr('cr.errPayment'));
+      if (!years) return reqError(f, 'years', tr('cr.errYears'));
+      const label = btn.textContent;
+      btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = tr('cr.sending');
+      try { await api('/contract-requests', { method: 'POST', body: { persons, stars: Number(v.stars), payment: v.payment, years } }); }
+      catch (x) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = label; return reqError(f, x.field || '', x.message); } // what was chosen stays
+      state.requests = await api('/contract-requests/mine').catch(() => state.requests);
+      state.reqMsg = '';
+      redraw();
+      const m = $('[data-request] [data-msg]'); if (m) { m.className = 'form-msg is-ok'; m.textContent = tr('cr.sent'); }
+    } else if (f.matches('[data-link]')) {
       const phone = String(v.phone || '').replace(/\D/g, '');
       if (!String(v.contractNo || '').trim()) return say(f, tr('v.required'), false, 'contractNo');
       if (!/^01\d{9}$/.test(phone)) return say(f, tr('cl.linkHint'), false, 'phone');
@@ -305,14 +398,15 @@ async function loadPhoto() {
 /** Load one page's data into st (its own state object, so a slow answer never lands in another page). */
 async function load(sub, st = state) {
   const get = (p) => api(p).catch((e) => { st.error = e; return null; });
-  if (sub === '') { [st.contract, st.trips, st.tripNow] = await Promise.all([get('/me/contract'), get('/me/trips'), get('/me/trip-now')]); }
+  if (sub === '') { [st.contract, st.trips, st.tripNow, st.requests] = await Promise.all([get('/me/contract'), get('/me/trips'), get('/me/trip-now'), api('/contract-requests/mine').catch(() => [])]); }
+  if (sub === '/request') st.requests = await get('/contract-requests/mine');
   if (sub === '/contract') st.contract = await get('/me/contract');
   if (sub === '/trip-now') st.tripNow = await get('/me/trip-now');
   if (sub === '/alerts') st.push = await pushState();
   if (sub === '/settings') { st.profile = await get('/me/profile'); if (st === state) await loadPhoto(); }
 }
 
-const BODY = { '': overview, '/contract': contractPage, '/trip-now': tripNowPage, '/alerts': alertsPage, '/settings': settingsPage };
+const BODY = { '': overview, '/contract': contractPage, '/trip-now': tripNowPage, '/alerts': alertsPage, '/settings': settingsPage, '/request': requestPage };
 
 export async function mount(main) {
   const path = location.hash.slice(1).split('?')[0];
@@ -323,6 +417,7 @@ export async function mount(main) {
     undoMotion();
     render(main, frame(sub, state.loaded ? (state.error && !state.contract && sub === '' ? failed(state.error) : BODY[sub]()) : loading()));
     if (!state.loaded) return;
+    stepLimits();
     undoMotion = page(main, (root) => {
       revealBlocks($$('.panel, .countdown, .stage', root));
       const bar = $('[data-paid]', root);
@@ -342,6 +437,21 @@ export async function mount(main) {
 
   const onClick = async (e) => {
     if (e.target.closest('[data-logout]')) logout();
+    const st = e.target.closest('[data-step]');
+    if (st) {
+      const i = $('#crPersons', main), was = parseInt(i.value, 10) || 0;
+      const n = Math.min(20, Math.max(1, was + Number(st.dataset.step)));
+      if (n === was) shake(st.closest('.req-step')); // already at 1 or 20
+      i.value = String(n); stepLimits(); return;
+    }
+    const rc = e.target.closest('[data-req-cancel]');
+    if (rc) {
+      if (!confirm(tr('cr.withdrawAsk'))) return;
+      rc.disabled = true;
+      try { await api('/contract-requests/mine/' + encodeURIComponent(rc.dataset.reqCancel), { method: 'DELETE' }); state.reqMsg = tr('cr.withdrawn'); }
+      catch (x) { alert(x.message); }
+      state.requests = await api('/contract-requests/mine').catch(() => state.requests); draw(); state.reqMsg = ''; return;
+    }
     const pb = e.target.closest('[data-push]');
     if (pb) { pb.disabled = true; await pushAction(pb.dataset.push); draw(); }
     if (e.target.closest('[data-photo-remove]')) {
@@ -351,6 +461,8 @@ export async function mount(main) {
   };
   const onSub = (e) => onSubmit(e, sub, draw);
   const onChange = (e) => { if (e.target.matches('[data-photo]')) onPhoto(e.target, draw); };
+  const onInput = (e) => { if (e.target.id === 'crPersons') stepLimits(); };
+  main.addEventListener('input', onInput);
   main.addEventListener('click', onClick);
   main.addEventListener('submit', onSub);
   main.addEventListener('change', onChange);
@@ -358,7 +470,7 @@ export async function mount(main) {
   return () => {
     open = false; undoMotion(); clearInterval(tripTimer); tripTimer = null;
     if (state.photoUrl) URL.revokeObjectURL(state.photoUrl);
-    main.removeEventListener('click', onClick); main.removeEventListener('submit', onSub); main.removeEventListener('change', onChange);
+    main.removeEventListener('click', onClick); main.removeEventListener('submit', onSub); main.removeEventListener('change', onChange); main.removeEventListener('input', onInput);
     window.removeEventListener('ff:lang', draw);
   };
 }
