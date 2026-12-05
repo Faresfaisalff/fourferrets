@@ -111,8 +111,10 @@ function nativeApp() {
 
 export function initApp() {
   const root = document.documentElement;
-  if (isAppMode()) {
-    root.classList.add('is-app');
+  if (isAppMode()) root.classList.add('is-app');
+  // the bottom bar: in the app and for every visitor on a phone-sized screen (CSS shows it up to 820px)
+  {
+    root.classList.add('has-tabbar');
     const bar = document.createElement('nav');
     bar.className = 'tabbar';
     render(bar, html`<span class="tabbar-thumb" aria-hidden="true"></span><div class="tabbar-links"></div>`);
@@ -133,8 +135,8 @@ export function initApp() {
         scrollToTop();
       } else if (href === h) { e.preventDefault(); scrollToTop(); }
     });
-    intro();
   }
+  if (isAppMode()) intro(); // the logo intro: app and installed app only
   if (IS_NATIVE) { root.classList.add('is-native'); nativeApp(); }
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; installBanner(); });
   addEventListener('appinstalled', () => { deferred = null; $('.install')?.remove(); });

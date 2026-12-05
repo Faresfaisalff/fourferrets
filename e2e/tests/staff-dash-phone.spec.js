@@ -33,3 +33,15 @@ test('phone: a conversation opens on its own with the typing box; "All conversat
   await expect(page.locator('.ch-list')).toBeVisible();
   await expect(page.locator('.ch-thread')).toBeHidden();
 });
+
+test('phone: the bottom bar stays in the dashboard too, with Dashboard highlighted', async ({ page }) => {
+  await loginAs(page, db.CS);
+  for (const h of ['#/', '#/contracts', '#/clients', '#/chat']) {
+    await page.goto('/staff/' + h);
+    const bar = page.locator('.tabbar');
+    await expect(bar).toBeInViewport();
+    await expect(bar.locator('a.is-on')).toHaveText(/Dashboard/);
+  }
+  await page.locator('[data-menu-btn]').click();                                   // the side menu open: still there
+  await expect(page.locator('.tabbar')).toBeInViewport();
+});

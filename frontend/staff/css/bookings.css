@@ -101,7 +101,7 @@
 .bk-single legend{width:100%;}
 .bk-g.is-on{font-weight:600; color:var(--red);}
 .bk-notes{width:100%; border:1px solid var(--line-strong); border-radius:var(--r-sm); padding:var(--s3); font:inherit; background:#fff; resize:vertical;}
-.bk-bar{position:sticky; bottom:0; z-index:10; display:grid; gap:var(--s2); padding:var(--s3) var(--s4); background:rgba(255,252,245,.96); backdrop-filter:blur(8px); border:1px solid var(--line); border-radius:var(--r-md); box-shadow:var(--shadow-2);}
+.bk-bar{position:sticky; bottom:0; z-index:10; display:grid; gap:var(--s2); padding:var(--s3) var(--s4); background:var(--raised); border:1px solid var(--line); border-radius:var(--r-md); box-shadow:var(--shadow-2);}
 .bk-sum{display:flex; flex-wrap:wrap; gap:4px var(--s3); align-items:center; font-size:var(--fs-sm);}
 .bk-sum-fees{margin-inline-start:auto;}
 .bk-sum-fees b{display:inline-block;}

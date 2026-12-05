@@ -49,3 +49,18 @@ test('app: a staff login opens the dashboard file; no offline helper; the WhatsA
   await expect(page.locator('#sxSide')).toBeAttached();
   expect(errors).toEqual([]);
 });
+
+// The bottom bar never disappears (owner's rule): not while scrolling, typing in a form or changing pages.
+test('app: the bottom bar stays on screen while scrolling, typing and changing pages', async ({ page }) => {
+  await page.goto('/#/');
+  const bar = page.locator('.tabbar');
+  const onScreen = () => bar.evaluate((b) => { const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0.9 && r.top >= 0 && r.bottom <= innerHeight; });
+  expect(await onScreen()).toBe(true);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(500); expect(await onScreen()).toBe(true);                       // scrolling
+  await bar.getByRole('link', { name: 'Log in' }).click();
+  await page.getByTestId('login-form').getByLabel('Username').focus();
+  await page.waitForTimeout(500); expect(await onScreen()).toBe(true);                       // typing in a form
+  await bar.getByRole('link', { name: 'Trips' }).click();
+  await page.waitForTimeout(300); expect(await onScreen()).toBe(true);                       // changing pages
+});

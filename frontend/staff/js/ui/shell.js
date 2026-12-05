@@ -2,7 +2,7 @@
 // phone; it can be folded on a laptop), the top bar (bell, language, the account menu), counters on the menu.
 import { html, render, $, $$ } from '../../../js/core/html.js';
 import { tr, setLanguage, lang } from '../../../js/core/i18n.js';
-import { getUser } from '../../../js/core/session.js';
+import { getUser, IS_NATIVE } from '../../../js/core/session.js';
 import { logout } from '../../../js/core/auth.js';
 import { num } from '../../../js/core/format.js';
 import { icon } from '../../../js/ui/icons.js';
@@ -94,7 +94,31 @@ function setDrawer(open) {
   else if (b && document.activeElement && document.activeElement.closest('.sx-side') && getComputedStyle(b).display !== 'none') b.focus();
 }
 
+/* The same bottom bar as the website and the app (phone-sized screens; the CSS shows it up to 820px), so it
+   never disappears when someone goes from the site to the dashboard: Home, Trips and Contact open the site,
+   Dashboard (highlighted) is this page. */
+function initTabbar() {
+  const site = IS_NATIVE ? '/index.html' : '/';
+  const tabs = [['home', site + '#/', 'an.home'], ['plane', site + '#/trips', 'an.trips'], ['phone', site + '#contact', 'an.contact'], ['idcard', '#/', 'an.dashboard']];
+  document.documentElement.classList.add('has-tabbar');
+  let bar = $('.tabbar');
+  if (!bar) { bar = document.createElement('nav'); bar.className = 'tabbar'; document.body.appendChild(bar); }
+  const draw = () => {
+    bar.setAttribute('aria-label', tr('an.nav'));
+    render(bar, html`<span class="tabbar-thumb" aria-hidden="true"></span><div class="tabbar-links">${tabs.map(([ic, href, label], i) => html`<a href="${href}" class="${i === 3 ? 'is-on' : ''}" ${i === 3 ? html`aria-current="page"` : ''}>${icon(ic)}<span>${tr(label)}</span></a>`)}</div>`);
+    requestAnimationFrame(() => {
+      const thumb = $('.tabbar-thumb', bar), on = $('.tabbar-links a.is-on', bar);
+      if (!thumb || !on || !on.offsetWidth) return;
+      thumb.style.width = on.offsetWidth + 'px'; thumb.style.transform = `translateX(${on.offsetLeft}px)`; thumb.style.opacity = '1';
+    });
+  };
+  draw();
+  window.addEventListener('ff:lang', draw);
+  window.addEventListener('resize', draw);
+}
+
 export function initShell() {
+  initTabbar();
   try { if (localStorage.getItem(FOLD_KEY) === '1') document.documentElement.classList.add('sx-folded'); } catch (e) { /* ignore */ }
   drawMenu();
   drawUser();

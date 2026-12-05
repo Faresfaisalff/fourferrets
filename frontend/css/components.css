@@ -25,7 +25,7 @@ html[dir="rtl"] .ico--dir{transform:scaleX(-1);}   /* arrows point the reading d
 /* ---------- header ---------- */
 .header{
   position:sticky; top:0; z-index:100; height:var(--header-h);
-  background:rgba(243,238,225,.86); backdrop-filter:saturate(1.4) blur(10px); -webkit-backdrop-filter:saturate(1.4) blur(10px);
+  background:var(--surface);
   border-block-end:1px solid transparent; transition:border-color .3s, box-shadow .3s;
 }
 .header.is-scrolled{border-block-end-color:var(--line); box-shadow:0 8px 24px -20px rgba(24,20,16,.5);}
@@ -223,32 +223,31 @@ html.is-app body{overscroll-behavior-y:none;}
 html.is-app .header{padding-top:env(safe-area-inset-top); height:calc(var(--header-h) + env(safe-area-inset-top));}
 @media (max-width:820px){
   /* the bottom bar: a floating oval over the page, a tinted thumb slides to the chosen tab */
-  html.is-app .tabbar{display:block; position:fixed; z-index:250; inset-inline:16px; bottom:calc(12px + env(safe-area-inset-bottom));
-    padding:6px; border-radius:36px; background:rgba(255,252,245,.92); -webkit-backdrop-filter:blur(14px) saturate(1.2); backdrop-filter:blur(14px) saturate(1.2);
+  html.has-tabbar .tabbar{display:block; position:fixed; z-index:250; inset-inline:16px; bottom:calc(12px + env(safe-area-inset-bottom));
+    padding:6px; border-radius:36px; background:var(--raised);
     border:1px solid rgba(24,20,16,.08); box-shadow:0 1px 2px rgba(24,20,16,.06), 0 16px 32px -16px rgba(24,20,16,.32);
     transition:transform .32s var(--ease-out), opacity .2s;}
-  html.is-app .tabbar-links{position:relative; display:grid; grid-template-columns:repeat(4, 1fr);}
-  html.is-app .tabbar-thumb{position:absolute; top:6px; bottom:6px; left:6px; border-radius:30px; background:rgba(163,31,46,.09); opacity:0; pointer-events:none;
+  html.has-tabbar .tabbar-links{position:relative; display:grid; grid-template-columns:repeat(4, 1fr);}
+  html.has-tabbar .tabbar-thumb{position:absolute; top:6px; bottom:6px; left:6px; border-radius:30px; background:rgba(163,31,46,.09); opacity:0; pointer-events:none;
     transition:transform .36s var(--ease-out), opacity .2s;}   /* left: the links start after the bar's 6px padding (offsetLeft counts from there) */
-  html.is-app .tabbar a{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:56px;
+  html.has-tabbar .tabbar a{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:56px;
     border-radius:28px; text-decoration:none; font-size:.72rem; font-weight:500; color:var(--muted); -webkit-tap-highlight-color:transparent; transition:color .2s;}
-  html.is-app .tabbar a.is-on{color:var(--red);}
-  html.is-app .tabbar .ico{width:22px; height:22px; transition:transform .28s var(--ease-out);}
-  html.is-app .tabbar a.is-on .ico{transform:translateY(-1px) scale(1.06);}
-  html.is-app .tabbar a:active .ico{transform:scale(.88); transition-duration:.08s;}
-  html.is-app .tabbar a:focus-visible{outline:none; box-shadow:var(--focus);}
-  /* the bar is always there; only while typing it steps aside (the phone keyboard needs the room) */
-  html.is-app body:has(:is(input, select, textarea):focus) .tabbar{transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom))); opacity:0;}
+  html.has-tabbar .tabbar a.is-on{color:var(--red);}
+  html.has-tabbar .tabbar .ico{width:22px; height:22px; transition:transform .28s var(--ease-out);}
+  html.has-tabbar .tabbar a.is-on .ico{transform:translateY(-1px) scale(1.06);}
+  html.has-tabbar .tabbar a:active .ico{transform:scale(.88); transition-duration:.08s;}
+  html.has-tabbar .tabbar a:focus-visible{outline:none; box-shadow:var(--focus);}
+  /* the bar never disappears (owner's rule): not while scrolling, typing or changing pages */
   /* room under the content so the last lines scroll above the bar and the chat button */
-  html.is-app body{padding-bottom:calc(148px + env(safe-area-inset-bottom));}
-  html.is-app .fab{bottom:calc(98px + env(safe-area-inset-bottom)); width:48px; height:48px; transition:transform .32s var(--ease-out), opacity .2s;}
-  html.is-app .fab .ico{width:22px; height:22px;}
+  html.has-tabbar body{padding-bottom:calc(148px + env(safe-area-inset-bottom));}
+  html.has-tabbar .fab{bottom:calc(98px + env(safe-area-inset-bottom)); width:48px; height:48px; transition:transform .32s var(--ease-out), opacity .2s;}
+  html.has-tabbar .fab .ico{width:22px; height:22px;}
   /* typing in a form: the floating button steps aside so it never covers a field or a choice */
-  html.is-app body:has(:is(input, select, textarea):focus) .fab{opacity:0; pointer-events:none;}
-  html.is-app .chat, html.is-app .cookie{bottom:calc(156px + env(safe-area-inset-bottom));}
+  html.has-tabbar body:has(:is(input, select, textarea):focus) .fab{opacity:0; pointer-events:none;}
+  html.has-tabbar .chat, html.has-tabbar .cookie, html.has-tabbar .install{bottom:calc(156px + env(safe-area-inset-bottom));}
   html.is-app .menu-btn{display:none;}
 }
-@media (prefers-reduced-motion:reduce){ html.is-app .tabbar, html.is-app .tabbar-thumb, html.is-app .tabbar .ico, html.is-app .fab{transition:none;} }
+@media (prefers-reduced-motion:reduce){ html.has-tabbar .tabbar, html.has-tabbar .tabbar-thumb, html.has-tabbar .tabbar .ico, html.has-tabbar .fab{transition:none;} }
 html.intro-wait body{visibility:hidden;}
 .intro{position:fixed; visibility:visible; inset:0; z-index:2000; background:var(--parchment); display:grid; place-items:center; transition:opacity .45s;}
 .intro video{width:min(80vw, 420px);}

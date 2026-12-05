@@ -54,7 +54,7 @@ html[dir="rtl"] .sx-fold .ico{transform:scaleX(-1);}
 .sx-frame{margin-inline-start:var(--side-w); min-height:100vh; display:flex; flex-direction:column; transition:margin .28s var(--ease-out);}
 .sx-top{
   position:sticky; top:0; z-index:30; height:var(--top-h); display:flex; align-items:center; gap:var(--s3);
-  padding:0 var(--gutter); background:rgba(246,242,232,.88); backdrop-filter:blur(10px); border-block-end:1px solid var(--line);
+  padding:0 var(--gutter); background:var(--surface); border-block-end:1px solid var(--line);
 }
 .sx-top-title{font-weight:600; color:var(--muted); font-size:var(--fs-sm);}
 .sx-top-actions{margin-inline-start:auto; display:flex; align-items:center; gap:var(--s2);}
@@ -65,13 +65,24 @@ html[dir="rtl"] .sx-fold .ico{transform:scaleX(-1);}
 html.sx-folded .sx-side{width:var(--side-w-folded);}
 html.sx-folded .sx-frame{margin-inline-start:var(--side-w-folded);}
 html.sx-folded .sx-side-label{opacity:0; width:0; flex:0;}
-html.sx-folded .sx-side-link{padding:0; justify-content:center;}
+html.sx-folded .sx-side-link{padding:0; justify-content:center; gap:0;}   /* gap:0: the hidden name's gap would push the icon off centre */
 html.sx-folded .sx-side-link .sx-badge{position:absolute; top:2px; inset-inline-end:4px; min-width:18px; height:16px; font-size:.65rem;}
 html.sx-folded .sx-fold{justify-content:center; padding:0;}
 html.sx-folded .sx-fold .ico{transform:scaleX(-1);}
 html.sx-folded[dir="rtl"] .sx-fold .ico{transform:none;}
 html.sx-folded .sx-side-top{justify-content:center; padding:0;}
 html.sx-folded .sx-side-link.is-on::before{display:none;} /* icons only: the tinted square says it; a bar would touch the icon */
+/* folded, on a computer: the mouse coming near (or the keyboard inside) opens the menu and pushes the page aside, as the
+   open menu does; it folds back when the mouse leaves. A short wait first, so passing across it does not open it. */
+@media (hover:hover) and (min-width:961px){
+  html.sx-folded .sx-side:is(:hover, :focus-within){width:var(--side-w); transition-delay:.12s;}
+  html.sx-folded:has(.sx-side:is(:hover, :focus-within)) .sx-frame{margin-inline-start:var(--side-w); transition-delay:.12s;}
+  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-label{opacity:1; width:auto; flex:1;}
+  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-link{padding:0 var(--s3); justify-content:flex-start; gap:var(--s3);}
+  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-link .sx-badge{position:static; min-width:22px; height:20px; font-size:.72rem;}
+  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-link.is-on::before{display:block;}
+  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-top{justify-content:flex-start; padding-inline:var(--s2);}
+}
 
 /* pointing at a menu item: only its icon pops (grows), and stays big until it is clicked or the pointer leaves */
 @media (hover:hover){
@@ -90,7 +101,7 @@ html.sx-folded .sx-side-link.is-on::before{display:none;} /* icons only: the tin
   html.sx-drawer-open .sx-side{transform:none; visibility:visible; transition:transform .32s var(--ease-out), visibility 0s;}
   html.sx-folded .sx-side{width:min(300px, 86vw);}
   html.sx-folded .sx-side-label{opacity:1; width:auto; flex:1;}
-  html.sx-folded .sx-side-link{padding:0 var(--s3); justify-content:flex-start;}
+  html.sx-folded .sx-side-link{padding:0 var(--s3); justify-content:flex-start; gap:var(--s3);}
   .sx-fold{display:none;}
   .sx-frame, html.sx-folded .sx-frame{margin-inline-start:0;}
   .sx-menu-btn{display:inline-flex;}
@@ -276,7 +287,7 @@ html[dir="rtl"] .sx-pager .ico{transform:scaleX(-1);} html[dir="rtl"] .sx-pager 
 /* ---------- windows ---------- */
 .sx-dialog{border:0; padding:0; background:transparent; width:min(560px, calc(100vw - 24px)); max-height:calc(100vh - 48px); overflow:visible;}
 .sx-dialog.is-wide{width:min(1080px, calc(100vw - 24px));}
-.sx-dialog::backdrop{background:rgba(24,20,16,.45); backdrop-filter:blur(2px); animation:sx-fade .25s;}
+.sx-dialog::backdrop{background:rgba(24,20,16,.45); animation:sx-fade .25s;}
 .sx-dialog.is-leaving{animation:sx-out .18s var(--ease-in) forwards;}
 .sx-dialog.is-leaving::backdrop{animation:sx-fade .18s reverse forwards;}
 @keyframes sx-fade{from{opacity:0}to{opacity:1}}
@@ -338,3 +349,8 @@ html.is-native .sx-top{padding-top:env(safe-area-inset-top); height:calc(var(--t
 .sx-table td.is-num, .sx-table th.is-num, .sx-table tfoot td{white-space:nowrap;}
 /* the keyboard gets the same pop as the mouse */
 .sx-side-link:focus-visible .ico{transform:scale(1.3);}
+/* the bottom bar (phones): the side menu and the page end above it */
+@media (max-width:820px){
+  html.has-tabbar .sx-side{padding-bottom:calc(100px + env(safe-area-inset-bottom));}
+  html.has-tabbar .sx-main{padding-bottom:calc(120px + env(safe-area-inset-bottom));}
+}
