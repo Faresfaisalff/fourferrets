@@ -31,27 +31,24 @@ test('an employee with contracts access only: Today, Contracts and the guide; no
   expect(errs).toEqual([]);
 });
 
-test('folded menu: pointing at an item pops only its icon (no names, the menu stays narrow) until it is clicked', async ({ page }) => {
+test('folded menu: pointing at an item pops its icon (the menu opens: staff-side-hover.spec) until it is clicked', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await loginAs(page, STAFF);
   await page.goto('/staff/');
   await page.locator('[data-fold]').click();                                   // fold it
   await expect(page.locator('html')).toHaveClass(/sx-folded/);
   await page.mouse.move(800, 400);                                             // pointer away from the menu
-  const side = page.locator('#sxSide'), contracts = menu(page).getByRole('link', { name: 'Contracts' });
-  const icon = contracts.locator('.ico'), label = contracts.locator('.sx-side-label');
+  const contracts = menu(page).getByRole('link', { name: 'Contracts' });
+  const icon = contracts.locator('.ico');
   await page.waitForTimeout(400);                                              // the fold has finished
-  const width = (await side.boundingBox()).width;
   await expect(icon).toHaveCSS('transform', 'none');
-  await contracts.hover();
+  await icon.hover();                                                         // folded: only the icon column shows
   await expect(icon).toHaveCSS('transform', /^matrix\(1\.3, 0, 0, 1\.3/);    // the icon pops
-  await expect(label).toHaveCSS('opacity', '0');                              // no names
-  expect((await side.boundingBox()).width).toBe(width);                       // the menu doesn't open
   await contracts.click();
   await expect(page).toHaveURL(/#\/contracts$/);
   await expect(icon).toHaveCSS('transform', 'none');                          // back to normal after the click
   await page.mouse.move(800, 400);
-  await contracts.hover();
+  await icon.hover();
   await expect(icon).toHaveCSS('transform', /^matrix\(1\.3, 0, 0, 1\.3/);    // pops again when pointed at again
 });
 

@@ -60,7 +60,7 @@ router.delete('/', requireRole('client'), wrap(async (req, res) => {
   if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'Enter your password to confirm.' });
   const user = await User.findOne({ username: req.user.username, role: 'client' });
   if (!user) return res.status(404).json({ error: 'Account not found.' });
-  if (!(await bcrypt.compare(password, user.passwordHash))) return res.status(401).json({ error: 'The password is not correct.' });
+  if (!(await bcrypt.compare(password, user.passwordHash))) return res.status(400).json({ error: 'The password is not correct.', field: 'password' });   // 400, not 401: 401 would log them out
   const u = user.username;
   await Promise.all([
     Contract.updateMany({ username: u }, { $unset: { username: 1 } }),
@@ -144,8 +144,9 @@ router.put('/profile', wrap(async (req, res) => {
   }
   const b = req.body || {};
   const name = str(b.name, 120), email = str(b.email, 200), phone = str(b.phone, 40), address = str(b.address, 300);
-  if (!name || !email || !phone || !address) {
-    return res.status(400).json({ error: 'Name, email, phone and address are all required.' });
+  // staff may leave the address empty; clients need it (it goes on their contracts)
+  if (!name || !email || !phone || (!address && req.user.role === 'client')) {
+    return res.status(400).json({ error: req.user.role === 'client' ? 'Name, email, phone and address are all required.' : 'Name, email and phone are required.' });
   }
   const user = await User.findOneAndUpdate(
     { username: req.user.username },
@@ -172,7 +173,7 @@ router.put('/password', wrap(async (req, res) => {
   if (!user) return res.status(404).json({ error: 'Account not found.' });
 
   const ok = await bcrypt.compare(currentPassword, user.passwordHash);
-  if (!ok) return res.status(401).json({ error: 'Current password is incorrect.' });
+  if (!ok) return res.status(400).json({ error: 'Current password is incorrect.', field: 'currentPassword' });   // 400, not 401: 401 would log them out
 
   user.passwordHash = await bcrypt.hash(newPassword, 10);
   user.tokenVersion = (user.tokenVersion || 0) + 1; // logs out every other device

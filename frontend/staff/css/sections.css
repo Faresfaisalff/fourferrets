@@ -5,7 +5,7 @@
 .tr-list{display:grid; gap:var(--s3);}
 .tr-card{display:grid; grid-template-columns:120px minmax(0,1fr) auto; gap:var(--s4); align-items:center; padding:var(--s3); background:var(--sx-card); border:1px solid var(--line); border-radius:var(--r-md); transition:border-color .2s, box-shadow .2s, transform .25s var(--ease-out);}
 .tr-card:hover{border-color:var(--line-strong); box-shadow:var(--shadow-1);}
-.tr-card.is-gone{opacity:.7;}
+.tr-card.is-gone{background:transparent; border-style:dashed;}   /* a past trip: quieter card, text still easy to read (opacity made it too faint) */
 .tr-cover{width:120px; height:80px; object-fit:cover; border-radius:var(--r-sm); background:var(--sunken);}
 .tr-cover.is-empty{display:grid; place-items:center; color:var(--muted);}
 .tr-cover.is-empty .ico{width:28px; height:28px;}

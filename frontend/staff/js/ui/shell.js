@@ -47,9 +47,9 @@ function drawBadges() {
   });
 }
 
-/** The section shown now (called by every page change). */
+/** The section shown now (called by every page change); null = a page outside the menu (Settings). */
 export function setActive(path) {
-  active = sectionOf(path).key;
+  active = path === null ? '' : sectionOf(path).key;
   $$('[data-side-nav] .sx-side-link').forEach((l) => {
     const on = l.dataset.section === active;
     l.classList.toggle('is-on', on);
@@ -67,6 +67,17 @@ function initIconPop() {
     const a = e.target.closest('.sx-side-link');
     if (a && !a.contains(e.relatedTarget)) a.classList.remove('is-pressed');
   });
+  // A page change plays a short fade over the whole screen, and during it the browser forgets the mouse is over the
+  // menu, so an opened folded menu would fold and open again (it looked like lag). Hold it open until the mouse
+  // really moves off it.
+  const side = $('.sx-side'), root = document.documentElement;
+  nav.addEventListener('click', () => { if (side.matches(':hover')) root.classList.add('sx-side-hold'); });
+  document.addEventListener('pointermove', (e) => {
+    if (!root.classList.contains('sx-side-hold')) return;
+    const r = side.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) root.classList.remove('sx-side-hold');
+  });
+  document.addEventListener('mouseleave', () => root.classList.remove('sx-side-hold'));
 }
 
 function drawUser() {
@@ -74,12 +85,13 @@ function drawUser() {
   const box = $('[data-user]');
   if (!box || !u) return;
   const initials = String(u.name || u.username || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-  render(box, html`<button type="button" class="sx-user-btn" data-user-btn aria-expanded="false" aria-haspopup="true">
+  render(box, html`<button type="button" class="sx-user-btn" data-user-btn aria-expanded="false" aria-haspopup="true" aria-label="${tr('nx.accountMenu')}: ${u.name || u.username}">
       <span class="sx-avatar" aria-hidden="true">${initials}</span>
       <span class="sx-user-name hide-sm"><b dir="auto">${u.name || u.username}</b><small>${roleText(u)}</small></span>
     </button>
     <div class="sx-user-menu" data-user-menu hidden>
       <p class="sx-user-who"><b dir="auto">${u.name || u.username}</b><small dir="ltr">@${u.username}</small><small>${roleText(u)}</small></p>
+      <a href="#/settings" class="sx-menu-item">${icon('user')}<span>${tr('sn.settings')}</span></a>
       <a href="/" class="sx-menu-item">${icon('home')}<span>${tr('sx.publicSite')}</span></a>
       <button type="button" class="sx-menu-item" data-logout>${icon('logout')}<span>${tr('menu.logout')}</span></button>
     </div>`);
@@ -117,9 +129,20 @@ function initTabbar() {
   window.addEventListener('resize', draw);
 }
 
+/* The fold button says what pressing it does: fold the menu, or (folded, opened by the mouse) keep it open. */
+function syncFold() {
+  const b = $('[data-fold]');
+  if (!b) return;
+  const f = document.documentElement.classList.contains('sx-folded'), key = f ? 'sx.unfold' : 'sx.fold';
+  b.setAttribute('aria-pressed', String(f));
+  b.dataset.i18nAria = key; b.setAttribute('aria-label', tr(key));
+  const l = $('.sx-side-label', b); if (l) { l.dataset.i18n = key; l.textContent = tr(key); }
+}
+
 export function initShell() {
   initTabbar();
   try { if (localStorage.getItem(FOLD_KEY) === '1') document.documentElement.classList.add('sx-folded'); } catch (e) { /* ignore */ }
+  syncFold();
   drawMenu();
   drawUser();
   document.querySelectorAll('[data-lang-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.langBtn === lang())));
@@ -131,7 +154,7 @@ export function initShell() {
     if (t.closest('[data-fold]')) {
       const f = document.documentElement.classList.toggle('sx-folded');
       try { localStorage.setItem(FOLD_KEY, f ? '1' : '0'); } catch (x) { /* ignore */ }
-      $('[data-fold]').setAttribute('aria-pressed', String(f));
+      syncFold();
       return;
     }
     const ub = t.closest('[data-user-btn]');
@@ -154,7 +177,8 @@ export function initShell() {
     if (document.documentElement.classList.contains('sx-drawer-open')) { setDrawer(false); $('[data-menu-btn]')?.focus(); }
   });
   window.addEventListener('sx:alerts', drawBadges);
-  window.addEventListener('ff:lang', () => { drawMenu(); drawUser(); drawBadges(); });
+  window.addEventListener('ff:session', drawUser);   // a new name saved in Settings shows at once
+  window.addEventListener('ff:lang', () => { drawMenu(); drawUser(); drawBadges(); syncFold(); });
   initIconPop();
   if (isAdmin()) document.documentElement.classList.add('sx-admin');
 }

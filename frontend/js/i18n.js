@@ -1889,7 +1889,7 @@ Object.assign(STRINGS.ar, {
 
 /* ---- new site (frontend-next): texts added for the rebuild ---- */
 Object.assign(STRINGS.en, {
-  'nav.dashboard': 'Staff dashboard', 'nav.myAccount': 'My account',
+  'nav.dashboard': 'Staff dashboard', 'nav.myAccount': 'My account', 'nx.accountMenu': 'Account',
   'nx.skip': 'Skip to content', 'nx.menu': 'Menu', 'nx.close': 'Close', 'nx.home': 'Home',
   'nx.accSections': 'Account sections', 'nx.allTrips': 'See all departures', 'nx.depart': 'Departure', 'nx.return': 'Return',
   'nx.seatsN': '{n} seat left|{n} seats left', 'nx.full': 'Fully booked',
@@ -1903,7 +1903,7 @@ Object.assign(STRINGS.en, {
   'contact.formSuccess': "Thanks, we've received your message and will reply within one business day"
 });
 Object.assign(STRINGS.ar, {
-  'nav.dashboard': 'لوحة الموظفين', 'nav.myAccount': 'حسابي',
+  'nav.dashboard': 'لوحة الموظفين', 'nav.myAccount': 'حسابي', 'nx.accountMenu': 'الحساب',
   'nx.skip': 'انتقل إلى المحتوى', 'nx.menu': 'القائمة', 'nx.close': 'إغلاق', 'nx.home': 'الرئيسية',
   'nx.accSections': 'أقسام حسابك', 'nx.allTrips': 'كل الرحلات', 'nx.depart': 'الذهاب', 'nx.return': 'العودة',
   'nx.seatsN': 'مقعد واحد متبقٍ|مقعدان متبقيان|{n} مقاعد متبقية|{n} مقعدًا متبقيًا|{n} مقعد متبقٍ', 'nx.full': 'اكتمل الحجز',
@@ -1981,7 +1981,7 @@ Object.assign(STRINGS.en, {
   'sx.wait.chat': 'Conversations to answer', 'sx.wait.placeRequests': 'Requests for more places',
   'sx.wait.hajj': 'New Hajj applications', 'sx.wait.inbox': 'New messages',
   'sx.seeAll': 'See all', 'sx.agoMin': '{n} min ago', 'sx.agoHour': '{n} h ago',
-  'sx.fold': 'Fold the menu', 'sx.publicSite': 'The public site',
+  'sx.fold': 'Fold the menu', 'sx.optional': '(optional)', 'sx.builtInAdmin': 'This is the built-in Admin account: its name and password are set on the server, not here.', 'sx.unfold': 'Keep the menu open', 'sx.publicSite': 'The public site',
   'sx.noAccessHere': 'You don\'t have access to this section. Ask the Admin if you need it.',
   'sx.retry': 'Try again', 'sx.ok': 'OK', 'sx.cancel': 'Cancel', 'sx.reason': 'Reason', 'sx.reasonNeeded': 'Write the reason first',
   'sx.err.generic': 'Something went wrong. Try again.', 'sx.err.forbidden': 'You don\'t have access to do this.',
@@ -1996,7 +1996,7 @@ Object.assign(STRINGS.ar, {
   'sx.wait.chat': 'محادثات تنتظر الرد', 'sx.wait.placeRequests': 'طلبات أماكن إضافية',
   'sx.wait.hajj': 'طلبات حج جديدة', 'sx.wait.inbox': 'رسائل جديدة',
   'sx.seeAll': 'عرض الكل', 'sx.agoMin': 'منذ {n} د', 'sx.agoHour': 'منذ {n} س',
-  'sx.fold': 'طي القائمة', 'sx.publicSite': 'الموقع العام',
+  'sx.fold': 'طي القائمة', 'sx.optional': '(اختياري)', 'sx.builtInAdmin': 'هذا حساب المسؤول الأساسي: اسمه وكلمة مروره يُضبطان على الخادم وليس هنا.', 'sx.unfold': 'إبقاء القائمة مفتوحة', 'sx.publicSite': 'الموقع العام',
   'sx.noAccessHere': 'ليس لديك صلاحية لهذا القسم. اطلبها من المدير إذا احتجتها.',
   'sx.retry': 'حاول مرة أخرى', 'sx.ok': 'موافق', 'sx.cancel': 'إلغاء', 'sx.reason': 'السبب', 'sx.reasonNeeded': 'اكتب السبب أولًا',
   'sx.err.generic': 'حدث خطأ. حاول مرة أخرى.', 'sx.err.forbidden': 'ليس لديك صلاحية لهذا الإجراء.',

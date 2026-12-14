@@ -94,7 +94,7 @@ function nativeApp() {
   if (App) App.addListener('backButton', () => {
     const dlg = [...document.querySelectorAll('dialog[open]')].pop();
     if (dlg) { dlg.close(); return; }
-    if ($('#drawer.is-open')) { closeMenu(); return; }
+    if ($('.drawer.is-open')) { closeMenu(); return; }
     const panel = $('#chatPanel:not(.hidden), #askPanel:not(.hidden)');
     if (panel) { $('[data-chat-toggle], [data-ask-toggle]', panel.parentElement)?.click(); return; }
     if (location.hash && location.hash !== '#/') { location.hash = '#/'; return; }

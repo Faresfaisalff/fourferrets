@@ -187,7 +187,7 @@ function columns() {
   const exact = d.rows.filter((r) => r.exact);
   const dups = exact.length > 1;
   return [
-    { key: 'contractNo', label: tr('ct.col.no'), sort: true, primary: true, cell: (r) => html`<span class="sx-mono">${num(r.contractNo)}</span>${r.username ? html` <span class="sx-linked" title="@${r.username}" aria-label="${tr('sx.ct.linked')}"></span>` : ''}${r.ref ? html`<small class="sx-sub">${tr('ct.refShort')} ${num(r.ref)}</small>` : ''}` },
+    { key: 'contractNo', label: tr('ct.col.no'), sort: true, primary: true, cell: (r) => html`<span class="sx-mono">${num(r.contractNo)}</span>${r.username ? html` <span class="sx-linked" role="img" title="@${r.username}" aria-label="${tr('sx.ct.linked')}"></span>` : ''}${r.ref ? html`<small class="sx-sub">${tr('ct.refShort')} ${num(r.ref)}</small>` : ''}` },
     { key: 'clientName', label: tr('ct.col.client'), sort: true, cell: (r) => html`<b class="sx-name"><bdi>${r.clientName || '—'}</bdi></b>${r.phone ? html`<small class="sx-sub" dir="ltr">${r.phone}</small>` : ''}
       ${dups && r.exact ? html`<span class="sx-dup-tags">${(r.exactBy || []).map((f) => html`<span class="sx-dup">= ${tr('ct.field.' + f)}</span>`)}</span>` : ''}` },
     S('team') && { key: 'office', label: tr('ct.col.office'), sort: true, hideSm: true, cell: (r) => html`<bdi>${r.office || '—'}</bdi>` },

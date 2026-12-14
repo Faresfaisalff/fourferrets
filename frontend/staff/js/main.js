@@ -57,7 +57,7 @@ async function start() {
         stay: mod.stay,
         update: mod.update,
         mount(el, ctx) {
-          setActive(section.path === '/' ? '/' : section.path);
+          setActive(extra.outsideMenu ? null : section.path);
           if (!section.show()) return noAccess(el);
           return mod.mount(el, { ...ctx, section, ...extra });
         }
@@ -70,6 +70,7 @@ async function start() {
   defineRoutes([
     ['/', today],
     ['/notifications', page('today', () => import('./pages/notifications.js'), { stage: 'n' })],
+    ['/settings', page('today', () => import('./pages/settings.js'), { stage: 's', outsideMenu: true })],   // every employee: their own account
     ['/contracts', page('contracts', () => import('./pages/contracts.js'))], ['/contracts/:no', page('contracts', () => import('./pages/contracts.js'))],
     ['/bookings/new', page('bookings', () => import('./pages/booking-new.js'), { stage: 'new' })],
     ['/bookings', page('bookings', () => import('./pages/bookings.js'))], ['/bookings/:sub', page('bookings', () => import('./pages/bookings.js'))],

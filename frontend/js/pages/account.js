@@ -380,7 +380,7 @@ async function onPhoto(input, redraw) {
   const msg = $('[data-photo-msg]');
   if (!file) return;
   const fd = new FormData(); fd.append('file', file);
-  try { await api('/photos/' + encodeURIComponent(getUser().username), { method: 'PUT', body: fd }); await loadPhoto(); redraw(); }
+  try { await api('/photos/' + encodeURIComponent(getUser().username), { method: 'PUT', body: fd }); await loadPhoto(); photoChanged(); redraw(); }
   catch (e) { if (msg) { msg.className = 'form-msg is-error'; msg.textContent = e.message; } }
 }
 async function loadPhoto() {
@@ -391,6 +391,7 @@ async function loadPhoto() {
   const r = await fetch(FILES_BASE + '/api/photos/' + encodeURIComponent(getUser().username), { credentials: 'include', headers: tk ? { Authorization: 'Bearer ' + tk } : {} }).catch(() => null);
   if (r && r.status === 200) state.photoUrl = URL.createObjectURL(await r.blob());
 }
+const photoChanged = () => window.dispatchEvent(new Event('ff:photo'));   // the account button shows the new photo
 
 /* ---------------- data, drawing, page life ---------------- */
 /** Load one page's data into st (its own state object, so a slow answer never lands in another page). */
@@ -454,7 +455,7 @@ export async function mount(main) {
     if (pb) { pb.disabled = true; await pushAction(pb.dataset.push); draw(); }
     if (e.target.closest('[data-photo-remove]')) {
       await api('/photos/' + encodeURIComponent(getUser().username), { method: 'DELETE' }).catch(() => {});
-      await loadPhoto(); draw();
+      await loadPhoto(); photoChanged(); draw();
     }
   };
   const onSub = (e) => onSubmit(e, sub, draw);

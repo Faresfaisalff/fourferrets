@@ -46,7 +46,7 @@
   font-size:.72rem; font-weight:700; display:inline-grid; place-items:center; font-variant-numeric:tabular-nums;}
 .sx-badge[hidden]{display:none;}
 .sx-fold{display:flex; align-items:center; gap:var(--s3); min-height:40px; padding:0 var(--s3); border:0; background:transparent; color:var(--muted);
-  border-radius:var(--r-sm); font:inherit; font-size:var(--fs-sm); cursor:pointer;}
+  border-radius:var(--r-sm); font:inherit; font-size:var(--fs-sm); text-align:start; cursor:pointer;}
 .sx-fold:hover{background:var(--sx-hover); color:var(--text);}
 .sx-fold .ico{width:20px; height:20px; flex:none; transition:transform .28s var(--ease-out);}
 html[dir="rtl"] .sx-fold .ico{transform:scaleX(-1);}
@@ -61,27 +61,41 @@ html[dir="rtl"] .sx-fold .ico{transform:scaleX(-1);}
 .sx-menu-btn{display:none;}
 .sx-main{flex:1; min-width:0; padding:var(--s6) var(--gutter) var(--s12); outline:none;} /* min-width:0: a wide table scrolls in its own box instead of widening the page */
 
-/* folded menu (laptop): icons only */
-html.sx-folded .sx-side{width:var(--side-w-folded);}
-html.sx-folded .sx-frame{margin-inline-start:var(--side-w-folded);}
-html.sx-folded .sx-side-label{opacity:0; width:0; flex:0;}
-html.sx-folded .sx-side-link{padding:0; justify-content:center; gap:0;}   /* gap:0: the hidden name's gap would push the icon off centre */
-html.sx-folded .sx-side-link .sx-badge{position:absolute; top:2px; inset-inline-end:4px; min-width:18px; height:16px; font-size:.65rem;}
-html.sx-folded .sx-fold{justify-content:center; padding:0;}
-html.sx-folded .sx-fold .ico{transform:scaleX(-1);}
-html.sx-folded[dir="rtl"] .sx-fold .ico{transform:none;}
-html.sx-folded .sx-side-top{justify-content:center; padding:0;}
-html.sx-folded .sx-side-link.is-on::before{display:none;} /* icons only: the tinted square says it; a bar would touch the icon */
-/* folded, on a computer: the mouse coming near (or the keyboard inside) opens the menu and pushes the page aside, as the
-   open menu does; it folds back when the mouse leaves. A short wait first, so passing across it does not open it. */
+/* folded menu (computer): icons only. The menu keeps its full layout and is only cut down to the icon column
+   (clip-path), so opening it is a reveal, a slide of the page (transform) and fading names: the browser never lays
+   the page out again while it moves (changing widths did, on every frame, and that stuttered). */
+@media (min-width:961px){
+  .sx-side{clip-path:inset(0); transition:clip-path .3s var(--ease-out);}
+  /* the page slides past the screen's edge for a moment: cut it off there, with no sideways scrolling (clip on both,
+     so it applies to body itself and never becomes a scrollable width, which jumped Arabic pages) */
+  html.sx-folded, html.sx-folded body{overflow-x:clip;}
+  html.sx-folded .sx-side{clip-path:inset(0 calc(var(--side-w) - var(--side-w-folded)) 0 0);}
+  html.sx-folded[dir="rtl"] .sx-side{clip-path:inset(0 0 0 calc(var(--side-w) - var(--side-w-folded)));}
+  html.sx-folded .sx-frame{margin-inline-start:var(--side-w-folded); border-inline-start:1px solid var(--line); transition:transform .3s var(--ease-out), margin .28s var(--ease-out);
+    will-change:transform;}   /* its own layer ready before the mouse arrives: the slide never repaints the page */
+  html.sx-folded .sx-side-label{opacity:0; transition:opacity .15s;}
+  html.sx-folded .sx-side-top{padding-inline:var(--s1);}     /* the logo sits in the middle of the icon column */
+  /* the chosen section: a tinted square round its icon that grows into the full row */
+  html.sx-folded .sx-side-link.is-on{background:transparent; isolation:isolate;}
+  html.sx-folded .sx-side-link.is-on::after{content:""; position:absolute; inset-block:0; inset-inline-start:0; width:44px; z-index:-1;
+    border-radius:inherit; background:var(--sx-on); transition:width .3s var(--ease-out);}
+  html.sx-folded .sx-side-link.is-on::before{opacity:0; transition:opacity .15s;}
+  html.sx-folded .sx-side-link .sx-badge{position:absolute; top:2px; inset-inline-start:26px; min-width:18px; height:16px; font-size:.65rem;}
+  html.sx-folded .sx-fold .ico{transform:scaleX(-1);}
+  html.sx-folded[dir="rtl"] .sx-fold .ico{transform:none;}
+}
+/* folded, on a computer: the mouse coming near (or the keyboard moving inside) opens the menu and pushes the page
+   aside, as the open menu does; it folds back as soon as the mouse leaves. A short wait first, so passing across it
+   does not open it. */
 @media (hover:hover) and (min-width:961px){
-  html.sx-folded .sx-side:is(:hover, :focus-within){width:var(--side-w); transition-delay:.12s;}
-  html.sx-folded:has(.sx-side:is(:hover, :focus-within)) .sx-frame{margin-inline-start:var(--side-w); transition-delay:.12s;}
-  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-label{opacity:1; width:auto; flex:1;}
-  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-link{padding:0 var(--s3); justify-content:flex-start; gap:var(--s3);}
-  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-link .sx-badge{position:static; min-width:22px; height:20px; font-size:.72rem;}
-  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-link.is-on::before{display:block;}
-  html.sx-folded .sx-side:is(:hover, :focus-within) .sx-side-top{justify-content:flex-start; padding-inline:var(--s2);}
+  html.sx-folded .sx-side:is(:hover, :has(:focus-visible), .sx-side-hold *){clip-path:inset(0); transition-delay:.1s;}
+  /* a sibling rule, not html:has(): the browser then rechecks only the page frame, not the whole page, as the mouse moves */
+  html.sx-folded .sx-side:is(:hover, :has(:focus-visible), .sx-side-hold *) ~ .sx-frame{transform:translateX(calc(var(--side-w) - var(--side-w-folded))); transition-delay:.1s;}
+  html.sx-folded[dir="rtl"] .sx-side:is(:hover, :has(:focus-visible), .sx-side-hold *) ~ .sx-frame{transform:translateX(calc(var(--side-w-folded) - var(--side-w)));}
+  html.sx-folded .sx-side:is(:hover, :has(:focus-visible), .sx-side-hold *) .sx-side-label{opacity:1; transition:opacity .25s .18s;}
+  html.sx-folded .sx-side:is(:hover, :has(:focus-visible), .sx-side-hold *) .sx-side-link.is-on::after{width:100%; transition-delay:.1s;}
+  html.sx-folded .sx-side:is(:hover, :has(:focus-visible), .sx-side-hold *) .sx-side-link.is-on::before{opacity:1; transition-delay:.3s;}
+  html.sx-folded .sx-side:is(:hover, :has(:focus-visible), .sx-side-hold *) .sx-side-link .sx-badge{position:static; min-width:22px; height:20px; font-size:.72rem;}
 }
 
 /* pointing at a menu item: only its icon pops (grows), and stays big until it is clicked or the pointer leaves */
@@ -89,7 +103,7 @@ html.sx-folded .sx-side-link.is-on::before{display:none;} /* icons only: the tin
   .sx-side-link .ico{transition:transform .2s var(--ease-out);}
   .sx-side-link:hover:not(.is-pressed) .ico{transform:scale(1.3);}
 }
-@media (prefers-reduced-motion:reduce){ .sx-side-link .ico, .sx-side{transition:none;} } /* still bigger, just at once */
+@media (prefers-reduced-motion:reduce){ .sx-side-link .ico, .sx-side, .sx-frame, .sx-side-label, .sx-side-link::before, .sx-side-link::after{transition:none !important;} } /* still bigger, just at once */
 
 /* phone and small tablet: the menu is a drawer */
 .sx-scrim{display:none;}
@@ -99,9 +113,6 @@ html.sx-folded .sx-side-link.is-on::before{display:none;} /* icons only: the tin
   /* closed: also hidden from the keyboard and screen readers (it waits off the edge); hidden only after it slides out */
   .sx-side{visibility:hidden; transition:transform .32s var(--ease-out), visibility 0s linear .32s;}
   html.sx-drawer-open .sx-side{transform:none; visibility:visible; transition:transform .32s var(--ease-out), visibility 0s;}
-  html.sx-folded .sx-side{width:min(300px, 86vw);}
-  html.sx-folded .sx-side-label{opacity:1; width:auto; flex:1;}
-  html.sx-folded .sx-side-link{padding:0 var(--s3); justify-content:flex-start; gap:var(--s3);}
   .sx-fold{display:none;}
   .sx-frame, html.sx-folded .sx-frame{margin-inline-start:0;}
   .sx-menu-btn{display:inline-flex;}
@@ -173,6 +184,13 @@ html.sx-folded .sx-side-link.is-on::before{display:none;} /* icons only: the tin
 .sx-h2{font-size:var(--fs-md); font-weight:600; color:var(--text-2); margin-block-end:var(--s3);}
 .sx-block{margin-block-end:var(--s8);}
 .sx-card{background:var(--sx-card); border:1px solid var(--line); border-radius:var(--r-md);}
+/* settings: the employee's own details, photo and password */
+.sx-settings{display:grid; gap:var(--s5); grid-template-columns:repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items:start; max-width:1100px;}
+.sx-set-card{padding:var(--s5);}
+.sx-set-card h2{font-size:var(--fs-lg); margin-block-end:var(--s4);}
+.sx-settings .auth-form{display:grid; gap:var(--s4);}
+.sx-settings .form-grid{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:var(--s4);}
+@media (max-width:640px){ .sx-settings .form-grid{grid-template-columns:1fr;} }
 
 /* Today: waiting tiles */
 .sx-tiles{display:grid; grid-template-columns:repeat(auto-fill, minmax(210px, 1fr)); gap:var(--s3);}

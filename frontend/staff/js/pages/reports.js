@@ -65,7 +65,7 @@ export function mount(main) {
     const cols = d.columns || [], tot = cols.some((c) => d.totals && d.totals[c.key] !== undefined);
     return html`${(d.summary || []).length ? html`<div class="sx-stats">${d.summary.map((x) => html`<div class="sx-stat"><span>${tr('rp.c.' + x.key)}</span><b class="num">${x.type === 'money' ? money(x.value) : n1(x.value)}</b></div>`)}</div>` : ''}
       ${d.rows.length ? html`<p class="hint">${count('rp.rowsN', d.rows.length)}${d.truncated ? html`${sep()}${tr('rp.truncated')}` : ''}</p>
-        <div class="sx-table-wrap rp-wrap"><table class="sx-table rp-table"><caption class="sr-only">${tr('rp.r.' + d.id)}</caption><thead><tr>${cols.map((c) => html`<th scope="col" class="${isNum(c) ? 'is-num' : ''}">${head(c, d)}</th>`)}</tr></thead>
+        <div class="sx-table-wrap rp-wrap" tabindex="0" role="region" aria-label="${tr('rp.r.' + d.id)}"><table class="sx-table rp-table"><caption class="sr-only">${tr('rp.r.' + d.id)}</caption><thead><tr>${cols.map((c) => html`<th scope="col" class="${isNum(c) ? 'is-num' : ''}">${head(c, d)}</th>`)}</tr></thead>
           <tbody>${d.rows.map((r) => html`<tr>${cols.map((c) => html`<td class="${isNum(c) ? 'is-num' : ''}" data-label="${head(c, d)}">${cell(c, r, d)}</td>`)}</tr>`)}</tbody>
           ${tot ? html`<tfoot><tr>${cols.map((c, i) => { const v = d.totals[c.key]; return html`<td class="${v !== undefined ? 'is-num' : ''}">${v !== undefined ? (c.type === 'money' ? money(v) : c.type === 'pct' ? `${n1(v)}%` : n1(v)) : i === 0 ? html`<b>${tr('rp.total')}</b>` : ''}</td>`; })}</tr></tfoot>` : ''}</table></div>`
         : html`<div class="sx-empty">${icon('chart')}<p>${tr('rp.empty')}</p></div>`}`;

@@ -53,8 +53,10 @@ html[dir="rtl"] .ico--dir{transform:scaleX(-1);}   /* arrows point the reading d
 }
 
 /* ---------- side menu (phones) ---------- */
-.drawer{position:fixed; inset:0; z-index:300; display:grid; grid-template-columns:1fr; visibility:hidden;}
-.drawer.is-open{visibility:visible;}
+.drawer{position:fixed; inset:0; z-index:300; display:grid; grid-template-columns:1fr; visibility:hidden; transition:visibility 0s linear .38s;}   /* hidden only after it has slid out */
+.drawer.is-open{visibility:visible; transition:none;}
+.drawer:not(.is-open){pointer-events:none;}   /* while it slides out, clicks already reach the page */
+@media (prefers-reduced-motion:reduce){ .drawer{transition:none;} }
 .drawer-scrim{position:absolute; inset:0; background:rgba(24,20,16,.45); opacity:0; transition:opacity .3s;}
 .drawer.is-open .drawer-scrim{opacity:1;}
 .drawer-panel{
@@ -62,12 +64,31 @@ html[dir="rtl"] .ico--dir{transform:scaleX(-1);}   /* arrows point the reading d
   padding:var(--s5); display:flex; flex-direction:column; gap:var(--s2); overflow-y:auto;
   transform:translateX(100%); transition:transform .38s var(--ease-out); box-shadow:var(--shadow-2);
 }
-html[dir="rtl"] .drawer-panel{justify-self:start; transform:translateX(-100%);}
+html[dir="rtl"] .drawer-panel{transform:translateX(-100%);}   /* justify-self:end is the left edge in Arabic: it comes in from the left */
 .drawer.is-open .drawer-panel{transform:none;}
 .drawer-top{display:flex; justify-content:space-between; align-items:center; margin-block-end:var(--s4);}
 .drawer a.drawer-link{display:flex; align-items:center; gap:var(--s3); min-height:48px; padding:0 var(--s3); border-radius:var(--r-sm); text-decoration:none; font-weight:500;}
 .drawer a.drawer-link:hover{background:rgba(24,20,16,.05);}
 .drawer-foot{margin-block-start:auto; display:grid; gap:var(--s2); padding-block-start:var(--s4); border-block-start:1px solid var(--line);}
+/* the account button (header) and the account panel */
+.acc-btn{width:44px; height:44px; padding:0; border:1px solid var(--line); border-radius:50%; background:var(--raised); display:inline-grid; place-items:center; cursor:pointer; transition:box-shadow var(--t-fast);}
+.acc-btn:hover{box-shadow:0 0 0 4px rgba(24,20,16,.06);}
+.acc-btn:focus-visible{outline:none; box-shadow:var(--focus);}
+.acc-face{width:36px; height:36px; border-radius:50%; overflow:hidden; display:inline-grid; place-items:center; flex:none; background:var(--red); color:var(--cream); font-size:.82rem; font-weight:600;}
+.acc-face img{width:100%; height:100%; object-fit:cover;}
+.drawer--acc .drawer-scrim{-webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);}   /* the rest of the page blurred behind the panel */
+.acc-group{display:grid; gap:2px; padding-block:var(--s2);}
+.acc-group + .acc-group{border-block-start:1px solid var(--line);}
+.drawer .acc-group a.drawer-link{min-height:44px;}
+.drawer .acc-group .ico{width:20px; height:20px; color:var(--muted); flex:none;}
+/* the person sits at the bottom of the panel, Log out beside them */
+.acc-who{display:flex; align-items:center; gap:var(--s3); padding:var(--s3); margin-block-start:auto; border:1px solid var(--line); border-radius:var(--r-md); background:var(--raised);}
+.acc-who .acc-face{width:48px; height:48px; font-size:1rem;}
+.acc-who-text{display:grid; min-width:0; flex:1;}
+.acc-who-text b{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere; line-height:1.3;}   /* long names: two lines, not cut short */
+.acc-who-text small{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.acc-who-text small{color:var(--muted); font-size:var(--fs-sm); text-align:start;}
+.acc-logout{flex:none; min-height:40px; padding:0 var(--s3); gap:var(--s2);}
 .icon-btn{width:44px; height:44px; border:0; border-radius:var(--r-sm); background:transparent; display:inline-flex; align-items:center; justify-content:center;}
 .icon-btn:hover{background:rgba(24,20,16,.06);}
 
