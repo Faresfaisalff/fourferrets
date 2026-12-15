@@ -791,6 +791,8 @@ router.post('/:contractNo/extend', wrap(async (req, res) => {
 //   paidNow, date, method, receiptNo, note }. Changes the contract's level and price; an upgrade's extra is owed
 //   (part of it can be paid now, with a receipt), a downgrade's lower price is credited (lib/contractCalc.js).
 router.post('/:contractNo/upgrade', wrap(async (req, res) => {
+  // It changes the contract's price: recording payments is not enough, it takes edit-all-contracts access.
+  if (!req.perms.admin && req.perms.edit !== 'all') return res.status(403).json({ error: 'Only staff who may edit every contract can upgrade or downgrade it.' });
   const found = await payableContract(req);
   if (found.error) return res.status(found.status).json({ error: found.error });
   const c = found.c;

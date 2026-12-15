@@ -24,9 +24,19 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await model('Contract').deleteMany({ contractNo: NO }); await db.setAccess(db.NOACCESS, {}); await db.disconnect(); });
 
+test('recording payments alone is not enough to change a contract price', async ({ page }) => {
+  test.setTimeout(60000);
+  await db.setAccess(db.NOACCESS, { read: true, installments: true, sections: ['payments'] });
+  await page.waitForTimeout(16000);
+  await loginAs(page, db.NOACCESS);
+  await page.goto('/staff/');
+  expect((await call(page, `/contracts/${NO}/upgrade`, { method: 'POST', body: { type: 'downgrade', nights: 5, newPrice: 1 } })).status).toBe(403);
+  expect((await contract()).purchasePrice).toBe(3000);
+});
+
 test('upgrade from the contract window, pay part now, print the receipt; then downgrade and undo', async ({ page }) => {
   test.setTimeout(120000);
-  await db.setAccess(db.NOACCESS, { read: true, installments: true, deletePayments: true, sections: ['payments', 'contract', 'nights'] });
+  await db.setAccess(db.NOACCESS, { read: true, edit: 'all', installments: true, deletePayments: true, sections: ['payments', 'contract', 'nights'] });
   await page.waitForTimeout(16000);                                            // the server re-reads access every 15 s
   await loginAs(page, db.NOACCESS);
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));

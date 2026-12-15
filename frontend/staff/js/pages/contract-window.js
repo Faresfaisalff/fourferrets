@@ -337,7 +337,7 @@ function extensions(c, comp) {
 }
 
 function upgrades(c, comp) {
-  const okToAdd = can('installments') && comp.status !== 'cancelled';
+  const okToAdd = can('installments') && canEditAll() && comp.status !== 'cancelled';   // it changes the price
   const ups = c.upgrades || [];
   if (!okToAdd && !ups.length) return '';
   const lv = c.hotelsLevel || 0;

@@ -13,7 +13,8 @@ const DATE_RX = /^\d{4}-\d{2}-\d{2}$/;
 
 router.use(requireAuth, wrap(async (req, res, next) => {
   const perms = await contractPermsFor(req.user);
-  req.seeAll = !!(perms.admin || perms.reports);
+  req.isAdmin = !!perms.admin;
+  req.seeAll = !!(perms.admin || (perms.reports && (perms.sections || []).includes('payments')));
   if (!req.seeAll && !perms.installments) return res.status(403).json({ error: 'Your account does not record contract payments.' });
   next();
 }));
@@ -46,6 +47,8 @@ router.post('/:id/print', wrap(async (req, res) => {
   const sheet = await CollectionSheet.findById(req.params.id).catch(() => null);
   if (!sheet || (sheet.collector !== req.user.username && !req.seeAll)) return res.status(404).json({ error: 'Sheet not found.' });
   if (!sheet.items.length) return res.status(400).json({ error: 'This sheet has no payments.' });
+  // Closing a sheet is the collector's (or the Admin's); others may only print it again once closed.
+  if (sheet.open && sheet.collector !== req.user.username && !req.isAdmin) return res.status(403).json({ error: 'Only the collector or the Admin can print this sheet first.' });
   const set = { printCount: (sheet.printCount || 0) + 1 };
   if (sheet.open) Object.assign(set, { open: false, printedAt: new Date(), printedBy: req.user.username });
   const updated = await CollectionSheet.findOneAndUpdate({ _id: sheet._id }, { $set: set }, { new: true });

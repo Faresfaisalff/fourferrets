@@ -197,6 +197,9 @@ function redactContract(view, sections) {
   // The raw sheet row has every column (ID number, phones, money...), so only those who
   // may see every section get it.
   if (!SECTIONS.every((s) => sections.includes(s))) delete out.sheet;
+  // An upgrade's before/after carries contract and nights fields: hide those the person may not see.
+  const hide = [...(sections.includes('contract') ? [] : ['hotelsLevel', 'yearsOfContract', 'endOfContract']), ...(sections.includes('nights') ? [] : ['nights'])];
+  (out.upgrades || []).forEach((u) => ['from', 'to'].forEach((k) => hide.forEach((f) => { if (u[k]) delete u[k][f]; })));
   return out;
 }
 
