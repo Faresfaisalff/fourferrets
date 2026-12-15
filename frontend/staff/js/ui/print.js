@@ -56,6 +56,7 @@ export function printReceipt(r) {
       ${line(tr('rc.from'), html`<bdi>${r.client || '—'}</bdi>`)}
       ${line(tr('ct.col.no'), r.contractNo || '')}
       ${line(tr('rc.for'), r.forWhat || '')}
+      ${line(tr('rc.instPaid'), r.installments || '')}
       ${line(tr('pay.method'), tr('pay.m.' + (r.method || 'cash')))}
       ${line(tr('rc.left'), r.remaining !== undefined && r.remaining !== null ? money(r.remaining) : '')}
       ${line(tr('rc.by'), r.recordedBy ? '@' + r.recordedBy : '')}

@@ -27,6 +27,31 @@ const STATE = { paid: 'is-green', overdue: 'is-red', partial: 'is-gold', upcomin
 export const statusBadge = (st) => (st ? html`<span class="sx-tag ${STATUS[st] || 'is-grey'}">${tr('ct.status.' + st)}</span>` : '');
 const changed = () => window.dispatchEvent(new CustomEvent('sx:contract-changed'));
 const at = (u) => html`<bdi dir="ltr">@${u}</bdi>`;
+/** What a contract payment was for, as printed on its receipt. An extension names its dates. */
+function receiptFor(c, p) {
+  if (p.kind !== 'extension') return tr('cpay.k.' + p.kind) + (p.note ? ' — ' + p.note : '');
+  const x = (c.extensions || []).find((e) => e.paymentId === p._id);
+  if (!x) return tr('cpay.k.extension');
+  return tr('rc.extFor').replace('{from}', date(x.fromEnd)).replace('{to}', date(x.toEnd)) + (x.note ? ' — ' + x.note : '');
+}
+
+/**
+ * The installments (number and due date) one website installment payment paid. Money is applied to the
+ * schedule in order, as the server does: first what was collected before (Excel) and discounts, then the
+ * website payments in the order they were recorded.
+ */
+export function installmentsPaidBy(c, p) {
+  const rows = (c.computed || {}).schedule || [];
+  if (p.kind !== 'installment' || !rows.length) return [];
+  const web = (c.payments || []).filter((x) => x.kind === 'installment');
+  const sum = (list) => list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const i = web.findIndex((x) => x._id === p._id);
+  if (i < 0) return [];
+  const before = (Number(c.computed.installmentsCollected) || 0) - sum(web) + (Number(c.discounts) || 0) + sum(web.slice(0, i));
+  const after = before + (Number(p.amount) || 0);
+  let start = 0;
+  return rows.filter((r) => { const s = start; start += Number(r.amount) || 0; return s < after - 0.005 && start > before + 0.005; });
+}
 const whenOf = (iso) => (iso ? `${date(String(iso).slice(0, 10))} ${new Date(iso).toLocaleTimeString(lang() === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : '');
 
 // The window's state, per contract: kept while switching tabs, cleared for another contract.
@@ -287,8 +312,9 @@ function extensions(c, comp) {
       <div class="field cw-wide"><label for="ceNote">${tr('pay.note')}</label><input id="ceNote" name="note" maxlength="300"></div>
       <p class="form-msg cw-wide" data-msg></p>
       <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-ext-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('cext.save')}</button></div></form>` : ''}
-    ${exts.length ? html`<table class="cw-grid"><thead><tr><th>${tr('cext.from')}</th><th>${tr('cext.to')}</th><th class="is-num">${tr('cext.fee')}</th><th>${tr('pay.by')}</th></tr></thead>
-      <tbody>${exts.map((x) => html`<tr><td>${date(x.fromEnd)}</td><td><b>${date(x.toEnd)}</b></td><td class="is-num">${money(x.fee || 0)}</td><td class="sx-muted">${at(x.by || '')}</td></tr>`)}</tbody></table>
+    ${exts.length ? html`<table class="cw-grid"><thead><tr><th>${tr('cext.from')}</th><th>${tr('cext.to')}</th><th class="is-num">${tr('cext.fee')}</th><th>${tr('pay.by')}</th><th><span class="sr-only">${tr('sx.ct.actions')}</span></th></tr></thead>
+      <tbody>${exts.map((x) => html`<tr><td>${date(x.fromEnd)}</td><td><b>${date(x.toEnd)}</b></td><td class="is-num">${money(x.fee || 0)}</td><td class="sx-muted">${at(x.by || '')}</td>
+        <td class="cw-row-acts">${x.paymentId && (c.payments || []).some((p) => p._id === x.paymentId) ? html`<button type="button" class="btn btn--quiet" data-receipt="${x.paymentId}">${tr('rc.print')}</button>` : ''}</td></tr>`)}</tbody></table>
       ${can('deletePayments') ? html`<button type="button" class="btn btn--quiet" data-ext-undo>${tr('cext.undo')}</button>` : ''}` : html`<p class="cw-meta">${tr('cext.none')}</p>`}</div>`;
 }
 
@@ -552,7 +578,8 @@ function wireOnce(el) {
     if (rc) {
       const p = (w.c.payments || []).find((x) => x._id === rc.dataset.receipt);
       if (p) printReceipt({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: w.c.client && w.c.client.name, contractNo: w.c.contractNo,
-        forWhat: tr('cpay.k.' + p.kind) + (p.note ? ' — ' + p.note : ''), remaining: p.kind === 'installment' ? (w.c.computed || {}).installmentsBalance : undefined });
+        forWhat: receiptFor(w.c, p), remaining: p.kind === 'installment' ? (w.c.computed || {}).installmentsBalance : undefined,
+        installments: installmentsPaidBy(w.c, p).map((r) => tr('rc.instDue').replace('{n}', num(r.no)).replace('{d}', date(r.dueDate))).join(lang() === 'ar' ? '، ' : ', ') });
       return;
     }
     const brc = t.closest('[data-bk-receipt]');

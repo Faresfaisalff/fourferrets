@@ -974,7 +974,7 @@ Object.assign(STRINGS.en, {
   'cext.title':'Contract extension', 'cext.btn':'Extend the contract', 'cext.newEnd':'New end date', 'cext.fee':'Extension fee', 'cext.save':'Extend',
   'cext.from':'Old end', 'cext.to':'New end', 'cext.none':'Not extended. When the contract ends, the client can pay a fee to extend it.',
   'cext.undo':'Undo the last extension', 'cext.undoConfirm':'Undo the last extension and remove its fee?',
-  'rc.title':'Payment receipt', 'rc.print':'Print receipt', 'rc.from':'Received from', 'rc.for':'For', 'rc.left':'Still to pay', 'rc.by':'Received by',
+  'rc.title':'Payment receipt', 'rc.instPaid':'Installment paid', 'rc.extFor':'Contract extension: from {from} to {to}', 'rc.instDue':'No. {n}, due {d}', 'rc.print':'Print receipt', 'rc.from':'Received from', 'rc.for':'For', 'rc.left':'Still to pay', 'rc.by':'Received by',
   'rc.signReceiver':'Received by (signature)', 'rc.signClient':'Client (signature)', 'rc.forExtras':'Trip extras', 'rc.forHajj':'Hajj',
   'da.x.installments':'Record contract payments (deposit, installments) and extensions', 'da.sum.x.installments':'Records installments'
 });
@@ -984,7 +984,7 @@ Object.assign(STRINGS.ar, {
   'cext.title':'تمديد العقد', 'cext.btn':'تمديد العقد', 'cext.newEnd':'تاريخ الانتهاء الجديد', 'cext.fee':'رسوم التمديد', 'cext.save':'تمديد',
   'cext.from':'الانتهاء القديم', 'cext.to':'الانتهاء الجديد', 'cext.none':'لم يُمدد. عند انتهاء العقد يمكن للعميل دفع رسوم لتمديده.',
   'cext.undo':'إلغاء آخر تمديد', 'cext.undoConfirm':'إلغاء آخر تمديد وحذف رسومه؟',
-  'rc.title':'إيصال استلام نقدية', 'rc.print':'طباعة إيصال', 'rc.from':'استلمنا من', 'rc.for':'وذلك عن', 'rc.left':'المتبقي', 'rc.by':'المستلم',
+  'rc.title':'إيصال استلام نقدية', 'rc.instPaid':'القسط المدفوع', 'rc.extFor':'تمديد العقد: من {from} إلى {to}', 'rc.instDue':'رقم {n}، المستحق في {d}', 'rc.print':'طباعة إيصال', 'rc.from':'استلمنا من', 'rc.for':'وذلك عن', 'rc.left':'المتبقي', 'rc.by':'المستلم',
   'rc.signReceiver':'توقيع المستلم', 'rc.signClient':'توقيع العميل', 'rc.forExtras':'إضافات الرحلة', 'rc.forHajj':'الحج',
   'da.x.installments':'تسجيل مدفوعات العقود (المقدم والأقساط) والتمديد', 'da.sum.x.installments':'يسجل الأقساط'
 });

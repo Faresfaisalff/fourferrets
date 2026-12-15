@@ -37,3 +37,37 @@ test('installments get 1-YYYY, 2-YYYY in order; a typed number is ignored', asyn
   const nos = (await model('Contract').findOne({ contractNo: NO }).lean()).payments.map((p) => p.receiptNo);
   expect(nos).toEqual([`1-${YEAR}`, `2-${YEAR}`]);
 });
+
+test('the receipt shows which installments a payment paid', async ({ page }) => {
+  await loginAs(page, db.NOACCESS);
+  await page.goto('/staff/');
+  const got = await page.evaluate(async () => {
+    const { installmentsPaidBy } = await import('/staff/js/pages/contract-window.js');
+    const schedule = [1, 2, 3, 4].map((no) => ({ no, dueDate: `2027-0${no}-01`, amount: 1000 }));
+    // 1000 was collected before (Excel); then website payments of 1000, 1500 and 500
+    const payments = [{ _id: 'a', kind: 'installment', amount: 1000 }, { _id: 'b', kind: 'installment', amount: 1500 }, { _id: 'c', kind: 'installment', amount: 500 }];
+    const c = { computed: { schedule, installmentsCollected: 4000 }, payments, discounts: 0 };
+    return payments.map((p) => installmentsPaidBy(c, p).map((r) => r.no).join(','));
+  });
+  expect(got).toEqual(['2', '3,4', '4']);
+});
+
+test('an extension has its own receipt naming the old and new end dates', async ({ page }) => {
+  test.setTimeout(90000);
+  const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  await loginAs(page, db.NOACCESS);
+  await page.goto('/staff/');
+  const ext = await call(page, `/contracts/${NO}/extend`, { method: 'POST', body: { newEnd: '2100-01-01', fee: 250, date: `${YEAR}-04-01`, method: 'cash', receiptNo: 'ZZTEST-EXT-1' } });
+  expect(ext.ok, ext.error).toBe(true);
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.goto(`/staff/#/contracts/${NO}`);
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab', { name: 'Payments' }).click();
+  const row = dialog.locator('tr', { hasText: '250' }).filter({ has: page.locator('[data-receipt]') }).last();
+  await page.evaluate(() => { window.print = () => {}; });
+  await row.locator('[data-receipt]').click();
+  const sheet = page.locator('#printSheet');
+  await expect(sheet).toContainText('Contract extension: from');
+  await expect(sheet).toContainText('ZZTEST-EXT-1');
+  expect(errs).toEqual([]);
+});
