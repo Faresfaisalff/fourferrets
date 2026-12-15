@@ -9,7 +9,7 @@ const { requireAuth, requireRole } = require('../middleware/auth');
 const { computeContract, toStaffView, todayStr, normalizePhone } = require('../lib/contractCalc');
 const { importContracts } = require('../lib/contractImport');
 const { allContracts } = require('../lib/contractCache');
-const { receiptUsedBy } = require('../lib/receipts');
+const { receiptUsedBy, nextInstallmentReceipt, giveBackInstallmentReceipt } = require('../lib/receipts');
 const { buildManualContract } = require('../lib/contractManual');
 const { contractPermsFor, isOwnContract, visibleSections, redactContract, redactRow, redactExportRow } = require('../lib/permissions');
 
@@ -712,15 +712,23 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   const left = kind === 'deposit' ? r2((c.deposit || 0) - comp.depositCollected) : r2(comp.installmentsBalance);
   if (left <= 0) return res.status(400).json({ error: kind === 'deposit' ? 'The deposit is already fully paid.' : 'The installments are already fully paid.' });
   if (amount > left) return res.status(400).json({ error: `Only ${left} EGP is left to pay.`, field: 'amount' });
-  const usedBy = await receiptUsedBy(receiptNo);
-  if (usedBy) return res.status(409).json({ error: `Receipt ${receiptNo} was already recorded (${usedBy}).`, field: 'receiptNo' });
+  // Installments get the next number of their payment year (1-2027, 2-2027...); a deposit keeps the typed one.
+  let receipt = receiptNo;
+  if (kind === 'installment') receipt = await nextInstallmentReceipt(date.slice(0, 4));
+  else {
+    const usedBy = await receiptUsedBy(receiptNo);
+    if (usedBy) return res.status(409).json({ error: `Receipt ${receiptNo} was already recorded (${usedBy}).`, field: 'receiptNo' });
+  }
   const n = (c.payments || []).length;
   const updated = await Contract.findOneAndUpdate(
     { _id: c._id, $expr: { $eq: [{ $size: { $ifNull: ['$payments', []] } }, n] } }, // nobody added one meanwhile
-    { $push: { payments: { kind, amount, date, method: await validPayMethod(b.method), receiptNo: receiptNo || undefined, note: String(b.note || '').trim().slice(0, 300) || undefined, recordedBy: req.user.username } }, $set: { updatedBy: req.user.username } },
+    { $push: { payments: { kind, amount, date, method: await validPayMethod(b.method), receiptNo: receipt || undefined, note: String(b.note || '').trim().slice(0, 300) || undefined, recordedBy: req.user.username } }, $set: { updatedBy: req.user.username } },
     { new: true }
   );
-  if (!updated) return res.status(409).json({ error: 'The contract changed meanwhile. Please try again.' });
+  if (!updated) {
+    if (kind === 'installment') await giveBackInstallmentReceipt(receipt); // no gap in the numbers
+    return res.status(409).json({ error: 'The contract changed meanwhile. Please try again.' });
+  }
   notify({ contractNo: updated.contractNo }, 'payment', { id: updated.payments[updated.payments.length - 1]._id, amount, contractNo: updated.contractNo });
   res.status(201).json(contractReply(req, updated));
 }));

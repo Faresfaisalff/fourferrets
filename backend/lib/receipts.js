@@ -15,4 +15,33 @@ async function receiptUsedBy(receiptNo) {
   return null;
 }
 
-module.exports = { receiptUsedBy };
+/**
+ * The next installment receipt number for a payment year: "1-2027", "2-2027"... (starts again at 1 each year).
+ * One counter per year in Settings, moved on atomically, so two staff saving at once never get the same number.
+ * The first time a year is used, it starts after the highest such number already on a contract.
+ */
+async function nextInstallmentReceipt(year) {
+  const Setting = require('../models/Setting');
+  const Contract = require('../models/Contract');
+  const key = 'receiptSeq:installment:' + year;
+  if (!(await Setting.exists({ key }))) {
+    const re = new RegExp(`^(\\d+)-${year}$`);
+    const rows = await Contract.find({ 'payments.receiptNo': re }).select('payments.receiptNo').lean();
+    let max = 0;
+    for (const c of rows) for (const p of c.payments || []) { const m = re.exec(p.receiptNo || ''); if (m) max = Math.max(max, +m[1]); }
+    await Setting.updateOne({ key }, { $setOnInsert: { value: max } }, { upsert: true }).catch((e) => { if (e.code !== 11000) throw e; });
+  }
+  for (;;) {
+    const s = await Setting.findOneAndUpdate({ key }, { $inc: { value: 1 } }, { new: true }).lean();
+    const no = `${s.value}-${year}`;
+    if (!(await receiptUsedBy(no))) return no; // a number someone typed by hand earlier is skipped
+  }
+}
+
+/** A number that was given but not saved goes back, if it is still the last one given (else it stays a gap). */
+async function giveBackInstallmentReceipt(no) {
+  const m = /^(\d+)-(\d{4})$/.exec(no || '');
+  if (m) await require('../models/Setting').updateOne({ key: 'receiptSeq:installment:' + m[2], value: +m[1] }, { $inc: { value: -1 } });
+}
+
+module.exports = { receiptUsedBy, nextInstallmentReceipt, giveBackInstallmentReceipt };

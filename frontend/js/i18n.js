@@ -970,7 +970,7 @@ Object.assign(STRINGS.ar, {
 /* Contract payments on the website, extensions, receipts */
 Object.assign(STRINGS.en, {
   'cpay.title':'Payments received (website)', 'cpay.add':'Record a payment', 'cpay.kind':'For', 'cpay.k.deposit':'Deposit', 'cpay.k.installment':'Installments',
-  'cpay.k.extension':'Extension fee', 'cpay.allLeft':'Everything left', 'cpay.none':'No payments recorded on the website yet (earlier payments come from the Excel sheet)',
+  'cpay.k.extension':'Extension fee', 'cpay.allLeft':'Everything left', 'cpay.receiptAuto':'The receipt number is given automatically when you save (e.g. 1-2027).', 'cpay.none':'No payments recorded on the website yet (earlier payments come from the Excel sheet)',
   'cext.title':'Contract extension', 'cext.btn':'Extend the contract', 'cext.newEnd':'New end date', 'cext.fee':'Extension fee', 'cext.save':'Extend',
   'cext.from':'Old end', 'cext.to':'New end', 'cext.none':'Not extended. When the contract ends, the client can pay a fee to extend it.',
   'cext.undo':'Undo the last extension', 'cext.undoConfirm':'Undo the last extension and remove its fee?',
@@ -980,7 +980,7 @@ Object.assign(STRINGS.en, {
 });
 Object.assign(STRINGS.ar, {
   'cpay.title':'المدفوعات المستلمة (على الموقع)', 'cpay.add':'تسجيل دفعة', 'cpay.kind':'عن', 'cpay.k.deposit':'المقدم', 'cpay.k.installment':'الأقساط',
-  'cpay.k.extension':'رسوم التمديد', 'cpay.allLeft':'كل المتبقي', 'cpay.none':'لا توجد مدفوعات مسجلة على الموقع بعد (المدفوعات السابقة من شيت الإكسل)',
+  'cpay.k.extension':'رسوم التمديد', 'cpay.allLeft':'كل المتبقي', 'cpay.receiptAuto':'رقم الإيصال يُعطى تلقائيًا عند الحفظ (مثال: 1-2027).', 'cpay.none':'لا توجد مدفوعات مسجلة على الموقع بعد (المدفوعات السابقة من شيت الإكسل)',
   'cext.title':'تمديد العقد', 'cext.btn':'تمديد العقد', 'cext.newEnd':'تاريخ الانتهاء الجديد', 'cext.fee':'رسوم التمديد', 'cext.save':'تمديد',
   'cext.from':'الانتهاء القديم', 'cext.to':'الانتهاء الجديد', 'cext.none':'لم يُمدد. عند انتهاء العقد يمكن للعميل دفع رسوم لتمديده.',
   'cext.undo':'إلغاء آخر تمديد', 'cext.undoConfirm':'إلغاء آخر تمديد وحذف رسومه؟',

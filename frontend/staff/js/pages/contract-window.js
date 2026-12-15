@@ -256,7 +256,8 @@ function websitePayments(c, comp) {
         <button type="button" class="btn btn--quiet" data-pay-all>${tr('cpay.allLeft')}</button></div>
       <div class="field"><label for="cpDate">${tr('pay.date')}</label><input id="cpDate" name="date" type="date" value="${today()}" max="${today()}" required></div>
       <div class="field"><label for="cpMethod">${tr('pay.method')}</label><select id="cpMethod" name="method">${methodOptions()}</select></div>
-      <div class="field"><label for="cpReceipt">${tr('pay.receipt')}</label><input id="cpReceipt" name="receiptNo" maxlength="40" dir="ltr"></div>
+      <div class="field" data-receipt-box ${instLeft > 0 ? 'hidden' : ''}><label for="cpReceipt">${tr('pay.receipt')}</label><input id="cpReceipt" name="receiptNo" maxlength="40" dir="ltr"></div>
+      <p class="hint cw-wide" data-receipt-auto ${instLeft > 0 ? '' : 'hidden'}>${tr('cpay.receiptAuto')}</p>
       <div class="field cw-wide"><label for="cpNote">${tr('pay.note')}</label><input id="cpNote" name="note" maxlength="300"></div>
       <p class="form-msg cw-wide" data-msg></p>
       <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-pay-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('pay.save')}</button></div></form>` : ''}
@@ -664,7 +665,8 @@ function wireOnce(el) {
     if (e.target.matches('[data-sheet-q]')) { const q = e.target.value.trim().toLowerCase(); $$('.cw-grid tbody tr', e.target.closest('.cw-panel')).forEach((r) => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q); }); }
   });
   el.addEventListener('change', (e) => {
-    if (e.target.name === 'kind' && e.target.closest('[data-pay-form]')) { const f = e.target.form; f.amount.max = e.target.value === 'deposit' ? e.target.dataset.leftDep : e.target.dataset.leftInst; }
+    if (e.target.name === 'kind' && e.target.closest('[data-pay-form]')) { const f = e.target.form; f.amount.max = e.target.value === 'deposit' ? e.target.dataset.leftDep : e.target.dataset.leftInst;
+      $('[data-receipt-box]', f).hidden = e.target.value !== 'deposit'; $('[data-receipt-auto]', f).hidden = e.target.value === 'deposit'; }
   });
   // arrow keys move between the tabs (the usual tab-list keyboard)
   el.addEventListener('keydown', (e) => {
