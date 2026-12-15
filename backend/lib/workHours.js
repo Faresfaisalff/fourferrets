@@ -51,9 +51,12 @@ function isWorkingNow(hours, date = new Date()) {
   return false;
 }
 
+/** Inside working hours, or inside extra time a manager or owner gave (extraUntil). */
+const onDuty = (hours, extraUntil, date = new Date()) => isWorkingNow(hours, date) || (!!extraUntil && new Date(extraUntil) > date);
+
 /** The message an employee sees outside their hours. */
 function offHoursMessage(hours) {
   return `Your working hours are ${hours.from} to ${hours.to} (Egypt time). You can use the system again then.`;
 }
 
-module.exports = { normalizeWorkHours, isWorkingNow, offHoursMessage, cairoNow };
+module.exports = { normalizeWorkHours, isWorkingNow, onDuty, offHoursMessage, cairoNow };

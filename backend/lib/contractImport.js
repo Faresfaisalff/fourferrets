@@ -265,7 +265,7 @@ function rowToContract(r, rowNo, warn, present) {
 
 // Fields the import never compares or overwrites. The last ones are set on the website only
 // (nights booked there, blocked / archived by the Admin, Hajj type).
-const WEBSITE_KEYS = ['username', 'source', 'createdBy', 'updatedBy', 'websiteNights', 'blocked', 'archived', 'hajjType', 'payments', 'extensions', 'giftOf', 'giftsAllowed', 'comments'];
+const WEBSITE_KEYS = ['username', 'source', 'createdBy', 'updatedBy', 'websiteNights', 'blocked', 'archived', 'hajjType', 'payments', 'extensions', 'upgrades', 'giftOf', 'giftsAllowed', 'comments'];
 const SYSTEM_KEYS = ['_id', '__v', 'createdAt', 'updatedAt', ...WEBSITE_KEYS];
 
 // Same shape the database would store: Mongoose casting + defaults, empty objects removed.
@@ -378,6 +378,8 @@ async function importContracts(buffer, { dryRun = false } = {}) {
     if (webCancel) replacement.cancellation = { ...(doc.cancellation || {}), ...old.cancellation }; // keeps real dates
     // An extension made on the website moves the end date; the sheet doesn't know about it.
     if ((old.extensions || []).length) replacement.endOfContract = old.endOfContract;
+    // An upgrade or downgrade made on the website changed these; the sheet doesn't know about it either.
+    if ((old.upgrades || []).length) ['hotelsLevel', 'nights', 'yearsOfContract', 'endOfContract', 'purchasePrice'].forEach((k) => { replacement[k] = old[k]; });
     replaces.push({ old, replacement });
   }
 

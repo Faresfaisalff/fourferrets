@@ -15,21 +15,60 @@ const { wrap } = require('../lib/http');
 const EMPLOYEE = { role: { $nin: ['client', 'admin'] } };
 // Departments and levels (the Staff tab lists). jobTitle is kept as the English name for older screens.
 const DEPARTMENTS = { cs: 'Customer Service', sales: 'Sales', accounting: 'Accounting', collector: 'Collector' };
-const LEVELS = { manager: 'Manager', employee: 'Employee' };
+const LEVELS = { owner: 'Owner', manager: 'Manager', employee: 'Employee' };
 const titleOf = (d, l) => `${DEPARTMENTS[d]} ${LEVELS[l]}`;
 
 // The one password rule for every account (lib/passwordRule.js).
 const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule');
 const { normalizeWorkHours } = require('../lib/workHours');
 
+// Extra time past working hours: the Admin and owners for any employee, a manager only for the
+// employees (level "employee") of their own department. Nobody gives extra time to themselves.
+const MAX_EXTRA_HOURS = 12;
+async function bossOf(req) {
+  if (req.user.role === 'admin') return { admin: true };
+  const me = await User.findOne({ username: req.user.username, ...EMPLOYEE }).select('username level department').lean();
+  return me && ['owner', 'manager'].includes(me.level) ? me : null;
+}
+const mayExtend = (boss, u) => u.username !== boss.username &&
+  (boss.admin || boss.level === 'owner' || (u.level === 'employee' && !!boss.department && u.department === boss.department));
+
+// GET /api/staff/team → the employees this person may give extra time to.
+router.get('/team', requireAuth, wrap(async (req, res) => {
+  const boss = await bossOf(req);
+  if (!boss) return res.status(403).json({ error: 'Only owners and managers can give extra time.' });
+  const users = await User.find(EMPLOYEE).select('username name department level workHours extraUntil isApproved').sort({ name: 1 }).lean();
+  res.json(users.filter((u) => u.isApproved !== false && mayExtend(boss, u)).map((u) => ({
+    username: u.username, name: u.name, department: u.department || '', level: u.level || '',
+    workHours: u.workHours && u.workHours.from ? u.workHours : null,
+    extraUntil: u.extraUntil && u.extraUntil > new Date() ? u.extraUntil : null
+  })));
+}));
+
+// PUT /api/staff/team/:username/extra { hours } → extra time from now (0 = end it).
+router.put('/team/:username/extra', requireAuth, wrap(async (req, res) => {
+  const boss = await bossOf(req);
+  if (!boss) return res.status(403).json({ error: 'Only owners and managers can give extra time.' });
+  const hours = Number((req.body || {}).hours);
+  if (!Number.isInteger(hours) || hours < 0 || hours > MAX_EXTRA_HOURS) return res.status(400).json({ error: `Choose from 0 to ${MAX_EXTRA_HOURS} hours.` });
+  const username = String(req.params.username).toLowerCase();
+  const user = await User.findOne({ username, ...EMPLOYEE });
+  if (!user || user.isApproved === false || !mayExtend(boss, user)) return res.status(403).json({ error: 'You can give extra time only to your own employees.' });
+  user.extraUntil = hours ? new Date(Date.now() + hours * 3600000) : undefined;
+  await user.save();
+  forgetEmployee(username); // takes effect straight away
+  audit(req, 'staff.extraTime', { target: username, detail: hours ? `+${hours}h` : 'ended' });
+  res.json({ username, extraUntil: user.extraUntil || null });
+}));
+
 router.use(requireAuth, requireRole('admin'));
 
 // GET /api/staff → every employee with their position and access.
 router.get('/', wrap(async (req, res) => {
-  const users = await User.find(EMPLOYEE).select('username name email phone address isApproved jobTitle department level workHours createdAt').sort({ createdAt: -1 }).lean();
+  const users = await User.find(EMPLOYEE).select('username name email phone address isApproved jobTitle department level workHours extraUntil createdAt').sort({ createdAt: -1 }).lean();
   const out = [];
   for (const u of users) {
-    out.push({ username: u.username, name: u.name, email: u.email, phone: u.phone, address: u.address, jobTitle: u.jobTitle || '', department: u.department || '', level: u.level || '', workHours: u.workHours && u.workHours.from ? u.workHours : null, active: u.isApproved !== false, createdAt: u.createdAt, access: await accessFor(u.username) });
+    out.push({ username: u.username, name: u.name, email: u.email, phone: u.phone, address: u.address, jobTitle: u.jobTitle || '', department: u.department || '', level: u.level || '', workHours: u.workHours && u.workHours.from ? u.workHours : null, extraUntil: u.extraUntil && u.extraUntil > new Date() ? u.extraUntil : null, active: u.isApproved !== false, createdAt: u.createdAt, access: await accessFor(u.username) });
   }
   res.json(out);
 }));
@@ -41,7 +80,7 @@ router.post('/', wrap(async (req, res) => {
     return res.status(400).json({ error: 'Name, username, password, email and phone are all required.' });
   }
   if (!DEPARTMENTS[department]) return res.status(400).json({ error: "Choose the employee's department.", field: 'department' });
-  if (!LEVELS[level]) return res.status(400).json({ error: "Choose the employee's level (Manager or Employee).", field: 'level' });
+  if (!LEVELS[level]) return res.status(400).json({ error: "Choose the employee's level (Owner, Manager or Employee).", field: 'level' });
   if (!isStrongPassword(password)) {
     return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });
   }
@@ -88,12 +127,13 @@ router.patch('/:username', wrap(async (req, res) => {
     const d = b.department !== undefined ? b.department : user.department;
     const l = b.level !== undefined ? b.level : user.level;
     if (!DEPARTMENTS[d]) return res.status(400).json({ error: "Choose the employee's department.", field: 'department' });
-    if (!LEVELS[l]) return res.status(400).json({ error: "Choose the employee's level (Manager or Employee).", field: 'level' });
+    if (!LEVELS[l]) return res.status(400).json({ error: "Choose the employee's level (Owner, Manager or Employee).", field: 'level' });
     user.department = d; user.level = l; user.jobTitle = titleOf(d, l);
   }
   const changes = [];
   if (b.active !== undefined && !!b.active !== (user.isApproved !== false)) changes.push(b.active ? 'staff.activate' : 'staff.stop');
   if (b.active !== undefined) user.isApproved = !!b.active; // a stopped account can't log in
+  if (b.active === false) user.extraUntil = undefined; // and loses any extra time
   if (b.workHours !== undefined) {
     const wh = normalizeWorkHours(b.workHours);
     if (wh.error) return res.status(400).json({ error: wh.error, field: 'workHours' });
@@ -102,7 +142,7 @@ router.patch('/:username', wrap(async (req, res) => {
     const before = text(user.workHours);
     user.workHours = wh.hours || undefined; // none = any time
     const after = text(wh.hours);
-    if (before !== after) changes.push('staff.hours:' + before + ' → ' + after);
+    if (before !== after) { changes.push('staff.hours:' + before + ' → ' + after); user.extraUntil = undefined; } // new hours: old extra time ends
   }
   if (b.password) {
     if (!isStrongPassword(b.password)) return res.status(400).json({ error: PASSWORD_RULE_MESSAGE });

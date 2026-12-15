@@ -104,11 +104,12 @@ const ContractSchema = new Schema(
     // "installments" power. Added on top of the imported Excel totals (lib/contractCalc.js).
     payments: {
       type: [{
-        kind: { type: String, enum: ['deposit', 'installment', 'extension'], required: true },
+        kind: { type: String, enum: ['deposit', 'installment', 'extension', 'upgrade'], required: true },
         amount: { type: Number, required: true, min: 0.01 },
         date: { type: String, required: true },
         method: { type: String, trim: true, default: 'cash' }, // a code from the Payment methods list (lib/dropdowns.js)
         receiptNo: { type: String, trim: true },
+        manualReceipt: Boolean, // a paper receipt was given instead of the system's (collection sheets list these last)
         note: { type: String, trim: true },
         recordedBy: String,
         recordedAt: { type: Date, default: Date.now }
@@ -119,6 +120,18 @@ const ContractSchema = new Schema(
     extensions: {
       type: [{
         fromEnd: String, toEnd: String, fee: Number, paymentId: mongoose.Schema.Types.ObjectId,
+        note: { type: String, trim: true }, by: String, at: { type: Date, default: Date.now }
+      }],
+      default: undefined
+    },
+    // Upgrades and downgrades: hotel level, nights and years before and after, and the new price
+    // (diff = new price - old price; lib/contractCalc.js turns it into money owed or credit).
+    upgrades: {
+      type: [{
+        type: { type: String, enum: ['upgrade', 'downgrade'], required: true },
+        from: { hotelsLevel: Number, nights: Number, yearsOfContract: Number, endOfContract: String, purchasePrice: Number },
+        to: { hotelsLevel: Number, nights: Number, yearsOfContract: Number, endOfContract: String, purchasePrice: Number },
+        diff: Number, paymentId: mongoose.Schema.Types.ObjectId,
         note: { type: String, trim: true }, by: String, at: { type: Date, default: Date.now }
       }],
       default: undefined
@@ -173,7 +186,7 @@ ContractSchema.index({ 'client.idFp': 1 });
 ContractSchema.plugin(encryptPlugin, {
   fields: ['client.name', 'client.spouseName', 'client.job', 'client.nationality', 'client.address', 'client.area', 'client.email',
     'client.phones', 'client.idType', 'client.idNumber', 'remarks', 'sheetNotes', 'cancellation.reason', 'sheet.v', 'comments.text',
-    'giftNote', 'payments.note', 'extensions.note', 'blocked.reason', 'delivery.method'],
+    'giftNote', 'payments.note', 'extensions.note', 'upgrades.note', 'blocked.reason', 'delivery.method'],
   fingerprints: [{ from: 'client.phones', to: 'phonesFp', kind: 'digits' }, { from: 'client.idNumber', to: 'idFp', kind: 'digits' }]
 });
 ContractSchema.index({ office: 1 });

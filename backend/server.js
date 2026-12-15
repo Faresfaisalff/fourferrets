@@ -64,6 +64,7 @@ app.use('/api/permissions', permissionsRoutes);
 app.use('/api/offers', offersRoutes);
 app.use('/api/rooms', require('./routes/rooms'));
 app.use('/api/reports', require('./routes/reports'));
+app.use('/api/collection-sheets', require('./routes/collection'));
 app.use('/api/hajj', require('./routes/hajj'));
 app.use('/api/booking-docs', require('./routes/bookingDocs'));
 app.use('/api/backups', require('./routes/backups'));

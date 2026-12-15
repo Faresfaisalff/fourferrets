@@ -77,9 +77,21 @@ async function cleanup() {
     contractRequests: (await model('ContractRequest').deleteMany({ username: { $in: USERS } })).deletedCount,
     placeRequests: (await model('PlaceRequest').deleteMany({ requestedBy: { $in: USERS } })).deletedCount
   };
+  out.sheets = await cleanSheets();
   for (const u of USERS) await removeAccess(u);
   try { out.logLines = (await model('AuditLog').deleteMany({ $or: [{ by: { $in: USERS } }, { target: { $in: USERS } }] })).deletedCount; } catch (e) { /* no log yet */ }
   return out;
+}
+
+/** Collection sheets made by the test accounts go, and the sheet counter goes back to the last real sheet. */
+async function cleanSheets() {
+  await connect();
+  const Sheet = model('CollectionSheet');
+  const gone = (await Sheet.deleteMany({ collector: { $in: USERS } })).deletedCount;
+  const last = await Sheet.findOne().sort({ no: -1 }).select('no').lean();
+  if (last) await model('Setting').updateOne({ key: 'collectionSheetSeq' }, { $set: { value: last.no } });
+  else await model('Setting').deleteOne({ key: 'collectionSheetSeq' });
+  return gone;
 }
 
 /** Start of a booking test: no bookings on the test contract, all its nights unused. */
@@ -121,4 +133,4 @@ async function tripSeats() { await connect(); const t = await model('Schedule').
 async function contractNow() { await connect(); const c = await model('Contract').findOne({ contractNo: CONTRACT }); return c && c.toObject(); } // not lean: client data is decrypted on load
 async function bookingsNow() { await connect(); return model('Reservation').find({ contractNo: CONTRACT }).lean(); }
 
-module.exports = { CONTRACT, CLIENT, STAFF, NOACCESS, CS, SIGNUP, RESETUSER, TRIP, setAccess, makeResetLink, tripSeats, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };
+module.exports = { cleanSheets, CONTRACT, CLIENT, STAFF, NOACCESS, CS, SIGNUP, RESETUSER, TRIP, setAccess, makeResetLink, tripSeats, seed, cleanup, resetBookings, makeBooking, contractNow, bookingsNow, connect, disconnect };

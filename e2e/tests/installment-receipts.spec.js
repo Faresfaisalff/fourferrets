@@ -67,7 +67,10 @@ test('an extension has its own receipt naming the old and new end dates', async 
   await page.evaluate(() => { window.print = () => {}; });
   await row.locator('[data-receipt]').click();
   const sheet = page.locator('#printSheet');
-  await expect(sheet).toContainText('Contract extension: from');
+  // Receipts are always in Arabic, even with the dashboard in English; the page itself stays English.
+  await expect(sheet).toContainText('تمديد العقد: من');
   await expect(sheet).toContainText('ZZTEST-EXT-1');
+  await expect(sheet).toHaveAttribute('dir', 'rtl');
+  await expect(dialog.getByRole('tab', { name: 'Payments' })).toBeVisible();
   expect(errs).toEqual([]);
 });

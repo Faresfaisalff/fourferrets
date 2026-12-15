@@ -55,9 +55,9 @@ function buildSchedule(c, today = todayStr()) {
   return rows;
 }
 
-/** Money entered on the website, by kind: { deposit, installment, extension }. */
+/** Money entered on the website, by kind: { deposit, installment, extension, upgrade }. */
 function webTotals(c) {
-  const out = { deposit: 0, installment: 0, extension: 0 };
+  const out = { deposit: 0, installment: 0, extension: 0, upgrade: 0 };
   (c.payments || []).forEach((p) => { if (out[p.kind] !== undefined) out[p.kind] += n(p.amount); });
   return out;
 }
@@ -66,13 +66,20 @@ function webTotals(c) {
 function computeContract(c0, today = todayStr()) {
   // Imported totals + what was received on the website.
   const web = webTotals(c0);
-  const c = (web.deposit || web.installment)
-    ? { ...c0, depositCollected: n(c0.depositCollected) + web.deposit, installmentsCollected: n(c0.installmentsCollected) + web.installment }
+  // Upgrades raise the price, downgrades lower it (each keeps its difference). What an upgrade adds is owed
+  // apart from the installments ("upgrade balance"); what a downgrade takes off, beyond any upgrade balance,
+  // counts like a discount on the installments ("downgrade credit"), and past the whole debt it is a refund.
+  const priceChange = (c0.upgrades || []).reduce((s, u) => s + n(u.diff), 0);
+  const upgradeNet = Math.round((priceChange - web.upgrade) * 100) / 100;
+  const upgradeBalance = Math.max(0, upgradeNet), downgradeCredit = Math.max(0, -upgradeNet);
+  const c = (web.deposit || web.installment || downgradeCredit)
+    ? { ...c0, depositCollected: n(c0.depositCollected) + web.deposit, installmentsCollected: n(c0.installmentsCollected) + web.installment, discounts: n(c0.discounts) + downgradeCredit }
     : c0;
   const plan = planTotals(c.installmentPlan);
   const totalInstallments = plan.amount;
   const installmentsBalance = totalInstallments - n(c.installmentsCollected) - n(c.discounts);
-  const totalPaid = n(c.depositCollected) + n(c.installmentsCollected);
+  const totalPaid = n(c.depositCollected) + n(c.installmentsCollected) + web.upgrade;
+  const refundDue = downgradeCredit > 0 ? Math.max(0, -installmentsBalance) : 0;
   const price = n(c.purchasePrice);
   const paidPercent = price > 0 ? Math.round((totalPaid / price) * 1000) / 10 : 0;
   // Nights booked on the website count as used straight away. Never below 0 (nights were cut from
@@ -96,9 +103,9 @@ function computeContract(c0, today = todayStr()) {
   else if (cancelled) status = 'cancelled';
   // All the nights are used AND everything is paid: the contract is finished.
   // (Nights used but installments still owed: it stays active and shows a payment alert.)
-  else if (n(c.nights) > 0 && nightsBalance <= 0 && installmentsBalance <= 0) status = 'finished';
+  else if (n(c.nights) > 0 && nightsBalance <= 0 && installmentsBalance <= 0 && upgradeBalance <= 0) status = 'finished';
   else if (c.endOfContract && c.endOfContract < today) status = 'expired';
-  else if (installmentsBalance <= 0) status = 'paid';
+  else if (installmentsBalance <= 0 && upgradeBalance <= 0) status = 'paid';
   else status = 'active';
 
   return {
@@ -110,6 +117,10 @@ function computeContract(c0, today = todayStr()) {
     totalInstallments,
     installmentsCount: plan.count,
     installmentsBalance,
+    upgradeBalance,
+    downgradeCredit,
+    refundDue,
+    priceChange,
     totalPaid,
     paidPercent,
     nightsBalance,
@@ -155,6 +166,7 @@ function toClientView(c, today) {
     depositCollected: comp.depositCollected,
     installmentsCollected: comp.installmentsCollected,
     extensions: (o.extensions || []).map((e) => ({ fromEnd: e.fromEnd, toEnd: e.toEnd, fee: e.fee, at: e.at })),
+    upgrades: (o.upgrades || []).map((u) => ({ type: u.type, from: u.from, to: u.to, diff: u.diff, at: u.at })),
     payments: (o.payments || []).map((p) => ({ kind: p.kind, amount: p.amount, date: p.date, method: p.method, receiptNo: p.receiptNo })),
     discounts: o.discounts,
     installmentEveryMonths: o.installmentEveryMonths,
@@ -164,6 +176,8 @@ function toClientView(c, today) {
       totalInstallments: comp.totalInstallments,
       installmentsCount: comp.installmentsCount,
       installmentsBalance: comp.installmentsBalance,
+      upgradeBalance: comp.upgradeBalance,
+      refundDue: comp.refundDue,
       totalPaid: comp.totalPaid,
       paidPercent: comp.paidPercent,
       nightsBalance: comp.nightsBalance,

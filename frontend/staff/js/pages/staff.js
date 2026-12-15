@@ -26,7 +26,7 @@ const POWER_GROUPS = [
   ['work', ['chat', 'clients', 'schedule', 'tripUpdates', 'inbox', 'hajj', 'reports']],
   ['manage', ['approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'deletePayments', 'prices', 'offers', 'hajjSeasons', 'backups']]
 ];
-const DEPTS = ['cs', 'sales', 'accounting', 'collector'], LEVELS = ['manager', 'employee'];
+const DEPTS = ['cs', 'sales', 'accounting', 'collector'], LEVELS = ['owner', 'manager', 'employee'];
 const WH_DAYS = [6, 0, 1, 2, 3, 4, 5]; // Saturday first, as the week runs in Egypt
 // The dropdown lists the Admin can change, how each one works, and the site's own options.
 const LISTS = {
@@ -145,7 +145,7 @@ function employees(box) {
       ${list.length ? [...list].sort(order).map((s) => { const sum = summary(s.access || {});
         return html`<article class="sx-card st-person ${s.active ? '' : 'is-stopped'}" data-key="${s.username}">
           <div class="st-who"><b>${s.name || s.username}</b> <span class="sx-muted" dir="ltr">@${s.username}</span><span class="sx-tag ${s.level === 'manager' ? 'is-ink' : ''}">${position(s) || tr('st.noPosition')}</span>
-            ${s.builtIn ? html`<span class="sx-tag">${tr('st.builtIn')}</span>` : ''}${s.active ? '' : html`<span class="sx-tag is-red">${tr('st.stopped')}</span>`}${s.workHours && s.workHours.from ? html`<span class="sx-muted">${icon('clock')} ${hoursText(s.workHours)}</span>` : ''}</div>
+            ${s.builtIn ? html`<span class="sx-tag">${tr('st.builtIn')}</span>` : ''}${s.active ? '' : html`<span class="sx-tag is-red">${tr('st.stopped')}</span>`}${s.workHours && s.workHours.from ? html`<span class="sx-muted">${icon('clock')} ${hoursText(s.workHours)}</span>` : ''}${s.extraUntil ? html`<span class="sx-tag">${tr('xt.until').replace('{t}', new Date(s.extraUntil).toLocaleTimeString(lang() === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}</div>
           <div class="st-sum">${sum.length ? sum.map((x) => html`<span class="sx-pill">${x}</span>`) : html`<span class="sx-muted">${tr('da.sum.none')}</span>`}</div>
           <div class="sx-actions is-start"><button type="button" class="btn btn--primary" data-acc-open="${s.username}" aria-expanded="${openAcc === s.username}">${tr('st.access')}</button>
             ${s.builtIn ? '' : html`<button type="button" class="btn btn--line" data-det-open="${s.username}" aria-expanded="${openDet === s.username}">${tr('st.details')}</button>

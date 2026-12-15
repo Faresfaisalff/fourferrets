@@ -29,11 +29,19 @@ const changed = () => window.dispatchEvent(new CustomEvent('sx:contract-changed'
 const at = (u) => html`<bdi dir="ltr">@${u}</bdi>`;
 /** What a contract payment was for, as printed on its receipt. An extension names its dates. */
 function receiptFor(c, p) {
+  if (p.kind === 'upgrade') {
+    const u = (c.upgrades || []).find((x) => x.paymentId === p._id);
+    return u ? tr('rc.upFor').replace('{from}', levelText(u.from)).replace('{to}', levelText(u.to)) + (u.note ? ' — ' + u.note : '') : tr('cpay.k.upgrade') + (p.note ? ' — ' + p.note : '');
+  }
   if (p.kind !== 'extension') return tr('cpay.k.' + p.kind) + (p.note ? ' — ' + p.note : '');
   const x = (c.extensions || []).find((e) => e.paymentId === p._id);
   if (!x) return tr('cpay.k.extension');
   return tr('rc.extFor').replace('{from}', date(x.fromEnd)).replace('{to}', date(x.toEnd)) + (x.note ? ' — ' + x.note : '');
 }
+
+/** A contract's level in one line: stars, nights, years. */
+const levelText = (x) => [x && x.hotelsLevel ? '★'.repeat(Math.min(5, x.hotelsLevel)) : '', x && x.nights !== undefined && x.nights !== null ? `${num(x.nights)} ${tr('cup.nightsShort')}` : '',
+  x && x.yearsOfContract ? `${num(x.yearsOfContract)} ${tr('cup.yearsShort')}` : ''].filter(Boolean).join(sep());
 
 /**
  * The installments (number and due date) one website installment payment paid. Money is applied to the
@@ -47,7 +55,7 @@ export function installmentsPaidBy(c, p) {
   const sum = (list) => list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
   const i = web.findIndex((x) => x._id === p._id);
   if (i < 0) return [];
-  const before = (Number(c.computed.installmentsCollected) || 0) - sum(web) + (Number(c.discounts) || 0) + sum(web.slice(0, i));
+  const before = (Number(c.computed.installmentsCollected) || 0) - sum(web) + (Number(c.discounts) || 0) + (Number(c.computed.downgradeCredit) || 0) + sum(web.slice(0, i));
   const after = before + (Number(p.amount) || 0);
   let start = 0;
   return rows.filter((r) => { const s = start; start += Number(r.amount) || 0; return s < after - 0.005 && start > before + 0.005; });
@@ -55,12 +63,12 @@ export function installmentsPaidBy(c, p) {
 const whenOf = (iso) => (iso ? `${date(String(iso).slice(0, 10))} ${new Date(iso).toLocaleTimeString(lang() === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : '');
 
 // The window's state, per contract: kept while switching tabs, cleared for another contract.
-let w = { no: null, tab: 'overview', payOpen: false, extOpen: false, cancelOpen: false, editing: false, login: null, c: null, bookings: null, accounts: [], seq: 0, dlg: null, matches: null };
+let w = { no: null, tab: 'overview', payOpen: false, extOpen: false, upOpen: false, cancelOpen: false, editing: false, login: null, c: null, bookings: null, accounts: [], seq: 0, dlg: null, matches: null };
 
 /** Open (or refresh) the window for a contract inside a routeDialog. */
 export async function openContractWindow(dlg, no, { matches, redraw, pay } = {}) {
-  if (w.no !== no) w = { no, tab: w.no && matches ? w.tab : 'overview', payOpen: false, extOpen: false, cancelOpen: false, editing: false, login: null, c: null, bookings: null, accounts: [], seq: w.seq, dlg, matches };
-  if (!dlg.open) Object.assign(w, { payOpen: false, extOpen: false, cancelOpen: false, editing: false, login: null, bk: {} }); // opened again: forms closed
+  if (w.no !== no) w = { no, tab: w.no && matches ? w.tab : 'overview', payOpen: false, extOpen: false, upOpen: false, cancelOpen: false, editing: false, login: null, c: null, bookings: null, accounts: [], seq: w.seq, dlg, matches };
+  if (!dlg.open) Object.assign(w, { payOpen: false, extOpen: false, upOpen: false, cancelOpen: false, editing: false, login: null, bk: {} }); // opened again: forms closed
   w.dlg = dlg; w.matches = matches;
   if (pay) { w.tab = 'bookings'; w.bk = { pay }; } // from "Unpaid extras": that booking's payment form, open
   if (!w.bk) w.bk = {};
@@ -248,7 +256,8 @@ function paymentsPanel(c, comp) {
   const plan = c.installmentPlan || [], schedule = comp.schedule || [];
   const pct = Math.max(0, Math.min(100, comp.paidPercent || 0));
   const mon = [row(tr('ct.f.type'), c.purchaseType ? tr('ct.type.' + c.purchaseType) : ''), row(tr('ct.f.price'), money(c.purchasePrice)), row(tr('ct.f.deposit'), money(c.deposit)),
-    row(tr('ct.f.depositCollected'), money(comp.depositCollected ?? c.depositCollected)), row(tr('ct.f.totalPaid'), html`<b>${money(comp.totalPaid)}</b>`)];
+    row(tr('ct.f.depositCollected'), money(comp.depositCollected ?? c.depositCollected)), row(tr('ct.f.totalPaid'), html`<b>${money(comp.totalPaid)}</b>`),
+    row(tr('cup.balance'), comp.upgradeBalance > 0 ? html`<b>${money(comp.upgradeBalance)}</b>` : ''), row(tr('cup.refund'), comp.refundDue > 0 ? html`<b>${money(comp.refundDue)}</b>` : '')];
   const inst = c.purchaseType === 'installments' ? [row(tr('ct.f.totalInst'), money(comp.totalInstallments)),
     row(tr('ct.f.instCollected'), html`${money(comp.installmentsCollected ?? c.installmentsCollected)} <span class="sx-muted">(${num(comp.installmentsPaidCount ?? c.installmentsPaidCount ?? 0)} / ${num(comp.installmentsCount ?? 0)})</span>`),
     row(tr('ct.f.discounts'), money(c.discounts)), row(tr('ct.f.balance'), html`<b>${money(comp.installmentsBalance)}</b>`),
@@ -256,7 +265,7 @@ function paymentsPanel(c, comp) {
   const counts = schedule.reduce((a, r) => { a[r.state] = (a[r.state] || 0) + 1; return a; }, {});
   return html`<div class="cw-progress"><div><span>${tr('ct.f.totalPaid')}</span><b>${num(pct)}%</b></div><span class="sx-bar"><i data-bar style="width:${pct}%"></i></span></div>
     <div class="cw-cols">${block(tr('cd.amounts'), mon)}${inst ? block(tr('cd.installments'), inst) : ''}</div>
-    ${websitePayments(c, comp)}${extensions(c, comp)}
+    ${websitePayments(c, comp)}${extensions(c, comp)}${upgrades(c, comp)}
     ${plan.length ? html`<div class="cw-block"><h4>${tr('ct.f.plan')}</h4><table class="cw-grid"><thead><tr><th>${tr('ct.form.planCount')}</th><th class="is-num">${tr('ct.form.planAmount')}</th><th class="is-num">${tr('cd.subtotal')}</th></tr></thead>
       <tbody>${plan.map((p) => html`<tr><td>${num(p.count)}</td><td class="is-num">${money(p.amount)}</td><td class="is-num">${money(p.count * p.amount)}</td></tr>`)}</tbody>
       <tfoot><tr><td>${num(comp.installmentsCount ?? 0)}</td><td></td><td class="is-num"><b>${money(comp.totalInstallments)}</b></td></tr></tfoot></table></div>` : ''}
@@ -265,24 +274,33 @@ function paymentsPanel(c, comp) {
       <tbody>${schedule.map((r) => html`<tr class="${comp.nextDue && r.dueDate === comp.nextDue.date && r.state !== 'paid' ? 'is-next' : ''}"><td class="sx-mono">${num(r.no)}</td><td>${date(r.dueDate)}</td><td class="is-num">${money(r.amount)}</td><td class="is-num">${money(r.paid)}</td><td><span class="sx-tag ${STATE[r.state]}">${tr('ct.state.' + r.state)}</span></td></tr>`)}</tbody></table></div></div>` : ''}`;
 }
 
+/** Installments get a system receipt number unless a manual (paper) receipt is ticked: then the number is typed. */
+function receiptBoxes(f) {
+  const auto = f.kind.value === 'installment' && !f.manualReceipt.checked;
+  $('[data-receipt-box]', f).hidden = auto; $('[data-receipt-auto]', f).hidden = !auto;
+  f.receiptNo.required = f.manualReceipt.checked;
+}
 const methodOptions = () => listOptions('payMethod').map((o) => html`<option value="${o.value}">${o.label}</option>`);
 function websitePayments(c, comp) {
   const pays = (c.payments || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const okToAdd = can('installments') && comp.status !== 'cancelled';
   const depLeft = Math.max(0, Math.round(((c.deposit || 0) - (comp.depositCollected || 0)) * 100) / 100);
-  const instLeft = Math.max(0, comp.installmentsBalance || 0);
+  const instLeft = Math.max(0, comp.installmentsBalance || 0), upLeft = Math.max(0, comp.upgradeBalance || 0);
+  const first = instLeft > 0 ? 'installment' : upLeft > 0 ? 'upgrade' : 'deposit';
   return html`<div class="cw-block"><h4 class="cw-h-row">${icon('card')} ${tr('cpay.title')}
-      ${okToAdd && !w.payOpen && (depLeft > 0 || instLeft > 0) ? html`<button type="button" class="btn btn--line" data-pay-open>${tr('cpay.add')}</button>` : ''}</h4>
+      ${okToAdd && !w.payOpen && (depLeft > 0 || instLeft > 0 || upLeft > 0) ? html`<button type="button" class="btn btn--line" data-pay-open>${tr('cpay.add')}</button>` : ''}</h4>
     ${w.payOpen ? html`<form class="cw-form" data-pay-form novalidate>
-      <div class="field"><label for="cpKind">${tr('cpay.kind')}</label><select id="cpKind" name="kind" data-left-inst="${instLeft}" data-left-dep="${depLeft}">
+      <div class="field"><label for="cpKind">${tr('cpay.kind')}</label><select id="cpKind" name="kind" data-left-installment="${instLeft}" data-left-deposit="${depLeft}" data-left-upgrade="${upLeft}">
         ${instLeft > 0 ? html`<option value="installment">${tr('cpay.k.installment')} (${tr('pay.remaining')} ${money(instLeft)})</option>` : ''}
+        ${upLeft > 0 ? html`<option value="upgrade">${tr('cpay.k.upgrade')} (${tr('pay.remaining')} ${money(upLeft)})</option>` : ''}
         ${depLeft > 0 ? html`<option value="deposit">${tr('cpay.k.deposit')} (${tr('pay.remaining')} ${money(depLeft)})</option>` : ''}</select></div>
-      <div class="field"><label for="cpAmount">${tr('pay.amount')}</label><div class="cw-money"><input id="cpAmount" name="amount" type="number" min="0.01" max="${instLeft > 0 ? instLeft : depLeft}" step="any" inputmode="decimal" required><span>${tr('ct.currency')}</span></div>
+      <div class="field"><label for="cpAmount">${tr('pay.amount')}</label><div class="cw-money"><input id="cpAmount" name="amount" type="number" min="0.01" max="${{ installment: instLeft, upgrade: upLeft, deposit: depLeft }[first]}" step="any" inputmode="decimal" required><span>${tr('ct.currency')}</span></div>
         <button type="button" class="btn btn--quiet" data-pay-all>${tr('cpay.allLeft')}</button></div>
       <div class="field"><label for="cpDate">${tr('pay.date')}</label><input id="cpDate" name="date" type="date" value="${today()}" max="${today()}" required></div>
       <div class="field"><label for="cpMethod">${tr('pay.method')}</label><select id="cpMethod" name="method">${methodOptions()}</select></div>
-      <div class="field" data-receipt-box ${instLeft > 0 ? 'hidden' : ''}><label for="cpReceipt">${tr('pay.receipt')}</label><input id="cpReceipt" name="receiptNo" maxlength="40" dir="ltr"></div>
-      <p class="hint cw-wide" data-receipt-auto ${instLeft > 0 ? '' : 'hidden'}>${tr('cpay.receiptAuto')}</p>
+      <div class="field" data-receipt-box ${first === 'installment' ? 'hidden' : ''}><label for="cpReceipt">${tr('pay.receipt')}</label><input id="cpReceipt" name="receiptNo" maxlength="40" dir="ltr"></div>
+      <p class="hint cw-wide" data-receipt-auto ${first === 'installment' ? '' : 'hidden'}>${tr('cpay.receiptAuto')}</p>
+      <label class="sx-check cw-wide"><input type="checkbox" name="manualReceipt" data-manual> ${tr('cpay.manual')}</label>
       <div class="field cw-wide"><label for="cpNote">${tr('pay.note')}</label><input id="cpNote" name="note" maxlength="300"></div>
       <p class="form-msg cw-wide" data-msg></p>
       <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-pay-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('pay.save')}</button></div></form>` : ''}
@@ -316,6 +334,34 @@ function extensions(c, comp) {
       <tbody>${exts.map((x) => html`<tr><td>${date(x.fromEnd)}</td><td><b>${date(x.toEnd)}</b></td><td class="is-num">${money(x.fee || 0)}</td><td class="sx-muted">${at(x.by || '')}</td>
         <td class="cw-row-acts">${x.paymentId && (c.payments || []).some((p) => p._id === x.paymentId) ? html`<button type="button" class="btn btn--quiet" data-receipt="${x.paymentId}">${tr('rc.print')}</button>` : ''}</td></tr>`)}</tbody></table>
       ${can('deletePayments') ? html`<button type="button" class="btn btn--quiet" data-ext-undo>${tr('cext.undo')}</button>` : ''}` : html`<p class="cw-meta">${tr('cext.none')}</p>`}</div>`;
+}
+
+function upgrades(c, comp) {
+  const okToAdd = can('installments') && comp.status !== 'cancelled';
+  const ups = c.upgrades || [];
+  if (!okToAdd && !ups.length) return '';
+  const lv = c.hotelsLevel || 0;
+  return html`<div class="cw-block"><h4 class="cw-h-row">${icon('star')} ${tr('cup.title')}
+      ${okToAdd && !w.upOpen ? html`<button type="button" class="btn btn--line" data-up-open>${tr('cup.btn')}</button>` : ''}</h4>
+    ${w.upOpen ? html`<form class="cw-form" data-up-form novalidate>
+      <div class="field"><label for="cuType">${tr('cup.type')}</label><select id="cuType" name="type"><option value="upgrade">${tr('cup.t.upgrade')}</option><option value="downgrade">${tr('cup.t.downgrade')}</option></select></div>
+      <div class="field"><label for="cuLevel">${tr('ct.f.hotels')}</label><select id="cuLevel" name="hotelsLevel">${lv ? '' : html`<option value="">—</option>`}${[1, 2, 3, 4, 5].map((s) => html`<option value="${s}" ${s === lv ? 'selected' : ''}>${'★'.repeat(s)}</option>`)}</select></div>
+      <div class="field"><label for="cuNights">${tr('ct.f.nights')}</label><input id="cuNights" name="nights" type="number" min="0" step="1" inputmode="numeric" value="${c.nights ?? ''}"></div>
+      <div class="field"><label for="cuYears">${tr('ct.f.years')}</label><input id="cuYears" name="yearsOfContract" type="number" min="1" max="99" step="1" inputmode="numeric" value="${c.yearsOfContract ?? ''}"></div>
+      <div class="field"><label for="cuPrice">${tr('cup.newPrice')}</label><div class="cw-money"><input id="cuPrice" name="newPrice" type="number" min="0" step="any" inputmode="decimal" value="${c.purchasePrice ?? ''}" required><span>${tr('ct.currency')}</span></div>
+        <span class="hint">${tr('cup.priceNow').replace('{p}', money(c.purchasePrice || 0))}</span></div>
+      <div class="field" data-up-pay><label for="cuPaid">${tr('cup.paidNow')}</label><div class="cw-money"><input id="cuPaid" name="paidNow" type="number" min="0" step="any" inputmode="decimal" value="0"><span>${tr('ct.currency')}</span></div><span class="hint">${tr('cup.paidNowHint')}</span></div>
+      <div class="field" data-up-pay><label for="cuDate">${tr('pay.date')}</label><input id="cuDate" name="date" type="date" value="${today()}" max="${today()}"></div>
+      <div class="field" data-up-pay><label for="cuMethod">${tr('pay.method')}</label><select id="cuMethod" name="method">${methodOptions()}</select></div>
+      <div class="field" data-up-pay><label for="cuReceipt">${tr('pay.receipt')}</label><input id="cuReceipt" name="receiptNo" maxlength="40" dir="ltr"></div>
+      <div class="field cw-wide"><label for="cuNote">${tr('pay.note')}</label><input id="cuNote" name="note" maxlength="300"></div>
+      <p class="form-msg cw-wide" data-msg></p>
+      <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-up-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('cup.save')}</button></div></form>` : ''}
+    ${ups.length ? html`<div class="cw-scroll"><table class="cw-grid"><thead><tr><th>${tr('cup.type')}</th><th>${tr('cup.from')}</th><th>${tr('cup.to')}</th><th class="is-num">${tr('cup.diff')}</th><th>${tr('pay.by')}</th><th><span class="sr-only">${tr('sx.ct.actions')}</span></th></tr></thead>
+      <tbody>${ups.map((u) => html`<tr><td><span class="sx-tag ${u.type === 'upgrade' ? 'is-green' : 'is-gold'}">${tr('cup.t.' + u.type)}</span></td><td>${levelText(u.from)}</td><td><b>${levelText(u.to)}</b></td>
+        <td class="is-num">${money(u.diff || 0)}</td><td class="sx-muted">${at(u.by || '')}</td>
+        <td class="cw-row-acts">${u.paymentId && (c.payments || []).some((p) => p._id === u.paymentId) ? html`<button type="button" class="btn btn--quiet" data-receipt="${u.paymentId}">${tr('rc.print')}</button>` : ''}</td></tr>`)}</tbody></table></div>
+      ${can('deletePayments') ? html`<button type="button" class="btn btn--quiet" data-up-undo>${tr('cup.undo')}</button>` : ''}` : html`<p class="cw-meta">${tr('cup.none')}</p>`}</div>`;
 }
 
 /* ---------- cancellation ---------- */
@@ -577,16 +623,16 @@ function wireOnce(el) {
     const rc = t.closest('[data-receipt]');
     if (rc) {
       const p = (w.c.payments || []).find((x) => x._id === rc.dataset.receipt);
-      if (p) printReceipt({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: w.c.client && w.c.client.name, contractNo: w.c.contractNo,
-        forWhat: receiptFor(w.c, p), remaining: p.kind === 'installment' ? (w.c.computed || {}).installmentsBalance : undefined,
-        installments: installmentsPaidBy(w.c, p).map((r) => tr('rc.instDue').replace('{n}', num(r.no)).replace('{d}', date(r.dueDate))).join(lang() === 'ar' ? '، ' : ', ') });
+      if (p) printReceipt(() => ({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: w.c.client && w.c.client.name, contractNo: w.c.contractNo,
+        forWhat: receiptFor(w.c, p), remaining: p.kind === 'installment' ? (w.c.computed || {}).installmentsBalance : p.kind === 'upgrade' ? (w.c.computed || {}).upgradeBalance : undefined,
+        installments: installmentsPaidBy(w.c, p).map((r) => tr('rc.instDue').replace('{n}', num(r.no)).replace('{d}', date(r.dueDate))).join(lang() === 'ar' ? '، ' : ', ') }));
       return;
     }
     const brc = t.closest('[data-bk-receipt]');
     if (brc) {
       const [rid, pid] = brc.dataset.bkReceipt.split('|');
       const r = (w.bookings || []).find((x) => x._id === rid), p = r && (r.extraPayments || []).find((x) => x._id === pid);
-      if (p) printReceipt({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: r.clientName, contractNo: r.contractNo, forWhat: `${tr('rc.forExtras')} — ${r.destination} ${date(r.start)}`, remaining: extrasMoney(r).remaining });
+      if (p) printReceipt(() => ({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: r.clientName, contractNo: r.contractNo, forWhat: `${tr('rc.forExtras')} — ${r.destination} ${date(r.start)}`, remaining: extrasMoney(r).remaining }));
       return;
     }
     const pd = t.closest('[data-pay-del]');
@@ -600,6 +646,13 @@ function wireOnce(el) {
     if (t.closest('[data-ext-undo]')) {
       if (!(await confirmBox({ title: tr('cext.undo'), text: tr('cext.undoConfirm'), danger: true, ok: tr('cext.undo') }))) return;
       try { await api(`/contracts/${enc()}/extend`, { method: 'DELETE' }); await after(); } catch (x) { toast(errorText(x), 'error'); }
+      return;
+    }
+    if (t.closest('[data-up-open]')) { w.upOpen = true; draw(); $('[data-up-form] select', el)?.focus(); return; }
+    if (t.closest('[data-up-close]')) { w.upOpen = false; draw(); return; }
+    if (t.closest('[data-up-undo]')) {
+      if (!(await confirmBox({ title: tr('cup.undo'), text: tr('cup.undoConfirm'), danger: true, ok: tr('cup.undo') }))) return;
+      try { await api(`/contracts/${enc()}/upgrade`, { method: 'DELETE' }); await after(); } catch (x) { toast(errorText(x), 'error'); }
       return;
     }
     if (t.closest('[data-cancel-open]')) { w.cancelOpen = true; draw(); return; }
@@ -654,7 +707,7 @@ function wireOnce(el) {
     } else if (f.matches('[data-pay-form]')) {
       if (!f.reportValidity()) return;
       await busy(btn, async () => {
-        try { await api(`/contracts/${enc()}/payments`, { method: 'POST', body: { kind: f.kind.value, amount: Number(f.amount.value), date: f.date.value, method: f.method.value, receiptNo: f.receiptNo.value.trim(), note: f.note.value.trim() } });
+        try { await api(`/contracts/${enc()}/payments`, { method: 'POST', body: { kind: f.kind.value, amount: Number(f.amount.value), date: f.date.value, method: f.method.value, receiptNo: f.receiptNo.value.trim(), manualReceipt: f.manualReceipt.checked, note: f.note.value.trim() } });
           w.payOpen = false; toast(tr('sx.ct.paySaved')); await after(); } catch (x) { showError(f, x); }
       });
     } else if (f.matches('[data-ext-form]')) {
@@ -662,6 +715,14 @@ function wireOnce(el) {
       await busy(btn, async () => {
         try { await api(`/contracts/${enc()}/extend`, { method: 'POST', body: { newEnd: f.newEnd.value, fee: Number(f.fee.value), date: f.date.value, method: f.method.value, receiptNo: f.receiptNo.value.trim(), note: f.note.value.trim() } });
           w.extOpen = false; await after(); } catch (x) { showError(f, x); }
+      });
+    } else if (f.matches('[data-up-form]')) {
+      if (!f.reportValidity()) return;
+      const up = f.type.value === 'upgrade';
+      await busy(btn, async () => {
+        try { await api(`/contracts/${enc()}/upgrade`, { method: 'POST', body: { type: f.type.value, hotelsLevel: f.hotelsLevel.value, nights: f.nights.value, yearsOfContract: f.yearsOfContract.value, newPrice: f.newPrice.value,
+            paidNow: up ? Number(f.paidNow.value) || 0 : 0, date: f.date.value, method: f.method.value, receiptNo: f.receiptNo.value.trim(), note: f.note.value.trim() } });
+          w.upOpen = false; toast(tr('sx.ct.saved')); await after(); } catch (x) { showError(f, x); }
       });
     } else if (f.matches('[data-cancel-form]')) {
       if (!f.reportValidity()) return;
@@ -692,8 +753,10 @@ function wireOnce(el) {
     if (e.target.matches('[data-sheet-q]')) { const q = e.target.value.trim().toLowerCase(); $$('.cw-grid tbody tr', e.target.closest('.cw-panel')).forEach((r) => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q); }); }
   });
   el.addEventListener('change', (e) => {
-    if (e.target.name === 'kind' && e.target.closest('[data-pay-form]')) { const f = e.target.form; f.amount.max = e.target.value === 'deposit' ? e.target.dataset.leftDep : e.target.dataset.leftInst;
-      $('[data-receipt-box]', f).hidden = e.target.value !== 'deposit'; $('[data-receipt-auto]', f).hidden = e.target.value === 'deposit'; }
+    if (e.target.name === 'kind' && e.target.closest('[data-pay-form]')) { const f = e.target.form, k = e.target.value; f.amount.max = e.target.dataset['left' + k[0].toUpperCase() + k.slice(1)];
+      receiptBoxes(f); }
+    if (e.target.matches('[data-manual]')) receiptBoxes(e.target.form);
+    if (e.target.name === 'type' && e.target.closest('[data-up-form]')) $$('[data-up-pay]', e.target.form).forEach((x) => { x.hidden = e.target.value !== 'upgrade'; });
   });
   // arrow keys move between the tabs (the usual tab-list keyboard)
   el.addEventListener('keydown', (e) => {

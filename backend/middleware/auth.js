@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const { isWorkingNow, offHoursMessage } = require('../lib/workHours');
+const { onDuty, offHoursMessage } = require('../lib/workHours');
 
 const crypto = require('crypto');
 
@@ -12,12 +12,13 @@ async function accountState(username) {
   const hit = activeCache.get(username);
   if (hit && Date.now() - hit.at < ACTIVE_MS) return hit;
   const User = require('../models/User');
-  const u = await User.findOne({ username }).select('role isApproved workHours tokenVersion').lean();
+  const u = await User.findOne({ username }).select('role isApproved workHours extraUntil tokenVersion').lean();
   const state = {
     exists: !!u,
     role: u && u.role,
     ok: !!(u && u.role !== 'client' && u.isApproved !== false), // an employee whose account is active
     workHours: u && u.workHours && u.workHours.from ? u.workHours : null,
+    extraUntil: (u && u.extraUntil) || null,
     tv: (u && u.tokenVersion) || 0,
     at: Date.now()
   };
@@ -77,7 +78,7 @@ async function requireAuth(req, res, next) {
       if (user.role !== 'client') {
         if (!state.ok) return res.status(401).json({ error: 'Your account was stopped or removed. Please contact the Admin.' });
         // Outside their working hours the session stops working (the site logs them out).
-        if (!isWorkingNow(state.workHours)) return res.status(401).json({ error: offHoursMessage(state.workHours), offHours: true, workHours: state.workHours });
+        if (!onDuty(state.workHours, state.extraUntil)) return res.status(401).json({ error: offHoursMessage(state.workHours), offHours: true, workHours: state.workHours });
       }
     } catch (e) { return next(e); }
   }

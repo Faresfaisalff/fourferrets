@@ -6,7 +6,7 @@
   body.is-printing{background:#fff !important;}
   body.is-printing > *:not(#printSheet){display:none !important;}
   body.is-printing #printSheet{display:block; color:#111; font-family:var(--sans); font-size:10.5pt; line-height:1.4;}
-  html[dir="rtl"] body.is-printing #printSheet{font-family:var(--sans-ar);}
+  html[dir="rtl"] body.is-printing #printSheet, body.is-printing #printSheet[dir="rtl"]{font-family:var(--sans-ar);}
   .pr-head{display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #5c1019; padding-bottom:8px;}
   .pr-brandbox{display:flex; align-items:center; gap:10px;}
   .pr-logo{height:20mm; width:auto; object-fit:contain; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
@@ -33,6 +33,11 @@
   .pr-sec p{margin:4px 0;}
   .pr-foot{margin-top:18px; padding-top:6px; border-top:1px solid #ccc; font-size:8.5pt; color:#777;}
   .rc{max-width:150mm; margin:0 auto;}
+  .cs-no{font-size:20pt; font-weight:600; color:#c0141c; letter-spacing:1px; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .cs-title{text-align:center; font-size:18pt; margin:6px 0 10px;}
+  .cs-meta, .cs-foot{display:flex; justify-content:space-between; gap:12px; margin:8px 0;}
+  .cs-foot{margin-top:16px; font-size:11pt;}
+  .cs-grid td, .cs-grid th{padding:6px;}
   .rc-amount{font-size:24pt; font-weight:600; text-align:center; margin:18px 0; padding:10px; border:2px solid #5c1019; color:#5c1019;}
   .rc-kv th{width:35%;}
   .rc-sign{display:flex; justify-content:space-between; margin-top:40px; font-size:10pt;}

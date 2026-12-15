@@ -680,6 +680,11 @@ router.put('/:contractNo', wrap(async (req, res) => {
 }));
 
 /* ---------------- money received on the website (deposit, installments, extensions) ---------------- */
+const { addToSheet, dropFromSheets, duesPaid } = require('../lib/collectionSheets');
+// Every payment goes on the recorder's collection sheet; the payment itself is already saved either way.
+async function toSheet(req, contractNo, p, dues) {
+  try { await addToSheet(req.user, contractNo, p, dues); } catch (e) { console.error('Collection sheet:', e.message); }
+}
 
 const { validPayMethod } = require('../lib/dropdowns');
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
@@ -701,7 +706,7 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   const comp = computeContract(c.toObject());
   if (comp.status === 'cancelled') return res.status(400).json({ error: 'This contract is cancelled.' });
   const b = req.body || {};
-  const kind = b.kind === 'deposit' ? 'deposit' : 'installment';
+  const kind = ['deposit', 'upgrade'].includes(b.kind) ? b.kind : 'installment';
   const amount = r2(b.amount);
   const today = todayStr();
   const date = DATE_RX.test(b.date || '') ? b.date : today;
@@ -709,12 +714,16 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   if (!(amount > 0)) return res.status(400).json({ error: 'Enter the amount paid.', field: 'amount' });
   if (date > today) return res.status(400).json({ error: "The payment date can't be in the future.", field: 'date' });
   // Not more than what's still owed on that part of the contract.
-  const left = kind === 'deposit' ? r2((c.deposit || 0) - comp.depositCollected) : r2(comp.installmentsBalance);
-  if (left <= 0) return res.status(400).json({ error: kind === 'deposit' ? 'The deposit is already fully paid.' : 'The installments are already fully paid.' });
+  const left = kind === 'deposit' ? r2((c.deposit || 0) - comp.depositCollected) : kind === 'upgrade' ? r2(comp.upgradeBalance) : r2(comp.installmentsBalance);
+  if (left <= 0) return res.status(400).json({ error: { deposit: 'The deposit is already fully paid.', upgrade: 'Nothing is owed for an upgrade.' }[kind] || 'The installments are already fully paid.' });
   if (amount > left) return res.status(400).json({ error: `Only ${left} EGP is left to pay.`, field: 'amount' });
   // Installments get the next number of their payment year (1-2027, 2-2027...); a deposit keeps the typed one.
+  // A manual receipt (paper, given by the collector instead of the system's) always keeps its typed number.
+  const manual = !!b.manualReceipt;
+  if (manual && !receiptNo) return res.status(400).json({ error: 'Type the number of the paper receipt.', field: 'receiptNo' });
+  const autoNo = kind === 'installment' && !manual;
   let receipt = receiptNo;
-  if (kind === 'installment') receipt = await nextInstallmentReceipt(date.slice(0, 4));
+  if (autoNo) receipt = await nextInstallmentReceipt(date.slice(0, 4));
   else {
     const usedBy = await receiptUsedBy(receiptNo);
     if (usedBy) return res.status(409).json({ error: `Receipt ${receiptNo} was already recorded (${usedBy}).`, field: 'receiptNo' });
@@ -722,13 +731,14 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   const n = (c.payments || []).length;
   const updated = await Contract.findOneAndUpdate(
     { _id: c._id, $expr: { $eq: [{ $size: { $ifNull: ['$payments', []] } }, n] } }, // nobody added one meanwhile
-    { $push: { payments: { kind, amount, date, method: await validPayMethod(b.method), receiptNo: receipt || undefined, note: String(b.note || '').trim().slice(0, 300) || undefined, recordedBy: req.user.username } }, $set: { updatedBy: req.user.username } },
+    { $push: { payments: { kind, amount, date, method: await validPayMethod(b.method), receiptNo: receipt || undefined, manualReceipt: manual || undefined, note: String(b.note || '').trim().slice(0, 300) || undefined, recordedBy: req.user.username } }, $set: { updatedBy: req.user.username } },
     { new: true }
   );
   if (!updated) {
-    if (kind === 'installment') await giveBackInstallmentReceipt(receipt); // no gap in the numbers
+    if (autoNo) await giveBackInstallmentReceipt(receipt); // no gap in the numbers
     return res.status(409).json({ error: 'The contract changed meanwhile. Please try again.' });
   }
+  await toSheet(req, updated.contractNo, updated.payments[updated.payments.length - 1], kind === 'installment' ? duesPaid(comp, c, amount) : null);
   notify({ contractNo: updated.contractNo }, 'payment', { id: updated.payments[updated.payments.length - 1]._id, amount, contractNo: updated.contractNo });
   res.status(201).json(contractReply(req, updated));
 }));
@@ -740,6 +750,7 @@ router.delete('/:contractNo/payments/:paymentId', need('deletePayments'), wrap(a
   if (!p) return res.status(404).json({ error: 'Payment not found.' });
   if (p.kind === 'extension') return res.status(400).json({ error: 'This is an extension fee: undo the extension instead.' });
   c.payments = c.payments.filter((x) => String(x._id) !== req.params.paymentId);
+  await dropFromSheets([p._id]);
   await c.save();
   res.json(contractReply(req, c));
 }));
@@ -771,8 +782,82 @@ router.post('/:contractNo/extend', wrap(async (req, res) => {
   c.endOfContract = newEnd;
   c.updatedBy = req.user.username;
   await c.save();
+  if (paymentId) await toSheet(req, c.contractNo, c.payments.find((p) => String(p._id) === String(paymentId)));
   notify({ contractNo: c.contractNo }, 'extended', { id: c.contractNo + '-' + newEnd, contractNo: c.contractNo, until: newEnd });
   res.status(201).json(contractReply(req, c));
+}));
+
+// POST /api/contracts/:contractNo/upgrade { type: 'upgrade'|'downgrade', hotelsLevel, nights, yearsOfContract, newPrice,
+//   paidNow, date, method, receiptNo, note }. Changes the contract's level and price; an upgrade's extra is owed
+//   (part of it can be paid now, with a receipt), a downgrade's lower price is credited (lib/contractCalc.js).
+router.post('/:contractNo/upgrade', wrap(async (req, res) => {
+  const found = await payableContract(req);
+  if (found.error) return res.status(found.status).json({ error: found.error });
+  const c = found.c;
+  if (computeContract(c.toObject()).status === 'cancelled') return res.status(400).json({ error: 'This contract is cancelled.' });
+  const b = req.body || {};
+  const type = b.type === 'downgrade' ? 'downgrade' : b.type === 'upgrade' ? 'upgrade' : '';
+  if (!type) return res.status(400).json({ error: 'Choose upgrade or downgrade.', field: 'type' });
+  const oldPrice = r2(c.purchasePrice);
+  if (!(oldPrice > 0)) return res.status(400).json({ error: 'This contract has no price on file. Set the price first (Edit).' });
+  const whole = (v, min, max) => (v === undefined || v === null || v === '' ? null : Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max ? Number(v) : NaN);
+  const hotelsLevel = whole(b.hotelsLevel, 1, 5), nights = whole(b.nights, 0, 10000), years = whole(b.yearsOfContract, 1, 99);
+  if (Number.isNaN(hotelsLevel)) return res.status(400).json({ error: 'Hotel level is 1 to 5 stars.', field: 'hotelsLevel' });
+  if (Number.isNaN(nights)) return res.status(400).json({ error: 'Enter the number of nights.', field: 'nights' });
+  if (Number.isNaN(years)) return res.status(400).json({ error: 'Enter the contract years.', field: 'yearsOfContract' });
+  const usedNights = (c.nightsUsed || 0) + (c.websiteNights || 0);
+  if (nights !== null && nights < usedNights) return res.status(400).json({ error: `The client already used ${usedNights} nights.`, field: 'nights' });
+  const from = { hotelsLevel: c.hotelsLevel, nights: c.nights, yearsOfContract: c.yearsOfContract, endOfContract: c.endOfContract, purchasePrice: oldPrice };
+  const to = { hotelsLevel: hotelsLevel ?? c.hotelsLevel, nights: nights ?? c.nights, yearsOfContract: years ?? c.yearsOfContract, endOfContract: c.endOfContract, purchasePrice: r2(b.newPrice) };
+  if (to.hotelsLevel === from.hotelsLevel && to.nights === from.nights && to.yearsOfContract === from.yearsOfContract)
+    return res.status(400).json({ error: 'Change the hotel level, nights or years.' });
+  if (!(to.purchasePrice >= 0) || b.newPrice === undefined || b.newPrice === '') return res.status(400).json({ error: 'Enter the new contract price.', field: 'newPrice' });
+  if (type === 'upgrade' && to.purchasePrice < oldPrice) return res.status(400).json({ error: `An upgrade can't lower the price (now ${oldPrice}).`, field: 'newPrice' });
+  if (type === 'downgrade' && to.purchasePrice > oldPrice) return res.status(400).json({ error: `A downgrade can't raise the price (now ${oldPrice}).`, field: 'newPrice' });
+  // More or fewer years move the end date by the same number of years.
+  if (c.endOfContract && from.yearsOfContract && to.yearsOfContract !== from.yearsOfContract) {
+    const { addMonths } = require('../lib/contractCalc');
+    to.endOfContract = addMonths(c.endOfContract, 12 * (to.yearsOfContract - from.yearsOfContract));
+  }
+  const diff = r2(to.purchasePrice - oldPrice);
+  const paidNow = type === 'upgrade' ? r2(b.paidNow) : 0;
+  if (type === 'upgrade' && !(paidNow >= 0 && paidNow <= diff)) return res.status(400).json({ error: `Paid now can be 0 to ${diff}.`, field: 'paidNow' });
+  const receiptNo = String(b.receiptNo || '').trim().slice(0, 40);
+  if (paidNow > 0) {
+    const usedBy = await receiptUsedBy(receiptNo);
+    if (usedBy) return res.status(409).json({ error: `Receipt ${receiptNo} was already recorded (${usedBy}).`, field: 'receiptNo' });
+  }
+  const today = todayStr();
+  const date = DATE_RX.test(b.date || '') && b.date <= today ? b.date : today;
+  let paymentId;
+  if (paidNow > 0) {
+    c.payments = [...(c.payments || []), { kind: 'upgrade', amount: paidNow, date, method: await validPayMethod(b.method), receiptNo: receiptNo || undefined, recordedBy: req.user.username }];
+    paymentId = c.payments[c.payments.length - 1]._id;
+  }
+  c.upgrades = [...(c.upgrades || []), { type, from, to, diff, paymentId, note: String(b.note || '').trim().slice(0, 300) || undefined, by: req.user.username }];
+  Object.assign(c, { hotelsLevel: to.hotelsLevel, nights: to.nights, yearsOfContract: to.yearsOfContract, endOfContract: to.endOfContract, purchasePrice: to.purchasePrice, updatedBy: req.user.username });
+  await c.save();
+  if (paymentId) await toSheet(req, c.contractNo, c.payments.find((p) => String(p._id) === String(paymentId)));
+  require('../lib/audit').audit(req, 'contract.' + type, { target: c.contractNo, detail: `${oldPrice} → ${to.purchasePrice}` });
+  res.status(201).json(contractReply(req, c));
+}));
+
+// DELETE /api/contracts/:contractNo/upgrade - Admin: undo the last upgrade or downgrade (and what was paid with it).
+router.delete('/:contractNo/upgrade', need('deletePayments'), wrap(async (req, res) => {
+  const c = await Contract.findOne({ contractNo: req.params.contractNo });
+  const last = c && (c.upgrades || [])[c.upgrades.length - 1];
+  if (!last) return res.status(404).json({ error: 'No upgrade or downgrade to undo.' });
+  c.upgrades = c.upgrades.slice(0, -1);
+  if (last.paymentId) c.payments = (c.payments || []).filter((p) => String(p._id) !== String(last.paymentId));
+  if (last.paymentId) await dropFromSheets([last.paymentId]);
+  const f = last.from || {}, t = last.to || {};
+  // The end date only moves back by the years this change added (an extension made after it stays).
+  if (c.endOfContract && f.yearsOfContract && t.yearsOfContract && f.yearsOfContract !== t.yearsOfContract)
+    c.endOfContract = require('../lib/contractCalc').addMonths(c.endOfContract, 12 * (f.yearsOfContract - t.yearsOfContract));
+  Object.assign(c, { hotelsLevel: f.hotelsLevel, nights: f.nights, yearsOfContract: f.yearsOfContract, purchasePrice: f.purchasePrice });
+  await c.save();
+  require('../lib/audit').audit(req, 'contract.upgradeUndo', { target: c.contractNo });
+  res.json(contractReply(req, c));
 }));
 
 // DELETE /api/contracts/:contractNo/extend - Admin: undo the last extension (and its fee).
@@ -782,6 +867,7 @@ router.delete('/:contractNo/extend', need('deletePayments'), wrap(async (req, re
   if (!last) return res.status(404).json({ error: 'No extension to undo.' });
   c.extensions = c.extensions.slice(0, -1);
   if (last.paymentId) c.payments = (c.payments || []).filter((p) => String(p._id) !== String(last.paymentId));
+  if (last.paymentId) await dropFromSheets([last.paymentId]);
   c.endOfContract = last.fromEnd || undefined;
   await c.save();
   res.json(contractReply(req, c));

@@ -21,7 +21,7 @@ const UserSchema = new mongoose.Schema(
     // Employees: their department and level, chosen from lists in the Staff tab (no effect on access).
     // (department "collector" also puts them in the Collector list on contracts)
     department: { type: String, enum: ['cs', 'sales', 'accounting', 'collector'] },
-    level: { type: String, enum: ['manager', 'employee'] },
+    level: { type: String, enum: ['owner', 'manager', 'employee'] },
     // false = the Admin stopped this employee's account; they can't log in.
     isApproved: { type: Boolean, default: true },
     // Goes up by one when the password changes or is reset: every login made before stops working
@@ -29,6 +29,8 @@ const UserSchema = new mongoose.Schema(
     tokenVersion: { type: Number, default: 0 },
     // Employees: the hours (Egypt time) and days they may use the system. Empty = any time (lib/workHours.js).
     workHours: { from: String, to: String, days: { type: [Number], default: undefined } },
+    // Extra time past those hours, given by an owner or the employee's manager (routes/staff.js /team).
+    extraUntil: Date,
     // Profile photo (private, saved encrypted under private-uploads/profiles/<user id>/; routes/photos.js).
     photo: { file: String, mime: String, at: Date, by: String },
     // "Forgot password": only a hash of the emailed token is kept, valid for one hour, used once.

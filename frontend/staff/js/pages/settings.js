@@ -1,7 +1,7 @@
 // Settings (every employee): their own details, photo and password. Uses the same server routes as the clients'
 // settings (/api/me/profile, /api/me/password, /api/photos/:username), which only ever change the logged-in account.
 import { html, render, $, $$ } from '../../../js/core/html.js';
-import { tr } from '../../../js/core/i18n.js';
+import { tr, lang } from '../../../js/core/i18n.js';
 import { api } from '../../../js/core/api.js';
 import { getUser, getToken, setAuth } from '../../../js/core/session.js';
 import { strongPassword } from '../../../js/core/auth.js';
@@ -16,9 +16,21 @@ function say(f, text, ok, fieldName) {
   if (input) { input.closest('.field').classList.add('is-error'); input.focus(); }
 }
 
+// Extra time card: only owners, managers and the Admin get a team list (the server answers 403 to others).
+const cairoTime = (d) => new Date(d).toLocaleTimeString(lang() === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
+const teamCard = (team) => html`<section class="sx-card sx-set-card" data-team><h2>${tr('xt.title')}</h2><p class="hint">${tr('xt.hint')}</p>
+  ${team.length ? team.map((m) => html`<form class="auth-form" data-extra="${m.username}" novalidate>
+    <p><strong>${m.name}</strong> <span class="hint">${tr('lvl.' + m.level)}${m.workHours ? ` · ${m.workHours.from}–${m.workHours.to}` : ` · ${tr('xt.anyTime')}`}</span></p>
+    ${m.extraUntil ? html`<p class="form-msg is-ok">${tr('xt.until').replace('{t}', cairoTime(m.extraUntil))}</p>` : ''}
+    <div class="form-grid"><div class="field"><label for="xt-${m.username}">${tr('xt.hours')}</label>
+      <select id="xt-${m.username}" name="hours" class="input">${[1, 2, 3, 4, 5, 6, 8, 10, 12].map((h) => html`<option value="${h}">${h}</option>`)}</select></div></div>
+    <button type="submit" class="btn btn--primary">${tr('xt.give')}</button>
+    ${m.extraUntil ? html`<button type="button" class="btn" data-extra-end>${tr('xt.end')}</button>` : ''}
+    <p class="form-msg" role="status" data-msg></p></form>`) : html`<p class="hint">${tr('xt.none')}</p>`}</section>`;
+
 export function mount(main) {
   const u = getUser();
-  let profile = null, builtIn = false, loadErr = '';
+  let profile = null, builtIn = false, loadErr = '', team = null;
   // the profile form stays locked until the saved details arrive, so nothing typed early is overwritten
   const off = () => (builtIn || !profile ? 'disabled' : '');
   const draw = (first, keepTyped) => {
@@ -45,6 +57,7 @@ export function mount(main) {
             <div class="field"><label for="spNew2">${tr('nx.acc.passwordAgain')}</label><input id="spNew2" name="newPassword2" type="password" autocomplete="new-password" required ${builtIn ? 'disabled' : ''}></div>
             <button type="submit" class="btn btn--primary" ${builtIn ? 'disabled' : ''}>${tr('settings.changePasswordBtn')}</button><p class="form-msg" role="status" data-msg></p>
           </form></section>
+        ${team ? teamCard(team) : ''}
       </div></div>`);
     typed.forEach(([id, v]) => { const i = id && main.querySelector('#' + id); if (i) i.value = v; });
     fillPhotos(main);
@@ -53,6 +66,12 @@ export function mount(main) {
   draw(true);
   api('/me/profile').then((p) => { profile = p; builtIn = !!p.builtIn; draw(false); })
     .catch((err) => { loadErr = err.message; draw(false, true); });   // say so, never show an empty form as if the details were gone
+  const loadTeam = () => api('/staff/team').then((t) => { team = t; draw(false, true); }).catch(() => {});   // 403 = not an owner or manager: no card
+  loadTeam();
+  const giveExtra = async (f, hours) => {
+    try { await api(`/staff/team/${encodeURIComponent(f.dataset.extra)}/extra`, { method: 'PUT', body: { hours } }); await loadTeam(); }
+    catch (err) { say(f, err.message, false); }
+  };
 
   const photoMsg = (text) => { const m = $('[data-photo-msg]', main); if (m) { m.className = 'form-msg is-error'; m.textContent = text; } };
   // only the photo is redrawn: details typed in the forms stay
@@ -60,6 +79,8 @@ export function mount(main) {
   const onClick = async (e) => {
     if (e.target.closest('[data-photo-pick]')) {
       try { if (await pickPhoto(u.username)) photoSaved(); } catch (x) { photoMsg(x.message); }
+    } else if (e.target.closest('[data-extra-end]')) {
+      giveExtra(e.target.closest('[data-extra]'), 0);
     } else if (e.target.closest('[data-photo-remove]')) {
       if (!confirm(tr('pf.removeConfirm'))) return;
       try { await removePhoto(u.username); photoSaved(); } catch (x) { photoMsg(x.message); }
@@ -67,6 +88,7 @@ export function mount(main) {
   };
   const onSubmit = async (e) => {
     const f = e.target; e.preventDefault();
+    if (f.matches('[data-extra]')) return giveExtra(f, Number(f.elements.hours.value));
     const v = Object.fromEntries(new FormData(f));
     const btn = $('button[type="submit"]', f);
     try {

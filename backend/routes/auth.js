@@ -136,7 +136,7 @@ router.post('/signup', async (req, res) => {
   }
 });
 
-const { isWorkingNow, offHoursMessage } = require('../lib/workHours');
+const { onDuty, offHoursMessage } = require('../lib/workHours');
 
 // POST /api/auth/login
 router.post('/login', async (req, res) => {
@@ -197,7 +197,7 @@ router.post('/login', async (req, res) => {
     }
     // Employees can log in only inside the working hours the Admin set for them.
     const wh = user.role !== 'client' && user.workHours && user.workHours.from ? user.workHours : null;
-    if (wh && !isWorkingNow(wh)) {
+    if (wh && !onDuty(wh, user.extraUntil)) {
       audit(req, 'login.offHours', { by: '', target: user.username, detail: `${wh.from}-${wh.to}` });
       return res.status(403).json({ error: offHoursMessage(wh), offHours: true, workHours: wh });
     }

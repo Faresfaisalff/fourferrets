@@ -134,6 +134,7 @@
 .cw-row-acts{white-space:nowrap; text-align:end;}
 .cw-row-acts .icon-btn{width:36px; height:36px;}
 .cw-form{display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:var(--s3); padding:var(--s4); margin-block:var(--s3); background:var(--surface); border:1px solid var(--line); border-radius:var(--r-md);}
+.cw-form .field[hidden], .cw-form .hint[hidden]{display:none;}
 .cw-form.is-danger{border-color:rgba(163,31,46,.4); background:#fdf3f2;}
 .cw-wide{grid-column:1 / -1;}
 .cw-money{display:flex; align-items:center; gap:var(--s2);}

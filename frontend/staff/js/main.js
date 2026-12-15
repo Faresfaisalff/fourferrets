@@ -81,6 +81,7 @@ async function start() {
     ['/inbox', page('inbox', () => import('./pages/inbox.js'))], ['/inbox/:sub', page('inbox', () => import('./pages/inbox.js'))],
     ['/hajj', page('hajj', () => import('./pages/hajj.js'))], ['/hajj/:sub', page('hajj', () => import('./pages/hajj.js'))],
     ['/reports', page('reports', () => import('./pages/reports.js'))],
+    ['/collection', page('collection', () => import('./pages/collection.js'))],
     ['/offers', page('offers', () => import('./pages/offers.js'))],
     ['/staff', page('staff', () => import('./pages/staff.js'))], ['/staff/:sub', page('staff', () => import('./pages/staff.js'))],
     ['/guide', page('guide', () => import('./pages/guide.js'))]

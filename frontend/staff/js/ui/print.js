@@ -32,7 +32,7 @@ async function printSheet(s) {
   const imgs = [...s.querySelectorAll('img')].filter((i) => !i.complete);
   await Promise.all([printFont(), imgs.length ? Promise.race([Promise.all(imgs.map((i) => new Promise((ok) => { i.onload = i.onerror = ok; }))), new Promise((ok) => setTimeout(ok, 3000))]) : null]);
   document.body.classList.add('is-printing');
-  const done = () => { document.body.classList.remove('is-printing'); s.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  const done = () => { document.body.classList.remove('is-printing'); s.innerHTML = ''; s.removeAttribute('dir'); s.removeAttribute('lang'); window.removeEventListener('afterprint', done); };
   // Inside the phone app the app browser ignores window.print(): Android's own print screen is used instead
   // (app/android/.../PrintPlugin.java). It answers when the person printed or cancelled.
   const native = IS_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FFPrint;
@@ -44,10 +44,24 @@ async function printSheet(s) {
   window.print();
 }
 
-/** One receipt page: who paid, for what, how much, how, and who received it. */
-export function printReceipt(r) {
-  const line = (label, value) => (value ? html`<tr><th>${label}</th><td>${value}</td></tr>` : '');
+/* global LANG */
+/** Run fn with the texts, numbers and dates in Arabic, then go back to the page's language. */
+function inArabic(fn) {
+  const was = LANG;
+  LANG = 'ar'; // eslint-disable-line no-global-assign
+  try { return fn(); } finally { LANG = was; } // eslint-disable-line no-global-assign
+}
+
+/** One receipt page: who paid, for what, how much, how, and who received it. Always in Arabic (owner's rule):
+    pass a function that builds the details, so their texts are made in Arabic too. */
+export function printReceipt(details) {
   const s = sheet();
+  inArabic(() => drawReceipt(s, details()));
+  s.dir = 'rtl'; s.lang = 'ar';
+  return printSheet(s);
+}
+function drawReceipt(s, r) {
+  const line = (label, value) => (value ? html`<tr><th>${label}</th><td>${value}</td></tr>` : '');
   render(s, html`<div class="rc">
     <header class="pr-head">${brand(tr('rc.title'))}
       <div class="pr-ids"><div>${tr('pay.receipt')}: <b>${r.receiptNo || '—'}</b></div><div>${tr('pay.date')}: <b>${date(r.date)}</b></div></div></header>
@@ -63,6 +77,22 @@ export function printReceipt(r) {
     </table>
     <div class="rc-sign"><span>${tr('rc.signReceiver')}</span><span>${tr('rc.signClient')}</span></div>
     <div class="pr-foot">${printedOn()}</div></div>`);
+}
+
+/** A collector's collection sheet (كشف تحصيل), like the paper book: always in Arabic. */
+export function printCollectionSheet(sh) {
+  const s = sheet();
+  inArabic(() => render(s, html`<div class="cs">
+    <header class="pr-head">${brand(tr('cs.dept'))}<div class="cs-no">${String(sh.no).padStart(5, '0')}</div></header>
+    <h1 class="cs-title">${tr('cs.paper')}</h1>
+    <div class="cs-meta"><span>${tr('cs.collector')}: <b><bdi>${sh.collectorName || sh.collector}</bdi></b></span><span>${tr('cs.day')}: <b>${date(sh.day)}</b></span></div>
+    <table class="pr-grid cs-grid"><thead><tr><th>${tr('cs.n')}</th><th>${tr('cs.clientNo')}</th><th>${tr('cs.clientName')}</th><th>${tr('cs.amount')}</th><th>${tr('cs.dueDate')}</th><th>${tr('pay.receipt')}</th></tr></thead>
+      <tbody>${sh.items.map((i, k) => html`<tr><td>${n0(k + 1)}</td><td dir="ltr">${i.contractNo}</td><td><bdi>${i.clientName || '—'}</bdi></td><td class="pr-num">${money(i.amount)}</td>
+        <td>${i.dues && i.dues.length ? i.dues.map((d) => date(d.dueDate)).join('، ') : tr('cpay.k.' + i.kind)}</td>
+        <td><span dir="ltr">${i.receiptNo || '—'}</span>${i.manual ? html` <small>(${tr('cs.manual')})</small>` : ''}</td></tr>`)}</tbody></table>
+    <div class="cs-foot"><span>${tr('cs.total')}: <b>${money(sh.total)}</b></span><span>${tr('cs.sign')}: ............................</span></div>
+    <div class="pr-foot">${printedOn()}</div></div>`));
+  s.dir = 'rtl'; s.lang = 'ar';
   return printSheet(s);
 }
 

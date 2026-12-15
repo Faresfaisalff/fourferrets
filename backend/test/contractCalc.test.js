@@ -44,3 +44,29 @@ test('payments entered on the website are added to the imported ones', () => {
   assert.equal(c.depositCollected, 4500);
   assert.equal(c.totalPaid, 6500);
 });
+
+test('upgrade: the extra is owed apart from the installments, and blocks "paid" until settled', () => {
+  const up = { ...base, installmentsCollected: 6000, upgrades: [{ type: 'upgrade', diff: 2000 }], payments: [{ kind: 'upgrade', amount: 500, date: '2026-02-01' }] };
+  const c = computeContract(up, '2026-08-01');
+  assert.equal(c.installmentsBalance, 0);
+  assert.equal(c.upgradeBalance, 1500);
+  assert.equal(c.totalPaid, 4000 + 6000 + 500);
+  assert.equal(c.status, 'active');                      // still owes the upgrade
+  const settled = computeContract({ ...up, payments: [...up.payments, { kind: 'upgrade', amount: 1500, date: '2026-03-01' }] }, '2026-08-01');
+  assert.equal(settled.upgradeBalance, 0);
+  assert.equal(settled.status, 'paid');
+});
+
+test('downgrade: the lower price comes off the installments; past the debt it is a refund', () => {
+  const half = computeContract({ ...base, installmentsCollected: 1000, upgrades: [{ type: 'downgrade', diff: -2000 }] }, '2026-08-01');
+  assert.equal(half.downgradeCredit, 2000);
+  assert.equal(half.installmentsBalance, 6000 - 1000 - 2000);
+  assert.equal(half.refundDue, 0);
+  assert.equal(half.schedule.filter((r) => r.state === 'paid').length, 3);   // the credit pays installments in order
+  const over = computeContract({ ...base, installmentsCollected: 5000, upgrades: [{ type: 'downgrade', diff: -3000 }] }, '2026-08-01');
+  assert.equal(over.refundDue, 2000);
+  // A downgrade after an unpaid upgrade first cancels what the upgrade added.
+  const both = computeContract({ ...base, upgrades: [{ type: 'upgrade', diff: 1000 }, { type: 'downgrade', diff: -600 }] }, '2026-08-01');
+  assert.equal(both.upgradeBalance, 400);
+  assert.equal(both.downgradeCredit, 0);
+});

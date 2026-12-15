@@ -160,8 +160,8 @@ export function mount(main) {
     const all = t.closest('[data-hj-all]'); if (all) { all.closest('form').amount.value = all.dataset.hjAll; return; }
     const rc = t.closest('[data-hj-rc]');
     if (rc) { const a = appOf(rc), p = (a.payments || []).find((x) => x._id === rc.dataset.hjRc);
-      if (p) printReceipt({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: a.applicants[0] && a.applicants[0].name, contractNo: a.contractNo,
-        forWhat: `${tr('rc.forHajj')} ${a.seasonYear || ''} — ${a.appNo}${sep()}${pkgName(a.packageName)}`, remaining: a.remaining }); return; }
+      if (p) printReceipt(() => ({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: a.applicants[0] && a.applicants[0].name, contractNo: a.contractNo,
+        forWhat: `${tr('rc.forHajj')} ${a.seasonYear || ''} — ${a.appNo}${sep()}${pkgName(a.packageName)}`, remaining: a.remaining })); return; }
     const pd = t.closest('[data-hj-pdel]');
     if (pd) { const a = appOf(pd); if (!(await confirmBox({ title: tr('pay.delete'), text: tr('pay.deleteConfirm'), danger: true, ok: tr('pay.delete') }))) return;
       await busy(pd, async () => { try { await api(`/hajj/applications/${encodeURIComponent(a._id)}/payments/${encodeURIComponent(pd.dataset.hjPdel)}`, { method: 'DELETE' }); load(); } catch (x) { toast(errorText(x), 'error'); } }); }
