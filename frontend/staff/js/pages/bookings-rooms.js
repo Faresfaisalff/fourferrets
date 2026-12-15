@@ -21,7 +21,7 @@ export function mountRooms(box) {
 
   async function loadTrips() {
     let trips = [];
-    try { trips = await api('/schedule'); } catch (e) { trips = []; }
+    try { trips = await api('/schedule?staff=1'); } catch (e) { trips = []; }
     trips.sort((a, b) => a.start.localeCompare(b.start));
     s.trips = trips;
     if (!trips.some((x) => x._id === s.trip)) s.trip = trips[0] ? trips[0]._id : '';

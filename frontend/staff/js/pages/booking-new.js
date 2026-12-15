@@ -221,7 +221,7 @@ export function mount(main, { query }) {
   render($('[data-contract]', main), html`<div class="sx-sk"><div class="sx-sk-row"><span class="sk" style="width:50%"></span></div></div>`);
   (async () => {
     try {
-      const [trips] = await Promise.all([api('/schedule'), loadCatalog().then((c) => { catalog = c; }), loadLists()]);
+      const [trips] = await Promise.all([api('/schedule?staff=1'), loadCatalog().then((c) => { catalog = c; }), loadLists()]);
       const t0 = new Date().toLocaleDateString('en-CA');
       s.trips = (trips || []).filter((t) => t.start >= t0).sort((a, b) => a.start.localeCompare(b.start));
     } catch (e) { render(main, html`<div class="sx-page"><div class="sx-empty is-error">${icon('alert')}<p>${errorText(e)}</p></div></div>`); return; }

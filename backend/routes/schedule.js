@@ -15,13 +15,23 @@ const view = (s) => {
   return { ...o, tripNights: Schedule.tripNights(o) }; // hotels are chosen on each booking, not on the trip
 };
 
+// The public list leaves out the office-only facts: price, flight, airline, trip number, hotel surcharges.
+const publicView = (s) => {
+  const { price, flight, airline, tripNo, ...o } = view(s);
+  const city = (c) => (c ? { ...c, hotels: (c.hotels || []).map(({ extra, ...h }) => h) } : c);
+  return { ...o, makkah: city(o.makkah), madinah: city(o.madinah) };
+};
+// ?staff=1 (full trips) and ?all=1 (also departed trips) are for logged-in employees only.
+const staffList = (req, res, next) => (req.query.all === '1' || req.query.staff === '1'
+  ? requireAuth(req, res, () => (req.user.role === 'client' ? res.status(403).json({ error: 'You do not have permission to perform this action.' }) : next()))
+  : next());
+
 // GET /api/schedule - public, upcoming departures only (start date today or later).
-// ?all=1 also returns departed trips (used by the staff departures list).
-router.get('/', wrap(async (req, res) => {
+router.get('/', staffList, wrap(async (req, res) => {
   const today = new Date().toLocaleDateString('en-CA'); // "YYYY-MM-DD", same format as start
   const filter = req.query.all === '1' ? {} : { start: { $gte: today } };
   const schedule = await Schedule.find(filter).sort({ start: 1 }).lean();
-  res.json(schedule.map(view));
+  res.json(schedule.map(req.user ? view : publicView));
 }));
 
 /** The trip fields from the staff form. Returns { fields } or { error }. */

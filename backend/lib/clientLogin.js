@@ -1,7 +1,7 @@
 // Client logins made from a contract (one by one, by Customer Service):
 //  - username = the contract number; one account per client (contracts with the same national ID share it)
-//  - the starting password is "@" + the contract number (the owner's choice, so staff can tell it
-//    to the client without looking it up), e.g. contract 35482 → @35482
+//  - the starting password is random (tempPassword): staff read it on screen or print it for the client.
+//    (It used to be "@" + the contract number, which anyone who knew the number could guess.)
 //  - at the first login the client must choose their own username and password.
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
@@ -22,19 +22,8 @@ function tempPassword() {
   return chars.join('');
 }
 
-/** The starting password of a client login: "@" + the contract number its username was made from. */
-const startPassword = (contractNo) => '@' + String(contractNo).trim();
-
-/** The contract an account's username was made from (35482 or 35482-2 → contract 35482), else its first contract. */
-async function loginContractOf(username, fallbackNo) {
-  const linked = await Contract.find({ username }).select('contractNo').lean();
-  const base = String(username).replace(/-\d+$/, '');
-  const hit = linked.find((x) => String(x.contractNo).toLowerCase() === base) || linked.find((x) => String(x.contractNo).toLowerCase() === String(username));
-  if (hit) return hit.contractNo;
-  if (fallbackNo) return fallbackNo;
-  linked.sort((a, b) => String(a.contractNo).localeCompare(String(b.contractNo), 'en', { numeric: true }));
-  return linked[0] ? linked[0].contractNo : username;
-}
+/** A new starting password for a client login: random, never made from the contract. */
+const startPassword = () => tempPassword();
 
 const idKey = (c) => String((c.client && c.client.idNumber) || '').replace(/\D/g, '');
 const reservedNames = () => [(process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase()];
@@ -78,7 +67,7 @@ async function createLogin(contractNo, byUsername) {
     }
   }
   const username = await freeUsername(c.contractNo);
-  const password = startPassword(c.contractNo);
+  const password = startPassword();
   const phone = ((c.client && c.client.phones) || [])[0] || '';
   await User.create({
     username, passwordHash: await bcrypt.hash(password, 10), role: 'client', isApproved: true,
@@ -101,7 +90,7 @@ async function resetLogin(contractNo, byUsername) {
   if (!c) return { status: 404, body: { error: 'Contract not found.' } };
   const user = c.username && await User.findOne({ username: c.username, role: 'client' });
   if (!user) return { status: 404, body: { error: 'This contract has no client login yet. Use "Create login".' } };
-  const password = startPassword(await loginContractOf(user.username, c.contractNo));
+  const password = startPassword();
   user.passwordHash = await bcrypt.hash(password, 10);
   user.mustChangeLogin = true;
   user.resetTokenHash = undefined; user.resetExpires = undefined;
@@ -177,13 +166,13 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
       const unlinked = list.filter((x) => x.username !== linked).map((x) => x.contractNo);
       if (unlinked.length) linkOps.push({ nos: unlinked, username: linked });
       if (resetUnused && userByName.get(linked).mustChangeLogin) {
-        row.password = startPassword(await loginContractOf(linked));
+        row.password = startPassword();
         resetOps.push({ username: linked, hash: await bcrypt.hash(row.password, BULK_COST) });
         row.note = 'new';
       } else row.note = userByName.get(linked).mustChangeLogin ? 'unused' : 'own';
     } else {
       row.username = free(first.contractNo);
-      row.password = startPassword(first.contractNo);
+      row.password = startPassword();
       row.note = 'new';
       newUsers.push({
         username: row.username, passwordHash: await bcrypt.hash(row.password, BULK_COST), role: 'client', isApproved: true,
@@ -227,4 +216,4 @@ function bulkExcel(rows) {
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
 }
 
-module.exports = { USERNAME_RE, tempPassword, startPassword, loginContractOf, createLogin, resetLogin, renameClient, bulkCreate, bulkExcel };
+module.exports = { USERNAME_RE, tempPassword, startPassword, createLogin, resetLogin, renameClient, bulkCreate, bulkExcel };

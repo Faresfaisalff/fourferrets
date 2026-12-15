@@ -270,7 +270,7 @@ function prices(box) {
     const my = ++s.seq;
     loading(box);
     try {
-      const [trips, cat] = await Promise.all([api('/schedule').catch(() => []), api('/reservations/extra-prices' + (s.trip ? '?trip=' + encodeURIComponent(s.trip) : ''))]);
+      const [trips, cat] = await Promise.all([api('/schedule?staff=1').catch(() => []), api('/reservations/extra-prices' + (s.trip ? '?trip=' + encodeURIComponent(s.trip) : ''))]);
       if (!s.alive || my !== s.seq) return undefined;
       s.trips = trips || [];
       if (s.trip && !s.trips.some((x) => x._id === s.trip)) { s.trip = ''; return load(); }

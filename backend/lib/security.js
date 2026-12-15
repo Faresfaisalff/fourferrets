@@ -94,8 +94,15 @@ function hasOperatorKey(v, depth = 0) {
 /** Refuse any request whose JSON body or address query carries a database command word. Forms never send
  *  one; a crafted request could otherwise turn "username = x" into "username is anything" in a lookup that
  *  forgot to insist on text (e.g. ?status[$ne]=x). */
+/** Text that looks like the server's own encrypted values ("enc:1:..."): stored as it is, it would be
+ *  decrypted and shown back, so copied ciphertext could be read. Forms never send it. */
+function hasCipherText(v, depth = 0) {
+  if (typeof v === 'string') return v.startsWith('enc:');
+  if (!v || typeof v !== 'object' || depth > 20) return false;
+  return Object.values(v).some((x) => hasCipherText(x, depth + 1));
+}
 function noOperatorKeys(req, res, next) {
-  if (hasOperatorKey(req.body) || hasOperatorKey(req.query)) return res.status(400).json({ error: 'The request is not valid.' });
+  if (hasOperatorKey(req.body) || hasOperatorKey(req.query) || hasCipherText(req.body)) return res.status(400).json({ error: 'The request is not valid.' });
   next();
 }
 

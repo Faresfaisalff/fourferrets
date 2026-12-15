@@ -36,6 +36,12 @@ test('an employee who may only link accounts does not get the contract details',
   expect(linked.phones).toBeUndefined();                                       // phones only with the client section
   expect(r.body.contract.purchasePrice).toBeUndefined();
   expect(r.body.contract.client.phones).toBeUndefined();
+  // Linking (again) answers with the same hidden sections, not the whole contract.
+  const l = await call(page, '/clients/' + db.CLIENT + '/contract', { method: 'PUT', body: { contractNo: db.CONTRACT } });
+  expect(l.ok, JSON.stringify(l)).toBe(true);
+  expect(l.body.purchasePrice).toBeUndefined();
+  expect((l.body.client || {}).phones).toBeUndefined();
+  expect((l.body.client || {}).idNumber).toBeUndefined();
 });
 
 test('trip seats must be a whole number from 0', async ({ page }) => {
@@ -74,4 +80,36 @@ test('a password-reset link works once, even when used twice at the same moment'
     return Promise.all([one('Zz!first-Pass9'), one('Zz!second-Pass9')]);
   }, token);
   expect(both.sort()).toEqual([200, 400]);
+});
+
+test('the public trip list leaves out office facts; the full list needs a staff login', async ({ request, page }) => {
+  const pub = await request.get('http://localhost:5000/api/schedule');
+  expect(pub.ok()).toBe(true);
+  for (const t of await pub.json()) {
+    for (const k of ['price', 'flight', 'airline', 'tripNo', 'extraPrices', 'guides']) expect(t).not.toHaveProperty(k);
+    for (const c of [t.makkah, t.madinah]) for (const h of (c && c.hotels) || []) expect(h).not.toHaveProperty('extra');
+  }
+  expect((await request.get('http://localhost:5000/api/schedule?all=1')).status()).toBe(401);
+  expect((await request.get('http://localhost:5000/api/schedule?staff=1')).status()).toBe(401);
+  await loginAs(page, db.CS);
+  await page.goto('/staff/');
+  expect((await call(page, '/schedule?staff=1')).ok).toBe(true);
+});
+
+test('a client gets no staff login names in the guide or their bookings', async ({ page }) => {
+  await loginAs(page, db.CLIENT);
+  await page.goto('/');
+  const guide = await call(page, '/guide');
+  expect(guide.ok).toBe(true);
+  for (const g of guide.body) { expect(g).not.toHaveProperty('updatedBy'); expect(g).not.toHaveProperty('createdBy'); }
+  const res = await call(page, '/me/reservations');
+  expect(res.ok).toBe(true);
+  for (const r of res.body) for (const k of ['approvedBy', 'createdBy', 'notes', 'extrasTotal', 'discountAmount']) expect(r).not.toHaveProperty(k);
+});
+
+test('alerts can only be sent to the browsers\' own push services', async ({ page }) => {
+  await loginAs(page, db.CLIENT);
+  await page.goto('/');
+  const sub = (endpoint) => call(page, '/push/subscribe', { method: 'POST', body: { subscription: { endpoint, keys: { p256dh: 'x', auth: 'y' } }, lang: 'en' } });
+  for (const bad of ['https://example.com/x', 'https://fcm.googleapis.com:8443/x', 'https://127.0.0.1/x', 'http://fcm.googleapis.com/x']) expect((await sub(bad)).status).toBe(400);
 });

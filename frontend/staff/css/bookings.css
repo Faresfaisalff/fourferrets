@@ -55,6 +55,9 @@
 .bk-new .sx-kicker a{color:var(--red);}
 .bk-form{display:grid; gap:var(--s4); padding-block-end:120px;}
 .bk-step{display:grid; gap:var(--s3); padding:var(--s4) var(--s5); background:var(--sx-card); border:1px solid var(--line); border-radius:var(--r-md);}
+/* min-width:0: grid boxes otherwise grow to their widest content, so many extras widened the whole page;
+   now the travellers table scrolls inside its own box */
+.bk-step, .bk-step > *{min-width:0;}
 .bk-step h2{display:flex; align-items:center; gap:var(--s2); font-size:var(--fs-md); font-weight:600;}
 .bk-num{width:28px; height:28px; border-radius:50%; display:inline-grid; place-items:center; background:var(--maroon); color:var(--cream); font-size:var(--fs-sm); font-weight:700;}
 .bk-search{border:1px solid var(--line-strong); border-radius:var(--r-md); background:#fff;}

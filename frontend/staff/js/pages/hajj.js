@@ -21,7 +21,7 @@ import { enterSection, enterItems, countNow, flash } from '../motion/staff-motio
 const pkgName = (p) => (p && (L(p.name || p) || (p.name ? p.name.en || p.name.ar : ''))) || '—';
 const age = (d) => (d ? Math.floor((Date.now() - new Date(d + 'T00:00:00')) / 31557600000) : '');
 const ST = { registered: 'is-gold', won: 'is-green', lost: 'is-grey', booked: 'is-blue', cancelled: 'is-red' };
-const badge = (s) => html`<span class="sx-tag ${ST[s] || 'is-gold'}">${tr('hj.st.' + s)}</span>`;
+const badge = (s, type) => html`<span class="sx-tag ${ST[s] || 'is-gold'}">${tr(type === 'direct' && s === 'registered' ? 'hj.st.waitConfirm' : 'hj.st.' + s)}</span>`;
 const kinds = (p) => (p.idType === 'passport' ? ['passport', 'photo'] : ['idFront', 'idBack', 'photo']);
 
 export function mount(main) {
@@ -73,7 +73,7 @@ export function mount(main) {
       ${d.rows.length ? html`<div class="hj-apps">${d.rows.map((a) => html`<article class="sx-card hj-app ${s.open === a._id ? 'is-open' : ''}" data-key="${a._id}">
           <button type="button" class="hj-app-head" data-hj-open="${a._id}" aria-expanded="${s.open === a._id}" aria-controls="hjd-${a._id}">
             <span class="sx-mono">${a.appNo}</span><b><bdi>${a.applicants[0] ? a.applicants[0].name : '—'}</bdi>${a.persons > 1 ? html` <span class="sx-muted">+${num(a.persons - 1)}</span>` : ''}</b>
-            <span>${tr(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct')}${sep()}${pkgName(a.packageName)}</span>${badge(a.status)}
+            <span>${tr(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct')}${sep()}${pkgName(a.packageName)}</span>${badge(a.status, a.type)}
             ${a.status !== 'cancelled' ? (a.docsMissing ? html`<span class="sx-tag is-gold">${plural('hj.papersMissing', a.docsMissing).replace('{n}', num(a.docsMissing))}</span>` : html`<span class="sx-tag is-green">${tr('hj.papersDone')}</span>`) : ''}
             <span class="hj-money">${money(a.paid)} / ${money(a.due)}</span><span class="sx-muted">${date(String(a.createdAt).slice(0, 10))}${sep()}${a.source === 'client' ? tr('hj.online') : '@' + (a.createdBy || '')}</span>
             ${icon('chevron', { cls: 'hj-chev' })}</button>
@@ -85,6 +85,7 @@ export function mount(main) {
   }
   function detail(a, d) {
     const acts = [];
+    if (d.canEdit && a.type === 'direct' && a.status === 'registered') acts.push(html`<button type="button" class="btn btn--primary" data-hj-act="confirm">${tr('hj.confirm')}</button>`);
     if (d.canEdit && a.type === 'lottery') {
       if (a.status === 'registered' || a.status === 'lost') acts.push(html`<button type="button" class="btn btn--primary" data-hj-act="won">${tr('hj.markWon')}</button>`);
       if (a.status === 'registered' || a.status === 'won') acts.push(html`<button type="button" class="btn btn--line" data-hj-act="lost">${tr('hj.markLost')}</button>`);
@@ -96,7 +97,7 @@ export function mount(main) {
     const canPay = d.canPay && a.status !== 'cancelled' && a.remaining > 0;
     return html`<div class="cw-scroll"><table class="cw-grid"><thead><tr><th>${tr('hj.fullName')}</th><th>${tr('hj.idNo')}</th><th>${tr('hj.age')}</th><th>${tr('hj.gender')}</th><th>${tr('hj.relation')}</th><th>${tr('hj.mobile')}</th><th>${tr('hj.papers')}</th></tr></thead>
       <tbody>${a.applicants.map((p, i) => html`<tr><td><bdi>${p.name}</bdi></td><td class="sx-mono" dir="ltr">${p.idNumber || ''}${p.idType === 'passport' ? html` <small>(${tr('hj.passport')})</small>` : ''}</td>
-        <td>${p.birthDate ? num(age(p.birthDate)) : '—'}</td><td>${p.gender ? tr('hj.' + p.gender) : '—'}</td><td>${tr('hj.rel.' + (p.relation || 'other'))}</td><td dir="ltr">${p.phone || '—'}</td>
+        <td>${p.birthDate ? num(age(p.birthDate)) : p.ageYears != null ? num(p.ageYears) : '—'}</td><td>${p.gender ? tr('hj.' + p.gender) : '—'}</td><td>${tr('hj.rel.' + (p.relation || 'other'))}</td><td dir="ltr">${p.phone || '—'}</td>
         <td><div class="hj-docs">${kinds(p).map((k) => { const doc = (a.documents || []).find((x) => x.person === i && x.kind === k);
           return html`<span class="hj-doc ${doc ? 'is-done' : ''}"><span>${doc ? '✓' : '○'} ${tr('hj.doc.' + k)}</span>
             ${doc && d.showIds ? html`<button type="button" class="btn btn--quiet" data-doc-view="${doc._id}">${tr('hj.view')}</button>` : ''}

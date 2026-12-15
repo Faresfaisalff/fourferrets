@@ -96,10 +96,17 @@ function cleanApplicants(raw) {
 }
 
 // "••••••••••1234"
+// Whole years from a "YYYY-MM-DD" birth date to today.
+function yearsOld(birthDate) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthDate || '');
+  if (!m) return null;
+  const now = new Date();
+  return now.getFullYear() - +m[1] - ((now.getMonth() + 1) * 100 + now.getDate() < +m[2] * 100 + +m[3] ? 1 : 0);
+}
 const mask = (id) => (id ? '•'.repeat(Math.max(0, id.length - 4)) + id.slice(-4) : '');
 
 // The uploaded papers without the stored file names.
-const docList = (a) => (a.documents || []).map((d) => ({ _id: d._id, person: d.person, kind: d.kind, mime: d.mime, size: d.size, uploadedAt: d.uploadedAt, uploadedBy: d.uploadedBy }));
+const docList = (a, staff = true) => (a.documents || []).map((d) => ({ _id: d._id, person: d.person, kind: d.kind, mime: d.mime, size: d.size, uploadedAt: d.uploadedAt, ...(staff ? { uploadedBy: d.uploadedBy } : {}) }));
 // Papers each person still needs: both sides of the national ID (or the passport) and a photo.
 function missingDocs(o) {
   const have = (i, k) => (o.documents || []).some((d) => d.person === i && d.kind === k);
@@ -118,9 +125,11 @@ function view(a, { showIds = true, staff = true, showPhones = !staff } = {}) {
   const due = r2(dueOf(o));
   const out = {
     ...o,
-    documents: docList(o),
+    documents: docList(o, staff),
     docsMissing: missingDocs(o),
-    applicants: (o.applicants || []).map((p) => ({ ...p, idNumber: showIds ? p.idNumber : mask(p.idNumber), phone: showPhones ? p.phone : '' })),
+    // Without the ID right, the birth date (part of a national ID) is sent as an age only.
+    applicants: (o.applicants || []).map(({ birthDate, ...p }) => ({ ...p, idNumber: showIds ? p.idNumber : mask(p.idNumber), phone: showPhones ? p.phone : '',
+      ...(showIds ? { birthDate } : { ageYears: yearsOld(birthDate) }) })),
     due, paid: r2(o.paid), remaining: r2(Math.max(0, due - (o.paid || 0)))
   };
   // ID fingerprints are only for lookups inside the server.
@@ -178,9 +187,13 @@ async function createApplication({ body, user, source, allowClosed, perms = {} }
   // The same person can only be on one application per season.
   const ids = applicants.map((a) => a.idNumber);
   const idFps = ids.map((x) => HajjApplication.fingerprintOf(x, 'digits')).filter(Boolean);
-  const dup = await HajjApplication.findOne({ seasonId: season._id, status: { $ne: 'cancelled' }, $or: [{ 'applicants.idNumber': { $in: ids } }, ...(idFps.length ? [{ 'applicants.idFp': { $in: idFps } }] : [])] }).select('appNo applicants.idNumber').lean();
+  const dup = await HajjApplication.findOne({ seasonId: season._id, status: { $ne: 'cancelled' }, $or: [{ 'applicants.idNumber': { $in: ids } }, ...(idFps.length ? [{ 'applicants.idFp': { $in: idFps } }] : [])] }).select('appNo username applicants.idNumber').lean();
   if (dup) {
     const which = dup.applicants.find((a) => ids.includes(a.idNumber));
+    // A client never learns about someone else's application: one general answer, staff sort it out.
+    if (source === 'client' && dup.username !== user.username) {
+      return { status: 409, body: { error: 'We could not register this ID number online. Please contact us and we will help you.', index: ids.indexOf(which.idNumber), field: 'idNumber' } };
+    }
     return { status: 409, body: { error: `ID number …${which.idNumber.slice(-4)} is already on application ${dup.appNo} this season.`, index: ids.indexOf(which.idNumber), field: 'idNumber' } };
   }
   let contractNo, contractUser;
@@ -203,7 +216,10 @@ async function createApplication({ body, user, source, allowClosed, perms = {} }
     }
   }
   const persons = applicants.length;
-  if (type === 'direct' && !(await takeSeats(season._id, pkg._id, persons))) {
+  // A client's own direct booking waits for staff to confirm it (places are taken then), so nobody can
+  // use up the places with unpaid bookings. Staff bookings take the places at once.
+  const holds = type === 'direct' && source === 'staff';
+  if (holds && !(await takeSeats(season._id, pkg._id, persons))) {
     return { status: 400, body: { error: `Not enough places left in "${pkg.name.en || pkg.name.ar}" (${pkg.seatsLeft} left).`, field: 'packageId' } };
   }
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -211,20 +227,20 @@ async function createApplication({ body, user, source, allowClosed, perms = {} }
       const app = await HajjApplication.create({
         appNo: await nextAppNo(),
         seasonId: season._id, seasonYear: season.year, type,
-        status: type === 'direct' ? 'booked' : 'registered',
+        status: holds ? 'booked' : 'registered',
         packageId: pkg._id, packageName: { en: pkg.name.en, ar: pkg.name.ar }, price: pkg.price || 0,
         fee: type === 'lottery' ? (season.lottery.fee || 0) : 0,
-        persons, seatsHeld: type === 'direct' ? persons : 0,
+        persons, seatsHeld: holds ? persons : 0,
         applicants, performedBefore: !!b.performedBefore, notes: text(b.notes, 500) || undefined,
         username,
         contractNo, source, createdBy: user.username
       });
       return { status: 201, body: app };
     } catch (e) {
-      if (e.code !== 11000) { if (type === 'direct') await giveSeats(season._id, pkg._id, persons); throw e; }
+      if (e.code !== 11000) { if (holds) await giveSeats(season._id, pkg._id, persons); throw e; }
     }
   }
-  if (type === 'direct') await giveSeats(season._id, pkg._id, persons);
+  if (holds) await giveSeats(season._id, pkg._id, persons);
   return { status: 409, body: { error: 'Please try again.' } };
 }
 
@@ -440,6 +456,16 @@ router.patch('/applications/:id', requireAuth, staffOnly, needHajj, wrap(async (
     if ((a.paid || 0) > 0) return res.status(400).json({ error: 'Payments were recorded on this application. The Admin must remove them first.' });
     if (!await cancelApp(a, req.user.username, reason || 'Cancelled by staff.')) return changed();
     hajjNotify(a, 'hajjCancelled', { reason });
+  } else if (action === 'confirm') {
+    // A client's direct booking: staff confirm it and the places are taken now.
+    if (a.type !== 'direct' || a.status !== 'registered') return res.status(400).json({ error: 'Only direct bookings waiting for confirmation can be confirmed.' });
+    const before = await moveApp(a, ['registered'], { status: 'booked', seatsHeld: a.persons, decidedBy: req.user.username, decidedAt: new Date() }, same);
+    if (!before) return changed();
+    const putBack = () => HajjApplication.updateOne({ _id: a._id, status: 'booked' }, { $set: { status: 'registered', seatsHeld: 0 }, $unset: { decidedBy: 1, decidedAt: 1 } });
+    let took;
+    try { took = await takeSeats(a.seasonId, a.packageId, a.persons); } catch (e) { await putBack(); throw e; }
+    if (!took) { await putBack(); return res.status(400).json({ error: 'Not enough places left in this package.' }); }
+    hajjNotify(a, 'hajjConfirmed');
   } else if (a.type !== 'lottery') {
     return res.status(400).json({ error: 'Only lottery entries can be marked won or not won.' });
   } else if (action === 'won') {
@@ -538,7 +564,7 @@ router.post('/applications/:id/payments', requireAuth, staffOnly, canPay, wrap(a
   const remaining = r2(due - (a.paid || 0));
   if (!(amount > 0)) return res.status(400).json({ error: 'Enter the amount paid.', field: 'amount' });
   if (date > today()) return res.status(400).json({ error: "The payment date can't be in the future.", field: 'date' });
-  if (remaining <= 0) return res.status(400).json({ error: due ? 'Already fully paid.' : 'Nothing to pay yet (the lottery has no fee).' });
+  if (remaining <= 0) return res.status(400).json({ error: due ? 'Already fully paid.' : (a.type === 'direct' ? 'Confirm the booking first.' : 'Nothing to pay yet (the lottery has no fee).') });
   if (amount > remaining) return res.status(400).json({ error: `Only ${remaining} EGP is left to pay.`, field: 'amount' });
   const usedBy = await receiptUsedBy(receiptNo);
   if (usedBy) return res.status(409).json({ error: `Receipt ${receiptNo} was already recorded (${usedBy}).`, field: 'receiptNo' });
@@ -619,7 +645,7 @@ router.post('/applications/:id/documents', requireAuth, (req, res, next) => {
   a.documents.push({ person, kind, file, mime: type.mime, size: req.file.size, originalName: text(req.file.originalname, 120), uploadedBy: req.user.username });
   await a.save();
   for (const d of old) fs.promises.unlink(path.join(dir, d.file)).catch(() => {});
-  res.status(201).json({ documents: docList(a) });
+  res.status(201).json({ documents: docList(a, req.user.role !== 'client') });
 }));
 
 // GET /api/hajj/applications/:id/documents/:docId → the file itself
@@ -644,7 +670,7 @@ router.delete('/applications/:id/documents/:docId', requireAuth, wrap(async (req
   a.documents = a.documents.filter((x) => String(x._id) !== req.params.docId);
   await a.save();
   fs.promises.unlink(path.join(DOC_DIR, String(a._id), path.basename(d.file))).catch(() => {});
-  res.json({ documents: docList(a) });
+  res.json({ documents: docList(a, req.user.role !== 'client') });
 }));
 
 module.exports = router;

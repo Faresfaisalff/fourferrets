@@ -19,3 +19,14 @@ test('a request carrying one is refused before any handler runs', () => {
   noOperatorKeys({ body: { name: 'Demo' }, query: { q: 'a' } }, res, () => { called = true; });
   assert.equal(called, true);
 });
+
+test('text that looks like stored encrypted data is refused', () => {
+  let status = 0, called = false;
+  const res = { status(s) { status = s; return { json() {} }; } };
+  noOperatorKeys({ body: { name: 'enc:1:AAAA' }, query: {} }, res, () => { called = true; });
+  assert.strictEqual(status, 400); assert.strictEqual(called, false);
+  noOperatorKeys({ body: { notes: ['ok', { a: 'enc:1:x' }] }, query: {} }, res, () => { called = true; });
+  assert.strictEqual(called, false);
+  noOperatorKeys({ body: { name: 'Mona encoded' }, query: {} }, res, () => { called = true; });
+  assert.strictEqual(called, true);
+});

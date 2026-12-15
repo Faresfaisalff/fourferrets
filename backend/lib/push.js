@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const webpush = require('web-push');
 const PushSubscription = require('../models/PushSubscription');
+const User = require('../models/User');
 const { contractPermsFor } = require('./permissions');
 
 const KEY_FILE = path.join(__dirname, '..', 'secrets', 'vapid.json');
@@ -33,12 +34,15 @@ const publicKey = () => vapidKeys().publicKey;
 async function sendToStaff(allowed, build) {
   vapidKeys();
   const subs = await PushSubscription.find().lean();
+  // A stopped employee's devices get nothing (their account may still have access settings).
+  const stopped = new Set((await User.find({ isApproved: false }).select('username').lean()).map((u) => u.username));
   let sent = 0;
   for (const s of subs) {
+    if (stopped.has(s.username)) continue;
     try {
       const perms = await contractPermsFor({ username: s.username, role: s.role });
       if (!allowed(perms)) continue;
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(build(s.lang || 'ar')), { TTL: 24 * 60 * 60, urgency: 'high' });
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(build(s.lang || 'ar')), { TTL: 24 * 60 * 60, urgency: 'high', timeout: 10000 });
       sent++;
     } catch (err) {
       // The device turned notifications off or the app was removed: forget it.
@@ -69,7 +73,7 @@ async function sendToUsers(usernames, build, filter = {}) {
   let sent = 0;
   for (const s of subs) {
     try {
-      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(build(s.lang || 'ar')), { TTL: 3 * 24 * 60 * 60, urgency: 'high' });
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(build(s.lang || 'ar')), { TTL: 3 * 24 * 60 * 60, urgency: 'high', timeout: 10000 });
       sent++;
     } catch (err) {
       if (err && (err.statusCode === 404 || err.statusCode === 410)) await PushSubscription.deleteOne({ _id: s._id });
@@ -98,6 +102,7 @@ const CLIENT_MSG = {
   linked: (d, lang) => ({ title: lang === 'en' ? 'Contract added to your account' : 'تمت إضافة عقد إلى حسابك', body: lang === 'en' ? `Contract ${d.contractNo}` : `العقد ${d.contractNo}`, url: './#my-contract' }),
   tripAdded: (d, lang) => ({ title: lang === 'en' ? 'New trip in My Trips' : 'رحلة جديدة في رحلاتي', body: trip(d, lang), url: './#my-trips' }),
   hajjRegistered: (d, lang) => ({ title: lang === 'en' ? 'Your Hajj application is registered' : 'تم تسجيل طلب الحج', body: L(d.season, lang), url: './#my-hajj' }),
+  hajjConfirmed: (d, lang) => ({ title: lang === 'en' ? 'Your Hajj booking is confirmed ✓' : 'تم تأكيد حجز الحج ✓', body: L(d.season, lang), url: './#my-hajj' }),
   hajjWon: (d, lang) => ({ title: lang === 'en' ? 'Congratulations! You won the Hajj lottery 🎉' : 'مبروك! تم اختيارك في قرعة الحج 🎉', body: L(d.season, lang), url: './#my-hajj' }),
   hajjLost: (d, lang) => ({ title: lang === 'en' ? 'Hajj lottery result' : 'نتيجة قرعة الحج', body: lang === 'en' ? 'You were not chosen this time.' : 'لم يتم اختيارك هذه المرة.', url: './#my-hajj' }),
   hajjCancelled: (d, lang) => ({ title: lang === 'en' ? 'Your Hajj application was cancelled' : 'تم إلغاء طلب الحج', body: L(d.season, lang) + withReason(d, lang), url: './#my-hajj' }),
@@ -153,7 +158,7 @@ async function sendTest(username) {
         title: s.lang === 'en' ? 'Four Ferrets' : 'Four Ferrets',
         body: s.lang === 'en' ? 'Notifications are working on this device ✓' : 'الإشعارات تعمل على هذا الجهاز ✓',
         tag: 'test', url: './'
-      }), { TTL: 600 });
+      }), { TTL: 600, timeout: 10000 });
       sent++;
     } catch (err) {
       if (err && (err.statusCode === 404 || err.statusCode === 410)) await PushSubscription.deleteOne({ _id: s._id });

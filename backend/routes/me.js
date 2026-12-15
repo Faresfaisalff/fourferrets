@@ -19,15 +19,37 @@ const str = (v, max = 500) => (typeof v === 'string' ? v.trim().slice(0, max) : 
 // The one password rule for every account (lib/passwordRule.js).
 const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule');
 
+// The current-password check (password change, account delete): 5 wrong tries per account,
+// then 15 minutes' wait, so a stolen login can't be used to guess the password.
+const pwFails = new Map(); // username → { n, until }
+async function currentPasswordOk(user, typed) {
+  const f = pwFails.get(user.username) || { n: 0, until: 0 };
+  if (f.until > Date.now()) return 'locked';
+  if (await bcrypt.compare(String(typed || ''), user.passwordHash)) { pwFails.delete(user.username); return true; }
+  f.n += 1;
+  if (f.n >= 5) { f.n = 0; f.until = Date.now() + 15 * 60 * 1000; }
+  pwFails.set(user.username, f);
+  return false;
+}
+const LOCKED = { error: 'Too many wrong passwords. Please wait 15 minutes and try again.' };
+
 // Everything under /api/me requires *some* logged-in user; specific routes
 // below further restrict by role where needed (contract/trips = clients only).
 router.use(requireAuth);
+
+// A client still on the starting login (given by staff) can only choose their own login (/first-login).
+const loginChosen = wrap(async (req, res, next) => {
+  if (req.user.role !== 'client') return next();
+  const u = await User.findOne({ username: req.user.username }).select('mustChangeLogin').lean();
+  if (u && u.mustChangeLogin) return res.status(403).json({ error: 'Choose your own username and password first.', mustChangeLogin: true });
+  next();
+});
 
 /* ---------- my trip now (clients): status, timeline and tour guides of their trips ---------- */
 
 // GET /api/me/trip-now → the client's confirmed trips from 14 days before they start until 3 days after
 // they end: the trip's tour guides, the latest status and every update sent so far.
-router.get('/trip-now', requireRole('client'), wrap(async (req, res) => {
+router.get('/trip-now', requireRole('client'), loginChosen, wrap(async (req, res) => {
   const TripUpdate = require('../models/TripUpdate');
   const { statusLabel } = require('../lib/tripUpdates');
   const mine = await Contract.find({ username: req.user.username }).select('contractNo').lean();
@@ -55,12 +77,14 @@ router.get('/trip-now', requireRole('client'), wrap(async (req, res) => {
 // DELETE /api/me { password } - the client's login and website data are deleted: the account, chat,
 // notification devices, "My Trips" and contract requests. Contracts, bookings and Hajj applications are company records:
 // they stay, no longer tied to the deleted login.
-router.delete('/', requireRole('client'), wrap(async (req, res) => {
+router.delete('/', requireRole('client'), loginChosen, wrap(async (req, res) => {
   const password = req.body && req.body.password;
   if (typeof password !== 'string' || !password) return res.status(400).json({ error: 'Enter your password to confirm.' });
   const user = await User.findOne({ username: req.user.username, role: 'client' });
   if (!user) return res.status(404).json({ error: 'Account not found.' });
-  if (!(await bcrypt.compare(password, user.passwordHash))) return res.status(400).json({ error: 'The password is not correct.', field: 'password' });   // 400, not 401: 401 would log them out
+  const pw = await currentPasswordOk(user, password);
+  if (pw === 'locked') return res.status(429).json(LOCKED);
+  if (!pw) return res.status(400).json({ error: 'The password is not correct.', field: 'password' });   // 400, not 401: 401 would log them out
   const u = user.username;
   await Promise.all([
     Contract.updateMany({ username: u }, { $unset: { username: 1 } }),
@@ -115,12 +139,7 @@ router.post('/first-login', wrap(async (req, res) => {
 }));
 
 // Until a client chooses their own login, nothing else in their account can be used.
-router.use(wrap(async (req, res, next) => {
-  if (req.user.role !== 'client') return next();
-  const u = await User.findOne({ username: req.user.username }).select('mustChangeLogin').lean();
-  if (u && u.mustChangeLogin) return res.status(403).json({ error: 'Choose your own username and password first.', mustChangeLogin: true });
-  next();
-}));
+router.use(loginChosen);
 
 function isBuiltInAdmin(req) {
   const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
@@ -172,7 +191,8 @@ router.put('/password', wrap(async (req, res) => {
   const user = await User.findOne({ username: req.user.username });
   if (!user) return res.status(404).json({ error: 'Account not found.' });
 
-  const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+  const ok = await currentPasswordOk(user, currentPassword);
+  if (ok === 'locked') return res.status(429).json(LOCKED);
   if (!ok) return res.status(400).json({ error: 'Current password is incorrect.', field: 'currentPassword' });   // 400, not 401: 401 would log them out
 
   user.passwordHash = await bcrypt.hash(newPassword, 10);
@@ -271,7 +291,7 @@ router.get('/reservations', requireRole('client'), wrap(async (req, res) => {
   const myContracts = await Contract.find({ username: req.user.username }).distinct('contractNo');
   const reservations = await Reservation.find({
     $or: [{ username: req.user.username }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])]
-  }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
+  }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -approvedBy -approvedAt -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
   // Keep only each extra's name and icon (no prices).
   const namesOnly = (p) => {
     if (!p || typeof p !== 'object') return undefined;
@@ -289,9 +309,21 @@ router.get('/chat', requireRole('client'), wrap(async (req, res) => {
 }));
 
 // POST /api/me/chat - clients only: send a message to Customer Service
+// A client sends at most 20 chat messages a minute and 300 a day (stops one account flooding support).
+const chatSent = new Map(); // username → { min, minN, day, dayN }
+function chatAllowed(u) {
+  const now = Date.now(), c = chatSent.get(u) || { min: 0, minN: 0, day: 0, dayN: 0 };
+  if (now - c.min > 60000) { c.min = now; c.minN = 0; }
+  if (now - c.day > 86400000) { c.day = now; c.dayN = 0; }
+  if (c.minN >= 20 || c.dayN >= 300) return false;
+  c.minN++; c.dayN++; chatSent.set(u, c);
+  return true;
+}
+
 router.post('/chat', requireRole('client'), wrap(async (req, res) => {
   const text = str(req.body && req.body.text, 4000);
   if (!text) return res.status(400).json({ error: 'Message text is required.' });
+  if (!chatAllowed(req.user.username)) return res.status(429).json({ error: 'You are sending messages too fast. Please wait a minute.' });
 
   const message = await ChatMessage.create({
     clientUsername: req.user.username,

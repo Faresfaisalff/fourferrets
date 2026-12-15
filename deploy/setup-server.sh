@@ -20,6 +20,9 @@ ufw --force enable
 
 echo "== server login: keys only, no root password login"
 sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/; s/^#\?PermitRootLogin .*/PermitRootLogin prohibit-password/' /etc/ssh/sshd_config
+# Newer Ubuntu reads sshd_config.d/ first and the first value wins, so set it there too (00- sorts first).
+mkdir -p /etc/ssh/sshd_config.d
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin prohibit-password\n' > /etc/ssh/sshd_config.d/00-four-ferrets.conf
 systemctl restart ssh || systemctl restart sshd
 systemctl enable --now fail2ban
 

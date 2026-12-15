@@ -172,7 +172,7 @@ function mineView(mine, seasons) {
     ${mine.length ? html`<div style="display:grid; gap:20px">${mine.map((a) => html`<section class="panel booking">
       <div class="booking-head"><div><h2>${tr(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct')}${sep()}${num(a.seasonYear || '')}</h2>
         <p class="hint"><span class="ltr">${a.appNo}</span>${sep()}${pkgName(a.packageName)}${sep()}${num(a.persons)}</p></div>
-        <span class="badge ${STATUS_CLS[a.status] || ''}">${tr('hj.st.' + a.status)}</span></div>
+        <span class="badge ${STATUS_CLS[a.status] || ''}">${tr(a.type === 'direct' && a.status === 'registered' ? 'hj.st.waitConfirm' : 'hj.st.' + a.status)}</span></div>
       ${a.status !== 'cancelled' ? html`<p class="hint">${a.docsMissing ? count('hj.papersMissing', a.docsMissing) : tr('hj.papersDone')}</p>
         <div class="travellers">${(a.applicants || []).map((p, i) => html`<div class="traveller"><b dir="auto">${p.name}</b>
           <div class="papers">${kinds(p).map((k) => {

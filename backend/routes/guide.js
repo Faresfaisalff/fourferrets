@@ -28,7 +28,8 @@ const MAP_ERR = 'The map link must be a Google Maps link (https://maps.app.goo.g
 router.get('/', requireAuth, wrap(async (req, res) => {
   let all = false;
   if (req.query.all === '1') { const p = await contractPermsFor(req.user); all = !!(p.admin || p.schedule || p.tripUpdates); }
-  res.json(await GuidePlace.find(all ? {} : { hidden: { $ne: true } }).sort({ order: 1, createdAt: 1 }).lean());
+  // Who last edited a place is for staff only.
+  res.json(await GuidePlace.find(all ? {} : { hidden: { $ne: true } }).select(req.user.role === 'client' ? '-updatedBy -createdBy' : '').sort({ order: 1, createdAt: 1 }).lean());
 }));
 
 // One place from the form, checked. Returns { doc } or { error }.

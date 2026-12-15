@@ -10,10 +10,18 @@ const { planTotals, normalizePhone, isValidPhone } = require('./contractCalc');
 
 /* ---------------- reading ---------------- */
 
-function readRows(buffer) {
-  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false });
+// A file can claim a huge size while holding almost nothing: read at most 50,000 rows and 300 columns,
+// so one upload can't freeze the server.
+function firstSheet(buffer) {
+  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false, sheetRows: 50001 });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   if (!sheet) throw new Error('The file has no sheets.');
+  if (sheet['!ref'] && XLSX.utils.decode_range(sheet['!ref']).e.c >= 300) throw new Error('The file has too many columns (300 at most).');
+  return sheet;
+}
+
+function readRows(buffer) {
+  const sheet = firstSheet(buffer);
   // Header row 1; columns are matched by header name, so order doesn't matter.
   const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: true });
   return rows.map((r) => {
@@ -28,8 +36,7 @@ function readRows(buffer) {
  * and leading zeros exactly as shown), keeping only non-empty cells, in column order.
  */
 function readDisplayRows(buffer) {
-  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
+  const sheet = firstSheet(buffer);
   const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
   return rows.map((r) => Object.entries(r)
     .map(([h, v]) => ({ h: String(h).trim(), v: String(v) }))

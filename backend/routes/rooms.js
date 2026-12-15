@@ -335,6 +335,8 @@ router.delete('/:id/members/:contractNo', wrap(async (req, res) => {
     return res.status(409).json({ error: 'Payments were recorded on this booking. Ask the Admin to remove them first.' });
   }
   if (booking && booking.status !== 'rejected') {
+    // Removing someone cancels their booking: the same right as cancelling one in All bookings.
+    if (!req.perms.admin && !req.perms.bookings) return res.status(403).json({ error: 'Removing this client cancels their booking. Ask someone who can cancel bookings.' });
     await cancelBooking(booking, req.user.username, `Removed from shared room ${room.number}.`);
     require('../lib/push').notifyBookingDecision(booking, 'cancelled');
   }

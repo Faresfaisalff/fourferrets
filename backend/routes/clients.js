@@ -107,7 +107,9 @@ router.put('/:username/contract', canLink, wrap(async (req, res) => {
   contract.username = username;
   await contract.save();
   if (isNew) notify({ username }, 'linked', { id: contractNo, contractNo });
-  res.json(toStaffView(contract));
+  // Only the sections this employee may see (linking alone doesn't open the whole contract).
+  const perms = await contractPermsFor(req.user);
+  res.json(redactContract(toStaffView(contract), visibleSections(perms, req.user, contract)));
 }));
 
 // DELETE /api/clients/:username/contract/:contractNo - unlink a contract from this client.

@@ -47,6 +47,14 @@ function cleanRoomPlan(raw) {
 }
 
 /** How many rooms a booking takes: the most rooms it needs in either city (at least 1). */
+/** The usual rooms for these travellers (as the website shows): one room for up to 6 people, rooms of 4 above that; infants not counted. */
+function defaultRoomPlan(travelers) {
+  let n = travelers.filter((t) => t.age !== 'infant').length || 1;
+  const plan = [0, 0, 0, 0, 0, 0];
+  while (n > 0) { const take = n > 6 ? 4 : n; plan[take - 1]++; n -= take; }
+  return { makkah: plan, madinah: plan };
+}
+
 function roomsIn(plan) {
   const sum = (a) => (a || []).reduce((s, n) => s + (n || 0), 0);
   return Math.max(1, sum(plan && plan.makkah), sum(plan && (plan.madinah || plan.makkah)));
@@ -126,7 +134,8 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
   const prices = snapshotOf(withTripPrices(catalog, schedule));
   const fees = feesFor(travelers, prices, xNights);
   const nights = Schedule.tripNights(schedule);
-  const plan = cleanRoomPlan(roomPlan);
+  // A client's own booking: the server works out the rooms (they set how many nights are taken).
+  const plan = needsApproval ? defaultRoomPlan(travelers) : cleanRoomPlan(roomPlan);
   // Nights are per room: the contract's nights cover the whole family in one room; a second room
   // on the same trip uses the nights again. Gift guests have no nights to take from.
   const nightsCharged = c.gift ? 0 : nightsForRooms(schedule, plan);
@@ -238,16 +247,16 @@ async function confirmReservation(reservation) {
     ? ' Travellers: ' + reservation.travelers.map((x) => {
       const extras = extrasOf(x).map(label);
       return x.name + (x.age && x.age !== 'adult' ? ` [${x.age}]` : '') + (extras.length ? ` (${extras.join(', ')})` : '');
-    }).join('; ') + '.' + (reservation.extrasTotal ? ` Extras: ${reservation.extrasTotal} EGP.` : '')
-      + (reservation.discountAmount ? ` Discount: ${reservation.discountAmount} EGP (to pay ${reservation.extrasTotal - reservation.discountAmount} EGP).` : '')
+    }).join('; ') + '.'
     : '';
   // Add it to the client's trips only if the booking is tied to a website account. If that fails,
   // the booking goes back to waiting, so it is never confirmed without the client's trip.
+  // The client sees this note: no staff notes, fees, discounts or staff usernames (Customer Service tells the fees).
   if (reservation.username) await Trip.create({
     username: reservation.username,
     destination: reservation.destination,
     notes: reservation.createdBy
-      ? (reservation.createdBy === reservation.username ? `Booked by the client and approved${reservation.approvedBy ? ' by @' + reservation.approvedBy : ''}.` : `Booked by @${reservation.createdBy} for the client.`) + `${travelersText}${reservation.notes ? ' ' + reservation.notes : ''}`
+      ? (reservation.createdBy === reservation.username ? 'Booked by you and approved.' : 'Booked by our team for you.') + travelersText
       : 'Confirmed from a client website reservation.',
     start: reservation.start,
     end: reservation.end

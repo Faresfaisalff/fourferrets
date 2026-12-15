@@ -10,13 +10,15 @@ const { wrap } = require('../lib/http');
 
 // One visitor: 20 questions per 10 minutes. The whole site: AI_DAILY_MAX per day (the free quota).
 const perVisitor = rateLimit({ windowMs: 10 * 60 * 1000, max: 20, message: 'Too many questions. Please wait a few minutes, or contact us on WhatsApp.' });
+// And 30 a day, so one visitor can't use up the whole site's daily quota.
+const perVisitorDay = rateLimit({ windowMs: 24 * 60 * 60 * 1000, max: 30, message: 'You have asked many questions today. Please contact us on WhatsApp.' });
 // shortcut: kept in memory, so a server restart starts the day's count again. Fine for the one
 // server process this site runs; with several processes the free provider's own limit still applies.
 const day = { date: '', n: 0 };
 
 router.get('/', (req, res) => res.json({ on: assistant.enabled() }));
 
-router.post('/', perVisitor, wrap(async (req, res) => {
+router.post('/', perVisitor, perVisitorDay, wrap(async (req, res) => {
   if (!assistant.enabled()) return res.status(503).json({ error: 'The assistant is not available right now.' });
   const raw = req.body && req.body.messages;
   if (!Array.isArray(raw) || !raw.length) return res.status(400).json({ error: 'Write your question.' });
