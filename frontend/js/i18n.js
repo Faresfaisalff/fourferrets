@@ -225,7 +225,7 @@ const STRINGS = {
     'up.departed':'Trip left', 'up.never':'No payment yet', 'up.more':'Showing {n} of {t}. Search or pick a trip to narrow it down.', 'pay.add':'Record a payment', 'pay.due':'Should be paid', 'pay.paid':'Paid', 'pay.remaining':'Remaining',
     'pay.fullyPaid':'Extras fully paid', 'pay.date':'Date paid', 'pay.amount':'Amount', 'pay.method':'Method', 'pay.note':'Note', 'pay.by':'Entered by',
     'pay.notePh':'Receipt no., who paid…', 'pay.save':'Save payment', 'pay.allLeft':'All that\'s left ({n})',
-    'pay.m.cash':'Cash', 'pay.m.card':'Card', 'pay.m.transfer':'Bank transfer', 'pay.m.other':'Other',
+    'pay.m.cash':'Cash', 'pay.m.card':'Card', 'pay.m.transfer':'Bank transfer', 'pay.m.other':'Other', 'pay.m.visa':'Visa', 'pay.m.instapay':'InstaPay', 'pay.m.vc':'Vodafone Cash (VC)',
     'pay.delete':'Delete this payment', 'pay.deleteConfirm':'Delete this payment? The remaining amount goes back up.',
     'da.x.payment':'Record payments on booking extras (what the client paid)', 'da.sum.x.payment':'Records payments', 'dr.pendingShort':'Discount requested',
     'dr.onExtras':'Discount on extras', 'dr.ask':'Request a discount', 'dr.value':'Discount', 'dr.reason':'Reason',
@@ -494,7 +494,7 @@ const STRINGS = {
     'up.departed':'الرحلة غادرت', 'up.never':'لا توجد دفعات بعد', 'up.more':'عرض {n} من {t}. ابحث أو اختر رحلة لتضييق النتائج.', 'pay.add':'تسجيل دفعة', 'pay.due':'المطلوب دفعه', 'pay.paid':'المدفوع', 'pay.remaining':'المتبقي',
     'pay.fullyPaid':'تم دفع الإضافات بالكامل', 'pay.date':'تاريخ الدفع', 'pay.amount':'المبلغ', 'pay.method':'طريقة الدفع', 'pay.note':'ملاحظة', 'pay.by':'سجّلها',
     'pay.notePh':'رقم الإيصال، من دفع…', 'pay.save':'حفظ الدفعة', 'pay.allLeft':'كل المتبقي ({n})',
-    'pay.m.cash':'نقدي', 'pay.m.card':'بطاقة', 'pay.m.transfer':'تحويل بنكي', 'pay.m.other':'أخرى',
+    'pay.m.cash':'نقدي', 'pay.m.card':'بطاقة', 'pay.m.transfer':'تحويل بنكي', 'pay.m.other':'أخرى', 'pay.m.visa':'فيزا', 'pay.m.instapay':'إنستاباي', 'pay.m.vc':'فودافون كاش',
     'pay.delete':'حذف هذه الدفعة', 'pay.deleteConfirm':'حذف هذه الدفعة؟ سيزيد المبلغ المتبقي.',
     'da.x.payment':'تسجيل مدفوعات إضافات الحجز (ما دفعه العميل)', 'da.sum.x.payment':'يسجل المدفوعات', 'dr.pendingShort':'تم طلب خصم',
     'dr.onExtras':'خصم على الإضافات', 'dr.ask':'طلب خصم', 'dr.value':'الخصم', 'dr.reason':'السبب',
@@ -988,7 +988,7 @@ Object.assign(STRINGS.en, {
   'cup.undo':'Undo the last change', 'cup.undoConfirm':'Undo the last upgrade or downgrade? The old hotel level, nights, years and price come back, and any money paid with it is removed.',
   'cup.balance':'Upgrade balance', 'cup.refund':'Refund due to the client', 'rc.upFor':'Contract upgrade: from {from} to {to}',
   'rc.title':'Payment receipt', 'rc.instPaid':'Installment paid', 'rc.extFor':'Contract extension: from {from} to {to}', 'rc.instDue':'No. {n}, due {d}', 'rc.print':'Print receipt', 'rc.from':'Received from', 'rc.for':'For', 'rc.left':'Still to pay', 'rc.by':'Received by',
-  'rc.signReceiver':'Received by (signature)', 'rc.signClient':'Client (signature)', 'rc.forExtras':'Trip extras', 'rc.forHajj':'Hajj',
+  'rc.signReceiver':'Received by (signature)', 'rc.signClient':'Client (signature)', 'rc.forExtras':'Trip extras', 'rc.forHajj':'Hajj', 'rc.partInst':'Part of an installment of the contract',
   'da.x.installments':'Record contract payments (deposit, installments) and extensions', 'da.sum.x.installments':'Records installments'
 });
 Object.assign(STRINGS.ar, {
@@ -1011,7 +1011,7 @@ Object.assign(STRINGS.ar, {
   'cup.undo':'إلغاء آخر تغيير', 'cup.undoConfirm':'إلغاء آخر ترقية أو تخفيض؟ يعود مستوى الفنادق والليالي والسنوات والسعر القديم، ويُحذف أي مبلغ دُفع معه.',
   'cup.balance':'متبقي الترقية', 'cup.refund':'مبلغ مستحق للعميل', 'rc.upFor':'ترقية العقد: من {from} إلى {to}',
   'rc.title':'إيصال استلام نقدية', 'rc.instPaid':'القسط المدفوع', 'rc.extFor':'تمديد العقد: من {from} إلى {to}', 'rc.instDue':'رقم {n}، المستحق في {d}', 'rc.print':'طباعة إيصال', 'rc.from':'استلمنا من', 'rc.for':'وذلك عن', 'rc.left':'المتبقي', 'rc.by':'المستلم',
-  'rc.signReceiver':'توقيع المستلم', 'rc.signClient':'توقيع العميل', 'rc.forExtras':'إضافات الرحلة', 'rc.forHajj':'الحج',
+  'rc.signReceiver':'توقيع المستلم', 'rc.signClient':'توقيع العميل', 'rc.forExtras':'إضافات الرحلة', 'rc.forHajj':'الحج', 'rc.partInst':'جزء من قسط في العقد',
   'da.x.installments':'تسجيل مدفوعات العقود (المقدم والأقساط) والتمديد', 'da.sum.x.installments':'يسجل الأقساط'
 });
 

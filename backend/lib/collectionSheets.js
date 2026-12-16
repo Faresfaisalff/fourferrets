@@ -10,38 +10,48 @@ async function nextSheetNo() {
   return s.value;
 }
 
-/** The collector's open sheet for today, made if there is none. */
-async function openSheet(user) {
+/** The collector's open sheet for today and this payment method, made if there is none. */
+async function openSheet(user, method) {
   const Sheet = sheetModel(), day = todayStr();
-  const found = await Sheet.findOne({ collector: user.username, day, open: true });
+  const found = await Sheet.findOne({ collector: user.username, day, method, open: true });
   if (found) return found;
   try {
-    return await Sheet.create({ no: await nextSheetNo(), collector: user.username, collectorName: user.name, day });
+    return await Sheet.create({ no: await nextSheetNo(), collector: user.username, collectorName: user.name, day, method });
   } catch (e) {
     // shortcut: two payments at the same moment: the other one made the sheet (its number is then skipped).
-    if (e.code === 11000) return Sheet.findOne({ collector: user.username, day, open: true });
+    if (e.code === 11000) return Sheet.findOne({ collector: user.username, day, method, open: true });
     throw e;
   }
 }
 
 /**
- * The installments (number and due date) a payment paid, from the contract's money before it
- * (computeContract of the contract without this payment).
+ * How a payment splits over the installments it pays, from the contract's money before it (computeContract
+ * of the contract without this payment): [{ amount, dues: [{ no, dueDate }] }], one part per installment.
+ * Money past the schedule (or a contract without one) stays one part with no dues.
  */
-function duesPaid(before, contract, amount) {
-  const rows = before.schedule || [];
-  let start = 0;
+function splitByDues(before, contract, amount) {
+  const r2 = (v) => Math.round(v * 100) / 100;
   const from = (Number(before.installmentsCollected) || 0) + (Number(before.pendingInstallments) || 0) + (Number(contract.discounts) || 0) + (Number(before.downgradeCredit) || 0);
   const to = from + (Number(amount) || 0);
-  return rows.filter((r) => { const s = start; start += Number(r.amount) || 0; return s < to - 0.005 && start > from + 0.005; })
-    .map((r) => ({ no: r.no, dueDate: r.dueDate }));
+  const out = [];
+  let start = 0;
+  for (const r of before.schedule || []) {
+    const s = start; start += Number(r.amount) || 0;
+    const part = Math.min(start, to) - Math.max(s, from);
+    if (part > 0.005) out.push({ amount: r2(part), dues: [{ no: r.no, dueDate: r.dueDate }] });
+  }
+  if (!out.length) return [{ amount: r2(amount), dues: [] }];
+  out[out.length - 1].amount = r2(amount - out.slice(0, -1).reduce((t, x) => t + x.amount, 0)); // rounding and any extra go on the last
+  return out;
 }
+/** The installments (number and due date) a payment paid. */
+const duesPaid = (before, contract, amount) => splitByDues(before, contract, amount).flatMap((x) => x.dues);
 
 /** Put one recorded payment on the recorder's sheet (a sheet printed meanwhile is skipped: a new one is used). */
 async function addToSheet(user, contractNo, p, dues) {
   const item = { paymentId: p._id, contractNo, kind: p.kind, amount: p.amount, date: p.date, receiptNo: p.receiptNo, manual: !!p.manualReceipt, dues: dues && dues.length ? dues : undefined };
   for (let i = 0; i < 3; i++) {
-    const sheet = await openSheet(user);
+    const sheet = await openSheet(user, p.method || 'cash');
     const done = await sheetModel().updateOne({ _id: sheet._id, open: true }, { $push: { items: item } });
     if (done.modifiedCount) return;
   }
@@ -62,4 +72,4 @@ async function dropFromSheets(paymentIds) {
   if (ids.length) await sheetModel().updateMany({ open: true, 'items.paymentId': { $in: ids } }, { $pull: { items: { paymentId: { $in: ids } } } });
 }
 
-module.exports = { addToSheet, dropFromSheets, duesPaid, settleSheet };
+module.exports = { addToSheet, dropFromSheets, duesPaid, splitByDues, settleSheet };

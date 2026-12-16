@@ -680,7 +680,7 @@ router.put('/:contractNo', wrap(async (req, res) => {
 }));
 
 /* ---------------- money received on the website (deposit, installments, extensions) ---------------- */
-const { addToSheet, dropFromSheets, duesPaid } = require('../lib/collectionSheets');
+const { addToSheet, dropFromSheets, duesPaid, splitByDues } = require('../lib/collectionSheets');
 // Every payment goes on the recorder's collection sheet; the payment itself is already saved either way.
 async function toSheet(req, contractNo, p, dues) {
   try { await addToSheet(req.user, contractNo, p, dues); } catch (e) {
@@ -727,23 +727,29 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   const manual = !!b.manualReceipt;
   if (manual && !receiptNo) return res.status(400).json({ error: 'Type the number of the paper receipt.', field: 'receiptNo' });
   const autoNo = kind === 'installment' && !manual;
-  let receipt = receiptNo;
-  if (autoNo) receipt = await nextInstallmentReceipt(date.slice(0, 4));
+  // An installment payment that covers several installments is saved as one payment (and receipt) per installment;
+  // a manual (paper) receipt stays one payment, since it has one paper number.
+  const parts = kind !== 'installment' ? [{ amount, dues: null }]
+    : autoNo ? splitByDues(comp, c, amount) : [{ amount, dues: duesPaid(comp, c, amount) }];
+  const receipts = [];
+  if (autoNo) for (let i = 0; i < parts.length; i++) receipts.push(await nextInstallmentReceipt(date.slice(0, 4)));
   else {
     const usedBy = await receiptUsedBy(receiptNo);
     if (usedBy) return res.status(409).json({ error: `Receipt ${receiptNo} was already recorded (${usedBy}).`, field: 'receiptNo' });
+    receipts.push(receiptNo);
   }
+  const method = await validPayMethod(b.method), note = String(b.note || '').trim().slice(0, 300) || undefined;
   const n = (c.payments || []).length;
   const updated = await Contract.findOneAndUpdate(
     { _id: c._id, $expr: { $eq: [{ $size: { $ifNull: ['$payments', []] } }, n] } }, // nobody added one meanwhile
-    { $push: { payments: { kind, amount, date, method: await validPayMethod(b.method), receiptNo: receipt || undefined, pending: kind === 'installment' || undefined, manualReceipt: manual || undefined, note: String(b.note || '').trim().slice(0, 300) || undefined, recordedBy: req.user.username } }, $set: { updatedBy: req.user.username } },
+    { $push: { payments: { $each: parts.map((x, i) => ({ kind, amount: x.amount, date, method, receiptNo: receipts[i] || undefined, pending: kind === 'installment' || undefined, manualReceipt: manual || undefined, note, recordedBy: req.user.username })) } }, $set: { updatedBy: req.user.username } },
     { new: true }
   );
   if (!updated) {
-    if (autoNo) await giveBackInstallmentReceipt(receipt); // no gap in the numbers
+    if (autoNo) for (const r of receipts.slice().reverse()) await giveBackInstallmentReceipt(r); // no gap in the numbers
     return res.status(409).json({ error: 'The contract changed meanwhile. Please try again.' });
   }
-  await toSheet(req, updated.contractNo, updated.payments[updated.payments.length - 1], kind === 'installment' ? duesPaid(comp, c, amount) : null);
+  for (let i = 0; i < parts.length; i++) await toSheet(req, updated.contractNo, updated.payments[n + i], parts[i].dues);
   notify({ contractNo: updated.contractNo }, 'payment', { id: updated.payments[updated.payments.length - 1]._id, amount, contractNo: updated.contractNo });
   res.status(201).json(contractReply(req, updated));
 }));

@@ -47,9 +47,9 @@ test('the receipt shows which installments a payment paid', async ({ page }) => 
     // 1000 was collected before (Excel); then website payments of 1000, 1500 and 500
     const payments = [{ _id: 'a', kind: 'installment', amount: 1000 }, { _id: 'b', kind: 'installment', amount: 1500 }, { _id: 'c', kind: 'installment', amount: 500 }];
     const c = { computed: { schedule, installmentsCollected: 4000 }, payments, discounts: 0 };
-    return payments.map((p) => installmentsPaidBy(c, p).map((r) => r.no).join(','));
+    return payments.map((p) => installmentsPaidBy(c, p).map((r) => r.no + (r.part ? 'p' : '')).join(','));
   });
-  expect(got).toEqual(['2', '3,4', '4']);
+  expect(got).toEqual(['2', '3,4p', '4p']);                                    // p = only part of that installment
 });
 
 test('an extension has its own receipt naming the old and new end dates', async ({ page }) => {

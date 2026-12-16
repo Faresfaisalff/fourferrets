@@ -6,6 +6,7 @@ import { tr, lang } from '../../../js/core/i18n.js';
 import { getUser, IS_NATIVE } from '../../../js/core/session.js';
 import { money, date, sep, rarr, arabicAmountWords } from '../../../js/core/format.js';
 import { bookingXInfo, travExtras, extrasMoney, loadCatalog } from '../core/booking-money.js';
+import { label } from '../../../js/core/lists.js';
 
 const LOGO = '../assets/logo.webp';
 const n0 = (n) => (n === null || n === undefined || n === '' || isNaN(n) ? '—' : Number(n).toLocaleString(lang() === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 1 }));
@@ -85,7 +86,7 @@ export function printCollectionSheet(sh) {
   const s = sheet();
   inArabic(() => render(s, html`<div class="cs">
     <header class="pr-head">${brand(tr('cs.dept'))}<div class="cs-no">${String(sh.no).padStart(5, '0')}</div></header>
-    <h1 class="cs-title">${tr('cs.paper')}</h1>
+    <h1 class="cs-title">${tr('cs.paper')} — ${label('payMethod', sh.method || 'cash')}</h1>
     <div class="cs-meta"><span>${tr('cs.collector')}: <b><bdi>${sh.collectorName || sh.collector}</bdi></b></span><span>${tr('cs.day')}: <b>${date(sh.day)}</b></span></div>
     <table class="pr-grid cs-grid"><thead><tr><th>${tr('cs.n')}</th><th>${tr('cs.clientNo')}</th><th>${tr('cs.clientName')}</th><th>${tr('cs.amount')}</th><th>${tr('cs.dueDate')}</th><th>${tr('pay.receipt')}</th></tr></thead>
       <tbody>${sh.items.map((i, k) => html`<tr><td>${n0(k + 1)}</td><td dir="ltr">${i.contractNo}</td><td><bdi>${i.clientName || '—'}</bdi></td><td class="pr-num">${money(i.amount)}</td>

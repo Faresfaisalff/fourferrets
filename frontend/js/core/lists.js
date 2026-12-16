@@ -13,7 +13,7 @@ const DEFAULTS = {
   hajjGender: { def: ['male', 'female'], key: (v) => 'hj.' + v },
   hajjRelation: { def: ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'], key: (v) => 'hj.rel.' + v },
   // contracts (staff dashboard): same lists and wording as the first dashboard (frontend/staff/js/app.js DD_INFO)
-  payMethod: { def: ['cash', 'card', 'transfer', 'other'], key: (v) => 'pay.m.' + v },
+  payMethod: { def: ['cash', 'visa', 'transfer', 'instapay', 'vc'], key: (v) => 'pay.m.' + v },
   clientType: { def: ['Contract', 'Individual'], key: (v) => 'ct.clientType.' + String(v).toLowerCase() },
   purchaseType: { def: ['installments', 'cash'], key: (v) => 'ct.type.' + v },
   installmentEvery: { def: [1, 3, 6, 12], text: (v) => count('ct.everyN', v) },

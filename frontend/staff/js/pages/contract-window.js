@@ -59,7 +59,9 @@ export function installmentsPaidBy(c, p) {
   const before = (Number(c.computed.installmentsCollected) || 0) - sum(counted) + (Number(c.discounts) || 0) + (Number(c.computed.downgradeCredit) || 0) + sum(web.slice(0, i));
   const after = before + (Number(p.amount) || 0);
   let start = 0;
-  return rows.filter((r) => { const s = start; start += Number(r.amount) || 0; return s < after - 0.005 && start > before + 0.005; });
+  // each row it touched, with part: true when it paid only part of that installment
+  return rows.map((r) => { const s = start; start += Number(r.amount) || 0; return { ...r, part: Math.min(start, after) - Math.max(s, before) < (Number(r.amount) || 0) - 0.005, hit: s < after - 0.005 && start > before + 0.005 }; })
+    .filter((r) => r.hit);
 }
 const whenOf = (iso) => (iso ? `${date(String(iso).slice(0, 10))} ${new Date(iso).toLocaleTimeString(lang() === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}` : '');
 
@@ -637,7 +639,7 @@ function wireOnce(el) {
     if (rc) {
       const p = (w.c.payments || []).find((x) => x._id === rc.dataset.receipt);
       if (p) printReceipt(() => ({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: w.c.client && w.c.client.name, contractNo: w.c.contractNo,
-        forWhat: receiptFor(w.c, p), remaining: p.kind === 'installment' ? ((w.c.computed || {}).installmentsBalance || 0) - ((w.c.computed || {}).pendingInstallments || 0) : p.kind === 'upgrade' ? (w.c.computed || {}).upgradeBalance : undefined,
+        forWhat: p.kind === 'installment' && installmentsPaidBy(w.c, p).some((r) => r.part) ? tr('rc.partInst') + (p.note ? ' — ' + p.note : '') : receiptFor(w.c, p), remaining: p.kind === 'installment' ? ((w.c.computed || {}).installmentsBalance || 0) - ((w.c.computed || {}).pendingInstallments || 0) : p.kind === 'upgrade' ? (w.c.computed || {}).upgradeBalance : undefined,
         installments: installmentsPaidBy(w.c, p).map((r) => tr('rc.instDue').replace('{n}', num(r.no)).replace('{d}', date(r.dueDate))).join(lang() === 'ar' ? '، ' : ', ') }));
       return;
     }

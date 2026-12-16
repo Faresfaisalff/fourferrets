@@ -12,6 +12,7 @@ import { printCollectionSheet } from '../ui/print.js';
 import { enterSection } from '../motion/staff-motion.js';
 import { can, isAdmin } from '../core/perms.js';
 import { confirmBox } from '../ui/dialog.js';
+import { loadLists, label } from '../../../js/core/lists.js';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const sheetNo = (n) => String(n).padStart(5, '0');
@@ -23,7 +24,7 @@ export function mount(main) {
   const mayEdit = () => isAdmin() || can('editSheets');
   const dueText = (i) => (i.dues && i.dues.length ? i.dues.map((d) => date(d.dueDate)).join(lang() === 'ar' ? '، ' : ', ') : tr('cpay.k.' + i.kind));
   const sheetCard = (sh) => html`<section class="sx-card cs-card" data-sheet="${sh._id}">
-    <h2 class="cw-h-row">${tr('cs.sheetNo').replace('{n}', sheetNo(sh.no))}
+    <h2 class="cw-h-row">${tr('cs.sheetNo').replace('{n}', sheetNo(sh.no))} <span class="sx-tag">${label('payMethod', sh.method || 'cash')}</span>
       ${sh.open ? html`<span class="sx-tag is-green">${tr('cs.open')}</span>` : html`<span class="sx-tag is-grey">${tr('cs.closed')}${sh.printCount > 1 ? ` · ${tr('cs.printedN').replace('{n}', sh.printCount)}` : ''}</span>`}</h2>
     <p class="cw-meta">${tr('cs.collector')}: <bdi>${sh.collectorName || sh.collector}</bdi></p>
     <div class="sx-table-wrap"><table class="sx-table"><caption class="sr-only">${tr('cs.sheetNo').replace('{n}', sheetNo(sh.no))}</caption>
@@ -51,7 +52,7 @@ export function mount(main) {
     const n = ++s.seq;
     try {
       const q = new URLSearchParams({ day: s.day, ...(s.collector ? { collector: s.collector } : {}) });
-      const d = await api('/collection-sheets?' + q);
+      const [d] = await Promise.all([api('/collection-sheets?' + q), loadLists()]);
       if (n === s.seq) { s.data = d; s.err = null; draw(); }
     } catch (x) { if (n === s.seq) { s.err = x; draw(); } }
   }

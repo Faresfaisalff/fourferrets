@@ -38,7 +38,8 @@ test('payments fill the day sheet, manual receipts last; printing closes it; it 
   expect(m.ok, m.error).toBe(true);
   const a = await pay({ amount: 1000 });
   expect(a.ok, a.error).toBe(true);
-  expect(a.body.payments.map((p) => p.receiptNo)).toEqual(['ZZTEST-PAPER-1', '1-1999']);
+  // 1,000 after the 300 covers the rest of installment 1 (700) and part of installment 2 (300): two receipts.
+  expect(a.body.payments.map((p) => [p.receiptNo, p.amount])).toEqual([['ZZTEST-PAPER-1', 300], ['1-1999', 700], ['2-1999', 300]]);
   // Installments wait as pending until the sheet is printed: not paid yet, but the receipt prints as usual.
   expect(a.body.computed.installmentsCollected).toBe(0);
   expect(a.body.computed.pendingInstallments).toBe(1300);
@@ -48,10 +49,11 @@ test('payments fill the day sheet, manual receipts last; printing closes it; it 
   const card = page.locator('[data-sheet]');
   await expect(card).toHaveCount(1);
   const rows = card.locator('tbody tr');
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText('1-1999');                           // system receipt first
-  await expect(rows.nth(1)).toContainText('ZZTEST-PAPER-1');                   // manual one last
-  await expect(rows.nth(1)).toContainText('manual');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('1-1999');                           // system receipts first
+  await expect(rows.nth(1)).toContainText('2-1999');
+  await expect(rows.nth(2)).toContainText('ZZTEST-PAPER-1');                   // manual one last
+  await expect(rows.nth(2)).toContainText('manual');
   await expect(card.locator('tfoot')).toContainText('1,300');
 
   // Print and close: Arabic paper, like the book.
@@ -67,7 +69,7 @@ test('payments fill the day sheet, manual receipts last; printing closes it; it 
   expect((await pay({ amount: 500 })).ok).toBe(true);
   await page.reload();
   await expect(card).toHaveCount(2);
-  await expect(card.nth(0).locator('tbody tr')).toHaveCount(2);
+  await expect(card.nth(0).locator('tbody tr')).toHaveCount(3);
   await expect(card.nth(1).locator('tbody tr')).toHaveCount(1);
   await expect(card.nth(1)).toContainText('Open');
 
@@ -76,7 +78,14 @@ test('payments fill the day sheet, manual receipts last; printing closes it; it 
   await card.nth(0).getByRole('button', { name: 'Print again' }).click();
   await expect(card.nth(0)).toContainText('printed 2 times');
   const sheets = await model('CollectionSheet').find({ collector: db.NOACCESS }).sort({ no: 1 }).lean();
-  expect(sheets.map((s) => [s.open, s.items.length, s.printCount])).toEqual([[false, 2, 2], [true, 1, 0]]);
+  expect(sheets.map((s) => [s.open, s.items.length, s.printCount])).toEqual([[false, 3, 2], [true, 1, 0]]);
+
+  // Another payment method goes on its own sheet for the day.
+  expect((await pay({ amount: 200, method: 'instapay' })).ok).toBe(true);
+  const all = await model('CollectionSheet').find({ collector: db.NOACCESS }).sort({ no: 1 }).lean();
+  expect(all.map((s) => [s.method, s.open, s.items.length])).toEqual([['cash', false, 3], ['cash', true, 1], ['instapay', true, 1]]);
+  await page.reload();
+  await expect(card.nth(2)).toContainText('InstaPay');
 });
 
 test('an employee who records no payments cannot open the sheets', async ({ page }) => {
@@ -90,13 +99,13 @@ test('"edit collection sheets" access: remove a payment, and it leaves the contr
   await page.waitForTimeout(16000);
   await loginAs(page, db.NOACCESS);
   await page.goto('/staff/#/collection');
-  const open = page.locator('[data-sheet]').filter({ hasText: 'Open' });
+  const open = page.locator('[data-sheet]').filter({ hasText: 'Open' }).filter({ hasText: 'Cash' });
   await expect(open.locator('tbody tr')).toHaveCount(1);
   await open.locator('[data-cs-remove]').click();
   await page.locator('form[data-confirm] button[type="submit"]').click();
   await expect(open.locator('tbody tr')).toHaveCount(0);
   const c = (await model('Contract').findOne({ contractNo: NO }).lean());
-  expect(c.payments.map((p) => p.amount)).toEqual([300, 1000]);                 // the 500 is gone from the contract
+  expect(c.payments.map((p) => p.amount)).toEqual([300, 700, 300, 200]);       // the 500 is gone from the contract
   // Without the access, removing is refused.
   await db.setAccess(db.NOACCESS, { read: true, installments: true, sections: ['payments'] });
   await page.waitForTimeout(16000);

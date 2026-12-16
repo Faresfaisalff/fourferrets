@@ -77,3 +77,11 @@ test('a pending installment (its collection sheet not printed yet) does not coun
   assert.equal(c.pendingInstallments, 1000);
   assert.equal(c.installmentsBalance, 5000);
 });
+
+test('a payment over several installments splits into one part per installment', () => {
+  const { splitByDues } = require('../lib/collectionSheets');
+  const c = { ...base, payments: [{ kind: 'installment', amount: 300 }] };
+  const before = computeContract(c, '2026-01-01');
+  const parts = splitByDues(before, c, 2000);
+  assert.deepEqual(parts.map((p) => [p.amount, p.dues.map((d) => d.no)]), [[700, [1]], [1000, [2]], [300, [3]]]);
+});

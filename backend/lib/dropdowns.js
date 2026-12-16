@@ -13,7 +13,10 @@ const Setting = require('../models/Setting');
  * An empty en/ar label = the site's default wording.
  */
 const DEFS = {
-  payMethod: { kind: 'coded', allowNew: true, builtIn: ['cash', 'card', 'transfer', 'other'] },
+  // card and other are retired (old payments keep them, but they are no longer offered)
+  payMethod: { kind: 'coded', allowNew: true, builtIn: ['cash', 'visa', 'transfer', 'instapay', 'vc', 'card', 'other'], retired: ['card', 'other'],
+    // options the Admin added earlier under these names are now built in: theirs are hidden (old payments keep them)
+    sameAs: ['instapay', 'insta pay', 'إنستاباي', 'انستاباي', 'vodafone cash', 'vc', 'فودافون كاش', 'visa', 'فيزا'] },
   clientType: { kind: 'coded', allowNew: true, builtIn: ['Contract', 'Individual'] },
   purchaseType: { kind: 'fixed', builtIn: ['installments', 'cash'] },
   installmentEvery: { kind: 'number', min: 1, max: 12, builtIn: [1, 3, 6, 12] },
@@ -46,13 +49,15 @@ async function saved() {
 // One list as shown: the saved one, or the built-in values; built-in values never go missing.
 function resolve(key, savedList) {
   const def = DEFS[key];
-  const base = def.builtIn.map((v) => ({ value: v, en: '', ar: '', hidden: false }));
+  const retired = def.retired || [];
+  const base = def.builtIn.map((v) => ({ value: v, en: '', ar: '', hidden: retired.includes(v) }));
   if (!Array.isArray(savedList)) return base.map((o) => ({ ...o, builtIn: true }));
   const out = savedList.map((o) => ({ value: o.value, en: o.en || '', ar: o.ar || '', hidden: !!o.hidden }));
   if (def.kind === 'coded' || def.kind === 'fixed') {
     for (const b of base) if (!out.some((o) => o.value === b.value)) out.push(b);
   }
-  return out.map((o) => ({ ...o, builtIn: def.builtIn.includes(o.value) }));
+  const same = (o) => !def.builtIn.includes(o.value) && (def.sameAs || []).some((n) => [o.en, o.ar].some((l) => String(l || '').trim().toLowerCase() === n));
+  return out.map((o) => ({ ...o, hidden: o.hidden || retired.includes(o.value) || same(o), builtIn: def.builtIn.includes(o.value) }));
 }
 
 async function getLists() {
@@ -125,7 +130,8 @@ async function payMethods() {
   return (await getLists()).payMethod.map((o) => o.value);
 }
 async function validPayMethod(m) {
-  return (await payMethods()).includes(m) ? m : 'cash';
+  const retired = DEFS.payMethod.retired;
+  return (await payMethods()).includes(m) && !retired.includes(m) ? m : 'cash';
 }
 
 module.exports = { DEFS, getLists, setList, resetList, payMethods, validPayMethod };
