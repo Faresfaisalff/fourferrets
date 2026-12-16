@@ -84,3 +84,55 @@ export function nights(n) {
   if (form === 'two') return 'ليلتان';
   return `${num(n)} ${form === 'few' ? 'ليالٍ' : 'ليلة'}`;
 }
+
+/**
+ * An amount in Arabic words, as written on payment orders: 5200 → "خمسة آلاف ومئتان جنيهًا لا غير".
+ * Piasters, if any, follow: 10.5 → "عشرة جنيهات وخمسون قرشًا لا غير". Up to 999,999,999.
+ */
+export function arabicAmountWords(amount) {
+  const ONES = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر',
+    'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+  const TENS = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+  const HUNDREDS = ['', 'مائة', 'مئتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+  const under1000 = (n) => {
+    const parts = [];
+    if (n >= 100) parts.push(HUNDREDS[Math.floor(n / 100)]);
+    const r = n % 100;
+    if (r >= 20) parts.push(r % 10 ? `${ONES[r % 10]} و${TENS[Math.floor(r / 10)]}` : TENS[Math.floor(r / 10)]);
+    else if (r) parts.push(ONES[r]);
+    return parts.join(' و');
+  };
+  // one, two, 3–10, 11+ of a scale word: ألف / ألفان / آلاف / ألفًا
+  const scale = (n, [one, two, few, many]) => {
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (n <= 10) return `${under1000(n)} ${few}`;
+    return `${under1000(n)} ${n % 100 >= 11 ? many : one}`;
+  };
+  const words = (n) => {
+    if (!n) return 'صفر';
+    const m = Math.floor(n / 1e6), th = Math.floor((n % 1e6) / 1000), rest = n % 1000;
+    const parts = [];
+    if (m) parts.push(scale(m, ['مليون', 'مليونان', 'ملايين', 'مليونًا']));
+    if (th) parts.push(scale(th, ['ألف', 'ألفان', 'آلاف', 'ألفًا']));
+    if (rest) parts.push(under1000(rest));
+    return parts.join(' و');
+  };
+  // the counted noun: 1 جنيه، 2 جنيهان، 3–10 جنيهات، 11–99 جنيهًا، 100s جنيه
+  const noun = (n, [one, two, few, many]) => {
+    const r = n % 100;
+    if (n === 1) return one;
+    if (n === 2) return two;
+    if (r >= 3 && r <= 10) return few;
+    if (r >= 11) return many;
+    return one;
+  };
+  const cents = Math.round(Math.abs(Number(amount) || 0) * 100);
+  if (!(cents < 1e11)) return ''; // beyond 999,999,999.99 (or not a number): no words rather than wrong words
+  const pounds = Math.floor(cents / 100), pt = cents % 100;
+  // 1 and 2 put the noun first (جنيه مصري واحد، جنيهان مصريان), as in Arabic
+  const say = (n, forms) => (n === 1 ? `${forms[0]} واحد` : n === 2 ? forms[1] : `${words(n)} ${noun(n, forms)}`);
+  let out = say(pounds, ['جنيه مصري', 'جنيهان مصريان', 'جنيهات مصرية', 'جنيهًا مصريًا']);
+  if (pt) out += ` و${say(pt, ['قرش', 'قرشان', 'قروش', 'قرشًا'])}`;
+  return out + ' فقط لا غير';
+}

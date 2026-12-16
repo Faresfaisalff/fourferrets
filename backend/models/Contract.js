@@ -74,7 +74,9 @@ const ContractSchema = new Schema(
       date: String,             // the day it was cancelled
       by: String,               // who cancelled it on the website
       at: Date,
-      bookingsCancelled: Number // open trip bookings cancelled with it
+      bookingsCancelled: Number, // open trip bookings cancelled with it
+      // The refund paid back in parts: one cash payment order (أمر دفع نقدية) per part.
+      refundPlan: { type: [{ no: Number, date: String, amount: Number, paidDate: String, paidMethod: String, paidBy: String, paidAt: Date, _id: false }], default: undefined }
     },
 
     office: { type: String, trim: true },

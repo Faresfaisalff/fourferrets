@@ -4,7 +4,7 @@ import { html, render, esc } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
 import { getUser, IS_NATIVE } from '../../../js/core/session.js';
-import { money, date, sep, rarr } from '../../../js/core/format.js';
+import { money, date, sep, rarr, arabicAmountWords } from '../../../js/core/format.js';
 import { bookingXInfo, travExtras, extrasMoney, loadCatalog } from '../core/booking-money.js';
 
 const LOGO = '../assets/logo.webp';
@@ -66,6 +66,7 @@ function drawReceipt(s, r) {
     <header class="pr-head">${brand(tr('rc.title'))}
       <div class="pr-ids"><div>${tr('pay.receipt')}: <b>${r.receiptNo || '—'}</b></div><div>${tr('pay.date')}: <b>${date(r.date)}</b></div></div></header>
     <div class="rc-amount">${money(r.amount)}</div>
+    <div class="rc-words">( ${arabicAmountWords(r.amount)} )</div>
     <table class="pr-kv rc-kv">
       ${line(tr('rc.from'), html`<bdi>${r.client || '—'}</bdi>`)}
       ${line(tr('ct.col.no'), r.contractNo || '')}
@@ -94,6 +95,47 @@ export function printCollectionSheet(sh) {
     <div class="pr-foot">${printedOn()}</div></div>`));
   s.dir = 'rtl'; s.lang = 'ar';
   return printSheet(s);
+}
+
+/* Money voucher (payment order or refund receipt), modern layout; always Arabic. Dates keep Western digits as on the company's paper. */
+const ymd = (d) => (d ? String(d).replace(/-/g, '/') : '—');
+const egp = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const voucher = ({ title, no, kind, facts, person, amount, purpose, signs }) => html`<section class="po">
+  <header class="po-head">
+    <div class="po-co"><img class="po-logo" src="${LOGO}" alt=""><div><b>شركة فورفيرتس للسياحة</b><span>المركز الرئيسي · الخزينة الرئيسية</span></div></div>
+    <div class="po-doc"><h1>${title}</h1>${no ? html`<span class="po-no">رقم <b dir="ltr">${no}</b></span>` : ''}${kind ? html`<span class="po-kind">${kind}</span>` : ''}</div>
+  </header>
+  <div class="po-facts">${facts.map(([k, v]) => html`<div><span>${k}</span><b dir="ltr">${v}</b></div>`)}</div>
+  <div class="po-person"><span>${person[0]}</span><b><bdi>${person[1] || '—'}</bdi></b></div>
+  <div class="po-money">
+    <div class="po-sum"><b dir="ltr">${egp(amount)}</b><span>ج.م</span></div>
+    <div class="po-words">( ${arabicAmountWords(amount)} )</div>
+    <div class="po-for">${purpose}</div>
+  </div>
+  <footer class="po-signs">${signs.map((x) => html`<div><span>${x}</span><i></i></div>`)}</footer>
+</section>`;
+
+/** Cash payment orders (أمر دفع نقدية) for a cancelled contract's refund, one per part, two to a page. */
+export function printPayOrders({ contractNo, client, issued, parts }) {
+  const s = sheet();
+  const one = (p) => voucher({ title: 'أمر دفع نقدية', no: p.no,
+    facts: [['يُصرف في', ymd(p.date)], ['رقم العقد', contractNo], ['تحريرًا في', ymd(issued)]],
+    person: ['اسم العميل', client], amount: p.amount, purpose: 'وذلك قيمة إلغاء عقد', signs: ['يعتمد،،،', 'أمين الخزينة'] });
+  const pages = []; for (let i = 0; i < parts.length; i += 2) pages.push(parts.slice(i, i + 2)); // two orders to an A4 sheet
+  render(s, html`${pages.map((pg) => html`<div class="po-page">${pg.map(one)}</div>`)}`);
+  s.dir = 'rtl'; s.lang = 'ar';
+  return printSheet(s);
+}
+
+/** Paid-out receipt for one refund part: the client signs that they received it. */
+export function printRefundReceipt({ contractNo, client, part, of }) {
+  const s = sheet();
+  render(s, html`<div class="po-page">${voucher({ title: 'إيصال استلام مبلغ', kind: 'رد قيمة إلغاء عقد',
+    facts: [['تاريخ الاستلام', ymd(part.paidDate)], ['رقم العقد', contractNo], ['صرف بمعرفة', part.paidBy || '—']],
+    person: ['استلمت أنا', client], amount: part.amount, purpose: `وذلك قيمة الدفعة رقم ( ${part.no} ) من ( ${of} ) من مبلغ رد إلغاء العقد`,
+    signs: ['توقيع المستلم', 'توقيع أمين الخزينة'] })}</div>`);
+  s.dir = 'rtl'; s.lang = 'ar';
+  printSheet(s);
 }
 
 /** The whole contract on paper (Admin), with its bookings. */

@@ -689,6 +689,7 @@ async function toSheet(req, contractNo, p, dues) {
 const { validPayMethod } = require('../lib/dropdowns');
 const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 const DATE_RX = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (s) => DATE_RX.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s; // rejects 2027-02-31
 
 // The contract, if this person may record payments on it ("installments" power and can open it).
 async function payableContract(req) {
@@ -955,8 +956,23 @@ router.post('/:contractNo/cancel', need('cancelContract'), wrap(async (req, res)
   if (!(refunded >= 0) || !isFinite(refunded)) return res.status(400).json({ error: 'Check the refunded amount.', field: 'refunded' });
   if (refunded > totalPaid) return res.status(400).json({ error: `The refund can't be more than what was paid (${totalPaid} EGP).`, field: 'refunded' });
 
+  // The refund in equal parts, the first on firstDate, then every N months (the last part takes the rounding).
+  const parts = b.parts === undefined || b.parts === '' ? 1 : Number(b.parts);
+  const every = b.everyMonths === undefined || b.everyMonths === '' ? 1 : Number(b.everyMonths);
+  if (!Number.isInteger(parts) || parts < 1 || parts > 60) return res.status(400).json({ error: 'The refund can be paid in 1 to 60 parts.', field: 'parts' });
+  if (!Number.isInteger(every) || every < 1 || every > 12) return res.status(400).json({ error: 'Choose 1 to 12 months between parts.', field: 'everyMonths' });
+  if (b.firstDate && !isDay(b.firstDate)) return res.status(400).json({ error: 'Enter the first refund date as a date.', field: 'firstDate' });
+  const firstDate = b.firstDate || date;
+  if (firstDate < date) return res.status(400).json({ error: 'The first refund date is before the cancellation date.', field: 'firstDate' });
+  let refundPlan;
+  if (refunded > 0) {
+    const { addMonths } = require('../lib/contractCalc');
+    const each = Math.floor((refunded / parts) * 100) / 100;
+    if (each < 1) return res.status(400).json({ error: 'Too many refund parts for this amount: each part must be at least 1 EGP.', field: 'parts' });
+    refundPlan = Array.from({ length: parts }, (_, i) => ({ no: i + 1, date: addMonths(firstDate, i * every), amount: i < parts - 1 ? each : r2(refunded - each * (parts - 1)) }));
+  }
   // Mark it cancelled first, so no new booking slips in meanwhile.
-  const cancellation = { reason, totalPaid, fees, usedNightsCost, refunded, date, by: req.user.username, at: new Date() };
+  const cancellation = { reason, totalPaid, fees, usedNightsCost, refunded, refundPlan, date, by: req.user.username, at: new Date() };
   const updated = await Contract.findOneAndUpdate({ _id: c._id, 'flags.CXL': { $ne: true }, 'cancellation.totalPaid': { $exists: false } },
     { $set: { cancellation, 'flags.CXL': true, updatedBy: req.user.username } }, { new: true }).lean();
   if (!updated) return res.status(409).json({ error: 'The contract changed meanwhile. Please try again.' });
@@ -972,6 +988,41 @@ router.post('/:contractNo/cancel', need('cancelContract'), wrap(async (req, res)
     : updated;
   notify({ contractNo: c.contractNo }, 'contractCancelled', { id: c.contractNo, contractNo: c.contractNo });
   res.json(contractReply(req, final));
+}));
+
+// Same reach as payments: all contracts with "read", otherwise only the employee's own.
+async function reachable(req) {
+  const c = await Contract.findOne({ contractNo: req.params.contractNo }, { source: 1, createdBy: 1 }).lean();
+  return !!c && (req.perms.read || isOwnContract(req.user, c));
+}
+
+// POST /api/contracts/:contractNo/refund/:no/paid { date, method } → one refund part was paid out to the client.
+router.post('/:contractNo/refund/:no/paid', need('cancelContract'), wrap(async (req, res) => {
+  const no = Number(req.params.no), b = req.body || {};
+  if (!(await reachable(req))) return res.status(404).json({ error: 'Contract not found.' });
+  const today = todayStr();
+  if (b.date && !isDay(b.date)) return res.status(400).json({ error: 'Enter the date it was paid.', field: 'date' });
+  const date = b.date || today;
+  if (date > today) return res.status(400).json({ error: "The date paid can't be in the future.", field: 'date' });
+  const set = { 'cancellation.refundPlan.$[p].paidDate': date, 'cancellation.refundPlan.$[p].paidMethod': await validPayMethod(b.method),
+    'cancellation.refundPlan.$[p].paidBy': req.user.username, 'cancellation.refundPlan.$[p].paidAt': new Date(), updatedBy: req.user.username };
+  const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo, 'cancellation.refundPlan': { $elemMatch: { no, paidDate: { $exists: false } } } },
+    { $set: set }, { new: true, arrayFilters: [{ 'p.no': no }] }).lean();
+  if (!c) return res.status(409).json({ error: 'This refund part is not found or was already paid.' });
+  require('../lib/audit').audit(req, 'contract.refundPaid', { target: c.contractNo, detail: `part ${no}` });
+  res.json(contractReply(req, c));
+}));
+
+// DELETE /api/contracts/:contractNo/refund/:no/paid - undo a part marked paid by mistake ("deletePayments" power).
+router.delete('/:contractNo/refund/:no/paid', need('deletePayments'), wrap(async (req, res) => {
+  const no = Number(req.params.no);
+  if (!(await reachable(req))) return res.status(404).json({ error: 'Contract not found.' });
+  const unset = Object.fromEntries(['paidDate', 'paidMethod', 'paidBy', 'paidAt'].map((k) => [`cancellation.refundPlan.$[p].${k}`, 1]));
+  const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo, 'cancellation.refundPlan': { $elemMatch: { no, paidDate: { $exists: true } } } },
+    { $unset: unset }, { new: true, arrayFilters: [{ 'p.no': no }] }).lean();
+  if (!c) return res.status(404).json({ error: 'This refund part is not marked as paid.' });
+  require('../lib/audit').audit(req, 'contract.refundUnpaid', { target: c.contractNo, detail: `part ${no}` });
+  res.json(contractReply(req, c));
 }));
 
 // DELETE /api/contracts/:contractNo/cancel - Admin: undo a cancellation (trip bookings are not brought back).

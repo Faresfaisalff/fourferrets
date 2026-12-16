@@ -18,7 +18,7 @@ import { travelersSummary, paymentsBox, discountBox, discountPreview, savePaymen
 import { busy, toast, errorText, showError, doneTick } from '../ui/feedback.js';
 import { waBtn, WA } from '../ui/wa.js';
 import { photoBox, avatar, fillPhotos, pickPhoto, removePhoto } from '../ui/photo.js';
-import { printContract, printReceipt, printLoginSlip } from '../ui/print.js';
+import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt } from '../ui/print.js';
 import { countNow, drawBars, reduced } from '../motion/staff-motion.js';
 
 const SECTIONS = ['client', 'idNumber', 'contract', 'payments', 'nights', 'team', 'cancellation', 'notes', 'account'];
@@ -373,6 +373,15 @@ function cancelPanel(c, comp, show) {
       row(tr('cx.reason'), txt(x.reason)), row(tr('cx.paid'), money(x.totalPaid || 0)), row(tr('cx.fees'), money(x.fees || 0)), row(tr('cx.usedNightsCost'), money(x.usedNightsCost || 0)),
       row(tr('cx.refund'), html`<b class="sx-neg">${money(x.refunded || 0)}</b>`), ...(x.bookingsCancelled ? [row(tr('cx.bookingsCancelled'), num(x.bookingsCancelled))] : []),
       row(tr('cx.by'), x.by ? at(x.by) : '')])}
+      ${(x.refundPlan || []).length ? html`<div class="cw-block"><h4 class="cw-h-row">${icon('card')} ${tr('cx.plan')}
+          <button type="button" class="btn btn--line" data-refund-print>${tr('cx.printOrders')}</button></h4>
+        <table class="cw-grid"><thead><tr><th>${tr('cx.orderNo')}</th><th>${tr('cx.payOn')}</th><th class="is-num">${tr('pay.amount')}</th><th>${tr('cx.paidOut')}</th><th><span class="sr-only">${tr('sx.ct.actions')}</span></th></tr></thead>
+        <tbody>${x.refundPlan.map((p) => html`<tr><td>${num(p.no)}</td><td>${date(p.date)}</td><td class="is-num"><b>${money(p.amount)}</b></td>
+          <td>${p.paidDate ? html`<b>${date(p.paidDate)}</b>` : html`<span class="cw-meta">${tr('cx.notPaid')}</span>`}</td>
+          <td class="cw-row-acts"><button type="button" class="btn btn--quiet" data-refund-print="${p.no}">${tr('cx.printOne')}</button>
+            ${p.paidDate ? html`<button type="button" class="btn btn--line" data-refund-receipt="${p.no}">${tr('cx.printReceipt')}</button>
+              ${can('deletePayments') ? html`<button type="button" class="btn btn--quiet" data-refund-unpaid="${p.no}">${tr('cx.unpaid')}</button>` : ''}`
+            : can('cancelContract') ? html`<button type="button" class="btn btn--line" data-refund-paid="${p.no}">${tr('cx.markPaid')}</button>` : ''}</td></tr>`)}</tbody></table></div>` : ''}
       ${x.by || x.at ? '' : html`<p class="cw-meta">${tr('cx.fromSheet')}</p>`}
       ${isAdmin() ? html`<button type="button" class="btn btn--line" data-cancel-undo>${tr('cx.undo')}</button>` : ''}`;
   }
@@ -387,6 +396,9 @@ function cancelPanel(c, comp, show) {
     <div class="field"><label for="cxFees">${tr('cx.fees')}</label><div class="cw-money"><input id="cxFees" name="fees" type="number" min="0" step="any" inputmode="decimal" value="0" data-cx-calc><span>${tr('ct.currency')}</span></div></div>
     <div class="field"><label for="cxNightsCost">${tr('cx.usedNightsCost')}</label><div class="cw-money"><input id="cxNightsCost" name="usedNightsCost" type="number" min="0" step="any" inputmode="decimal" value="0" data-cx-calc><span>${tr('ct.currency')}</span></div></div>
     <div class="field"><label for="cxRefund">${tr('cx.refund')}</label><div class="cw-money"><input id="cxRefund" name="refunded" type="number" min="0" max="${paid}" step="any" inputmode="decimal" value="${paid}"><span>${tr('ct.currency')}</span></div><p class="hint">${tr('cx.refundHint')}</p></div>
+    <div class="field"><label for="cxParts">${tr('cx.parts')}</label><input id="cxParts" name="parts" type="number" min="1" max="60" step="1" inputmode="numeric" value="1" required></div>
+    <div class="field"><label for="cxFirst">${tr('cx.firstDate')}</label><input id="cxFirst" name="firstDate" type="date" value="${today()}" min="${today()}" required></div>
+    <div class="field"><label for="cxEvery">${tr('cx.every')}</label><input id="cxEvery" name="everyMonths" type="number" min="1" max="12" step="1" inputmode="numeric" value="1" required></div>
     <div class="field cw-wide"><label for="cxReason">${tr('cx.reason')}</label><textarea id="cxReason" name="reason" rows="2" maxlength="500" dir="auto" required placeholder="${tr('cx.reasonPh')}"></textarea></div>
     <div class="cw-wide" data-cx-info><span class="cw-meta">…</span></div>
     <p class="form-msg cw-wide" data-msg></p>
@@ -655,6 +667,25 @@ function wireOnce(el) {
       try { await api(`/contracts/${enc()}/upgrade`, { method: 'DELETE' }); await after(); } catch (x) { toast(errorText(x), 'error'); }
       return;
     }
+    const rp = t.closest('[data-refund-print]');
+    if (rp) { const x = w.c.cancellation || {}, plan = (x.refundPlan || []).filter((p) => !rp.dataset.refundPrint || p.no === Number(rp.dataset.refundPrint));
+      printPayOrders({ contractNo: w.c.contractNo, client: w.c.client && w.c.client.name, issued: x.date, parts: plan }); return; }
+    const rr = t.closest('[data-refund-receipt]');
+    if (rr) { const p = (w.c.cancellation.refundPlan || []).find((q) => q.no === Number(rr.dataset.refundReceipt));
+      if (p) printRefundReceipt({ contractNo: w.c.contractNo, client: w.c.client && w.c.client.name, part: p, of: w.c.cancellation.refundPlan.length }); return; }
+    const rpd = t.closest('[data-refund-paid]');
+    if (rpd) { const no = Number(rpd.dataset.refundPaid), p = w.c.cancellation.refundPlan.find((q) => q.no === no);
+      if (!(await confirmBox({ title: tr('cx.markPaid'), text: tr('cx.markPaidConfirm').replace('{n}', num(no)).replace('{amount}', money(p.amount)), ok: tr('cx.markPaid') }))) return;
+      try { await api(`/contracts/${enc()}/refund/${no}/paid`, { method: 'POST', body: {} }); await after();
+        const q = (w.c.cancellation.refundPlan || []).find((r) => r.no === no);
+        if (q) printRefundReceipt({ contractNo: w.c.contractNo, client: w.c.client && w.c.client.name, part: q, of: w.c.cancellation.refundPlan.length });
+      } catch (x) { toast(errorText(x), 'error'); }
+      return; }
+    const rpu = t.closest('[data-refund-unpaid]');
+    if (rpu) {
+      if (!(await confirmBox({ title: tr('cx.unpaid'), text: tr('cx.unpaidConfirm'), danger: true, ok: tr('cx.unpaid') }))) return;
+      try { await api(`/contracts/${enc()}/refund/${rpu.dataset.refundUnpaid}/paid`, { method: 'DELETE' }); await after(); } catch (x) { toast(errorText(x), 'error'); }
+      return; }
     if (t.closest('[data-cancel-open]')) { w.cancelOpen = true; draw(); return; }
     if (t.closest('[data-cancel-close]')) { w.cancelOpen = false; draw(); return; }
     if (t.closest('[data-cancel-undo]')) {
@@ -728,7 +759,8 @@ function wireOnce(el) {
       if (!f.reportValidity()) return;
       if (!(await confirmBox({ title: tr('cx.title'), text: tr('cx.confirm').replace('{n}', w.no), danger: true, ok: tr('cx.save') }))) return;
       await busy(btn, async () => {
-        try { await api(`/contracts/${enc()}/cancel`, { method: 'POST', body: { date: f.date.value, reason: f.reason.value.trim(), fees: f.fees.value, usedNightsCost: f.usedNightsCost.value, refunded: f.refunded.value } });
+        try { await api(`/contracts/${enc()}/cancel`, { method: 'POST', body: { date: f.date.value, reason: f.reason.value.trim(), fees: f.fees.value, usedNightsCost: f.usedNightsCost.value, refunded: f.refunded.value,
+            parts: f.parts.value, firstDate: f.firstDate.value, everyMonths: f.everyMonths.value } });
           w.cancelOpen = false; await after(); } catch (x) { showError(f, x); }
       });
     } else if (f.matches('[data-collector-form]')) {
@@ -749,7 +781,9 @@ function wireOnce(el) {
   el.addEventListener('input', (e) => {
     if (e.target.matches('[data-cx-calc]')) cxRefund();
     const drf = e.target.closest('[data-dr-form]'); if (drf) discountPreview(drf);
-    if (e.target.name === 'refunded') e.target.dataset.touched = '1';
+    if (e.target.name === 'refunded' || e.target.name === 'firstDate') e.target.dataset.touched = '1';
+    // the first refund follows the cancellation date until staff pick their own
+    if (e.target.id === 'cxDate' && e.target.value) { const fd = e.target.form.firstDate; fd.min = e.target.value; if (!fd.dataset.touched) fd.value = e.target.value; }
     if (e.target.matches('[data-sheet-q]')) { const q = e.target.value.trim().toLowerCase(); $$('.cw-grid tbody tr', e.target.closest('.cw-panel')).forEach((r) => { r.hidden = !!q && !r.textContent.toLowerCase().includes(q); }); }
   });
   el.addEventListener('change', (e) => {

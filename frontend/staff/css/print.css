@@ -3,7 +3,7 @@
 #printSheet{display:none; --sans:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; --sans-ar:'Cairo', Tahoma, Arial, sans-serif; --serif:'Fraunces', Georgia, serif;}
 @media print{
   @page{size:A4; margin:14mm 12mm;}
-  body.is-printing{background:#fff !important;}
+  body.is-printing{background:#fff !important; min-height:0 !important;}
   body.is-printing > *:not(#printSheet){display:none !important;}
   body.is-printing #printSheet{display:block; color:#111; font-family:var(--sans); font-size:10.5pt; line-height:1.4;}
   html[dir="rtl"] body.is-printing #printSheet, body.is-printing #printSheet[dir="rtl"]{font-family:var(--sans-ar);}
@@ -33,11 +33,40 @@
   .pr-sec p{margin:4px 0;}
   .pr-foot{margin-top:18px; padding-top:6px; border-top:1px solid #ccc; font-size:8.5pt; color:#777;}
   .rc{max-width:150mm; margin:0 auto;}
+  /* money vouchers (payment orders, refund receipts): two per A4 inside the normal page margins */
+  .po-page + .po-page{break-before:page;}
+  .po{padding:1mm 4mm 3mm; box-sizing:border-box; display:flex; flex-direction:column; gap:3mm; font-size:11pt; color:#1d1a1a;
+    -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .po + .po{border-top:1px dashed #b9b1ad; margin-top:3mm; padding-top:5mm;}
+  .po-head{display:flex; justify-content:space-between; align-items:center; padding-bottom:3mm; border-bottom:2px solid #5c1019;}
+  .po-co{display:flex; align-items:center; gap:3mm;}
+  .po-logo{width:12mm; height:12mm; object-fit:contain;}
+  .po-co b{display:block; font-size:13pt; color:#5c1019;}
+  .po-co span{font-size:9pt; color:#6b6361;}
+  .po-doc{text-align:end; display:flex; flex-direction:column; align-items:flex-end; gap:1.5mm;}
+  .po-doc h1{margin:0; font-family:inherit; font-size:17pt; font-weight:700; letter-spacing:0;}
+  .po-no{background:#5c1019; color:#fff; border-radius:99px; padding:1mm 4mm; font-size:10pt;}
+  .po-kind{font-size:9pt; color:#6b6361;}
+  .po-facts{display:grid; grid-template-columns:repeat(3,1fr); gap:3mm;}
+  .po-facts div, .po-person{border:1px solid #e4dcd8; border-radius:2.5mm; padding:2mm 4mm; display:flex; flex-direction:column; gap:.5mm;}
+  .po-facts span, .po-person span{font-size:8.5pt; color:#6b6361;}
+  .po-facts b{font-size:12pt; text-align:start;}
+  .po-person b{font-size:13pt;}
+  .po-money{background:#f7f1ee; border-inline-start:2mm solid #5c1019; border-radius:2.5mm; padding:3mm 5mm; display:flex; flex-direction:column; gap:1mm;}
+  .po-sum{display:flex; align-items:baseline; gap:2mm;}
+  .po-sum b{font-size:19pt; font-weight:700; color:#5c1019;}
+  .po-sum span{font-size:11pt; font-weight:600;}
+  .po-words{font-weight:600;}
+  .po-for{font-size:10pt; color:#4a4442;}
+  .po-signs{margin-top:2mm; display:grid; grid-template-columns:1fr 1fr; gap:14mm;}
+  .po-signs div{display:flex; flex-direction:column; gap:7mm; font-weight:600; font-size:10pt;}
+  .po-signs i{border-bottom:1px solid #1d1a1a;}
   .cs-no{font-size:20pt; font-weight:600; color:#c0141c; letter-spacing:1px; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
   .cs-title{text-align:center; font-size:18pt; margin:6px 0 10px;}
   .cs-meta, .cs-foot{display:flex; justify-content:space-between; gap:12px; margin:8px 0;}
   .cs-foot{margin-top:16px; font-size:11pt;}
   .cs-grid td, .cs-grid th{padding:6px;}
+  .rc-words{text-align:center; font-weight:600; margin:-10px 0 16px;}
   .rc-amount{font-size:24pt; font-weight:600; text-align:center; margin:18px 0; padding:10px; border:2px solid #5c1019; color:#5c1019;}
   .rc-kv th{width:35%;}
   .rc-sign{display:flex; justify-content:space-between; margin-top:40px; font-size:10pt;}

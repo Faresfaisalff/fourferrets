@@ -51,3 +51,20 @@ if (!fs.existsSync(FORMAT)) {
     assert.equal(f.rarr(), '←'); assert.equal(f.sep(), '، ');
   });
 }
+
+test('amounts in Arabic words, as on payment orders', async () => {
+  const { arabicAmountWords: w } = await import(pathToFileURL(FORMAT).href);
+  assert.equal(w(5200), 'خمسة آلاف ومئتان جنيه مصري فقط لا غير');
+  assert.equal(w(500), 'خمسمائة جنيه مصري فقط لا غير');
+  assert.equal(w(1), 'جنيه مصري واحد فقط لا غير');
+  assert.equal(w(2.01), 'جنيهان مصريان وقرش واحد فقط لا غير');
+  assert.equal(w(3), 'ثلاثة جنيهات مصرية فقط لا غير');
+  assert.equal(w(15), 'خمسة عشر جنيهًا مصريًا فقط لا غير');
+  assert.equal(w(21), 'واحد وعشرون جنيهًا مصريًا فقط لا غير');
+  assert.equal(w(1000), 'ألف جنيه مصري فقط لا غير');
+  assert.equal(w(2000), 'ألفان جنيه مصري فقط لا غير');
+  assert.equal(w(12500), 'اثنا عشر ألفًا وخمسمائة جنيه مصري فقط لا غير');
+  assert.equal(w(250000), 'مئتان وخمسون ألفًا جنيه مصري فقط لا غير');
+  assert.equal(w(1234567), 'مليون ومئتان وأربعة وثلاثون ألفًا وخمسمائة وسبعة وستون جنيهًا مصريًا فقط لا غير');
+  assert.equal(w(10.5), 'عشرة جنيهات مصرية وخمسون قرشًا فقط لا غير');
+});
