@@ -683,7 +683,11 @@ router.put('/:contractNo', wrap(async (req, res) => {
 const { addToSheet, dropFromSheets, duesPaid } = require('../lib/collectionSheets');
 // Every payment goes on the recorder's collection sheet; the payment itself is already saved either way.
 async function toSheet(req, contractNo, p, dues) {
-  try { await addToSheet(req.user, contractNo, p, dues); } catch (e) { console.error('Collection sheet:', e.message); }
+  try { await addToSheet(req.user, contractNo, p, dues); } catch (e) {
+    console.error('Collection sheet:', e.message);
+    // not on any sheet, so no print would ever settle it: count it as paid now
+    if (p.pending) await Contract.updateOne({ contractNo, 'payments._id': p._id }, { $unset: { 'payments.$.pending': 1 } });
+  }
 }
 
 const { validPayMethod } = require('../lib/dropdowns');
@@ -715,7 +719,7 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   if (!(amount > 0)) return res.status(400).json({ error: 'Enter the amount paid.', field: 'amount' });
   if (date > today) return res.status(400).json({ error: "The payment date can't be in the future.", field: 'date' });
   // Not more than what's still owed on that part of the contract.
-  const left = kind === 'deposit' ? r2((c.deposit || 0) - comp.depositCollected) : kind === 'upgrade' ? r2(comp.upgradeBalance) : r2(comp.installmentsBalance);
+  const left = kind === 'deposit' ? r2((c.deposit || 0) - comp.depositCollected) : kind === 'upgrade' ? r2(comp.upgradeBalance) : r2(comp.installmentsBalance - comp.pendingInstallments); // pending ones are already promised
   if (left <= 0) return res.status(400).json({ error: { deposit: 'The deposit is already fully paid.', upgrade: 'Nothing is owed for an upgrade.' }[kind] || 'The installments are already fully paid.' });
   if (amount > left) return res.status(400).json({ error: `Only ${left} EGP is left to pay.`, field: 'amount' });
   // Installments get the next number of their payment year (1-2027, 2-2027...); a deposit keeps the typed one.
@@ -732,7 +736,7 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   const n = (c.payments || []).length;
   const updated = await Contract.findOneAndUpdate(
     { _id: c._id, $expr: { $eq: [{ $size: { $ifNull: ['$payments', []] } }, n] } }, // nobody added one meanwhile
-    { $push: { payments: { kind, amount, date, method: await validPayMethod(b.method), receiptNo: receipt || undefined, manualReceipt: manual || undefined, note: String(b.note || '').trim().slice(0, 300) || undefined, recordedBy: req.user.username } }, $set: { updatedBy: req.user.username } },
+    { $push: { payments: { kind, amount, date, method: await validPayMethod(b.method), receiptNo: receipt || undefined, pending: kind === 'installment' || undefined, manualReceipt: manual || undefined, note: String(b.note || '').trim().slice(0, 300) || undefined, recordedBy: req.user.username } }, $set: { updatedBy: req.user.username } },
     { new: true }
   );
   if (!updated) {

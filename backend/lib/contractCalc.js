@@ -55,10 +55,11 @@ function buildSchedule(c, today = todayStr()) {
   return rows;
 }
 
-/** Money entered on the website, by kind: { deposit, installment, extension, upgrade }. */
+/** Money entered on the website, by kind: { deposit, installment, extension, upgrade }, plus installments still
+    pending (recorded, waiting for their collection sheet to be printed): those don't count as paid yet. */
 function webTotals(c) {
-  const out = { deposit: 0, installment: 0, extension: 0, upgrade: 0 };
-  (c.payments || []).forEach((p) => { if (out[p.kind] !== undefined) out[p.kind] += n(p.amount); });
+  const out = { deposit: 0, installment: 0, extension: 0, upgrade: 0, pending: 0 };
+  (c.payments || []).forEach((p) => { if (p.pending) out.pending += n(p.amount); else if (out[p.kind] !== undefined) out[p.kind] += n(p.amount); });
   return out;
 }
 
@@ -117,6 +118,7 @@ function computeContract(c0, today = todayStr()) {
     totalInstallments,
     installmentsCount: plan.count,
     installmentsBalance,
+    pendingInstallments: Math.round(web.pending * 100) / 100,
     upgradeBalance,
     downgradeCredit,
     refundDue,
@@ -167,7 +169,7 @@ function toClientView(c, today) {
     installmentsCollected: comp.installmentsCollected,
     extensions: (o.extensions || []).map((e) => ({ fromEnd: e.fromEnd, toEnd: e.toEnd, fee: e.fee, at: e.at })),
     upgrades: (o.upgrades || []).map((u) => ({ type: u.type, from: u.from, to: u.to, diff: u.diff, at: u.at })),
-    payments: (o.payments || []).map((p) => ({ kind: p.kind, amount: p.amount, date: p.date, method: p.method, receiptNo: p.receiptNo })),
+    payments: (o.payments || []).map((p) => ({ kind: p.kind, amount: p.amount, date: p.date, method: p.method, receiptNo: p.receiptNo, pending: p.pending || undefined })),
     discounts: o.discounts,
     installmentEveryMonths: o.installmentEveryMonths,
     lastTrip: o.lastTrip,

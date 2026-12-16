@@ -24,7 +24,7 @@ const POWER_GROUPS = [
   ['contracts', ['installments', 'import', 'export', 'link', 'summary', 'collector', 'assignCollector']],
   ['bookings', ['reserve', 'discount', 'payment', 'bookings']],
   ['work', ['chat', 'clients', 'schedule', 'tripUpdates', 'inbox', 'hajj', 'reports']],
-  ['manage', ['approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'deletePayments', 'prices', 'offers', 'hajjSeasons', 'backups']]
+  ['manage', ['approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'deletePayments', 'prices', 'offers', 'hajjSeasons', 'backups', 'editSheets']]
 ];
 const DEPTS = ['cs', 'sales', 'accounting', 'collector'], LEVELS = ['owner', 'manager', 'employee'];
 const WH_DAYS = [6, 0, 1, 2, 3, 4, 5]; // Saturday first, as the week runs in Egypt

@@ -7,6 +7,7 @@ const { requireAuth } = require('../middleware/auth');
 const { contractPermsFor } = require('../lib/permissions');
 const { todayStr } = require('../lib/contractCalc');
 const { wrap } = require('../lib/http');
+const { settleSheet } = require('../lib/collectionSheets');
 
 const router = express.Router();
 const DATE_RX = /^\d{4}-\d{2}-\d{2}$/;
@@ -14,7 +15,8 @@ const DATE_RX = /^\d{4}-\d{2}-\d{2}$/;
 router.use(requireAuth, wrap(async (req, res, next) => {
   const perms = await contractPermsFor(req.user);
   req.isAdmin = !!perms.admin;
-  req.seeAll = !!(perms.admin || (perms.reports && (perms.sections || []).includes('payments')));
+  req.mayEdit = !!(perms.admin || perms.editSheets);
+  req.seeAll = !!(req.mayEdit || (perms.reports && (perms.sections || []).includes('payments')));
   if (!req.seeAll && !perms.installments) return res.status(403).json({ error: 'Your account does not record contract payments.' });
   next();
 }));
@@ -52,7 +54,23 @@ router.post('/:id/print', wrap(async (req, res) => {
   const set = { printCount: (sheet.printCount || 0) + 1 };
   if (sheet.open) Object.assign(set, { open: false, printedAt: new Date(), printedBy: req.user.username });
   const updated = await CollectionSheet.findOneAndUpdate({ _id: sheet._id }, { $set: set }, { new: true });
+  if (sheet.open) await settleSheet(updated); // its installments are paid now
   if (sheet.open) require('../lib/audit').audit(req, 'collection.print', { target: String(sheet.no), detail: `${sheet.items.length} payments` });
+  res.json((await view([updated]))[0]);
+}));
+
+// DELETE /api/collection-sheets/:id/items/:paymentId ("editSheets" power) → the payment leaves the sheet and the
+// contract (it no longer counts as paid). Works on printed sheets too: print it again for corrected paper.
+router.delete('/:id/items/:paymentId', wrap(async (req, res) => {
+  if (!req.mayEdit) return res.status(403).json({ error: 'Your account cannot edit collection sheets.' });
+  const sheet = await CollectionSheet.findById(req.params.id).catch(() => null);
+  const item = sheet && sheet.items.find((i) => String(i.paymentId) === req.params.paymentId);
+  if (!item) return res.status(404).json({ error: 'Payment not found on this sheet.' });
+  if (item.kind === 'extension') return res.status(400).json({ error: 'This is an extension fee: undo the extension in the contract instead.' });
+  // (if the contract no longer has it, it was already removed there: the sheet line is just cleaned up)
+  await Contract.updateOne({ contractNo: item.contractNo, 'payments._id': item.paymentId }, { $pull: { payments: { _id: item.paymentId } }, $set: { updatedBy: req.user.username } });
+  const updated = await CollectionSheet.findOneAndUpdate({ _id: sheet._id }, { $pull: { items: { paymentId: item.paymentId } } }, { new: true });
+  require('../lib/audit').audit(req, 'collection.remove', { target: String(sheet.no), detail: `${item.contractNo} ${item.amount}` });
   res.json((await view([updated]))[0]);
 }));
 

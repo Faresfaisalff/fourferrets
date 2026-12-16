@@ -53,9 +53,10 @@ export function installmentsPaidBy(c, p) {
   if (p.kind !== 'installment' || !rows.length) return [];
   const web = (c.payments || []).filter((x) => x.kind === 'installment');
   const sum = (list) => list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+  const counted = web.filter((x) => !x.pending); // pending ones are not in installmentsCollected yet
   const i = web.findIndex((x) => x._id === p._id);
   if (i < 0) return [];
-  const before = (Number(c.computed.installmentsCollected) || 0) - sum(web) + (Number(c.discounts) || 0) + (Number(c.computed.downgradeCredit) || 0) + sum(web.slice(0, i));
+  const before = (Number(c.computed.installmentsCollected) || 0) - sum(counted) + (Number(c.discounts) || 0) + (Number(c.computed.downgradeCredit) || 0) + sum(web.slice(0, i));
   const after = before + (Number(p.amount) || 0);
   let start = 0;
   return rows.filter((r) => { const s = start; start += Number(r.amount) || 0; return s < after - 0.005 && start > before + 0.005; });
@@ -285,7 +286,7 @@ function websitePayments(c, comp) {
   const pays = (c.payments || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   const okToAdd = can('installments') && comp.status !== 'cancelled';
   const depLeft = Math.max(0, Math.round(((c.deposit || 0) - (comp.depositCollected || 0)) * 100) / 100);
-  const instLeft = Math.max(0, comp.installmentsBalance || 0), upLeft = Math.max(0, comp.upgradeBalance || 0);
+  const instLeft = Math.max(0, (comp.installmentsBalance || 0) - (comp.pendingInstallments || 0)), upLeft = Math.max(0, comp.upgradeBalance || 0);
   const first = instLeft > 0 ? 'installment' : upLeft > 0 ? 'upgrade' : 'deposit';
   return html`<div class="cw-block"><h4 class="cw-h-row">${icon('card')} ${tr('cpay.title')}
       ${okToAdd && !w.payOpen && (depLeft > 0 || instLeft > 0 || upLeft > 0) ? html`<button type="button" class="btn btn--line" data-pay-open>${tr('cpay.add')}</button>` : ''}</h4>
@@ -305,7 +306,7 @@ function websitePayments(c, comp) {
       <p class="form-msg cw-wide" data-msg></p>
       <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-pay-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('pay.save')}</button></div></form>` : ''}
     ${pays.length ? html`<div class="cw-scroll"><table class="cw-grid"><thead><tr><th>${tr('pay.date')}</th><th>${tr('cpay.kind')}</th><th class="is-num">${tr('pay.amount')}</th><th>${tr('pay.method')}</th><th>${tr('pay.receipt')}</th><th>${tr('pay.by')}</th><th><span class="sr-only">${tr('sx.ct.actions')}</span></th></tr></thead>
-      <tbody>${pays.map((p) => html`<tr data-key="${p._id}"><td>${date(p.date)}</td><td>${tr('cpay.k.' + p.kind)}</td><td class="is-num"><b>${money(p.amount)}</b></td><td>${tr('pay.m.' + (p.method || 'cash'))}</td>
+      <tbody>${pays.map((p) => html`<tr data-key="${p._id}"><td>${date(p.date)}</td><td>${tr('cpay.k.' + p.kind)}${p.pending ? html` <span class="sx-tag is-gold" title="${tr('cpay.pendingHint')}">${tr('cpay.pending')}</span>` : ''}</td><td class="is-num"><b>${money(p.amount)}</b></td><td>${tr('pay.m.' + (p.method || 'cash'))}</td>
         <td class="sx-mono">${p.receiptNo || '—'}</td><td class="sx-muted">${at(p.recordedBy || '')}</td>
         <td class="cw-row-acts"><button type="button" class="btn btn--quiet" data-receipt="${p._id}">${tr('rc.print')}</button>
           ${can('deletePayments') && p.kind !== 'extension' ? html`<button type="button" class="icon-btn" data-pay-del="${p._id}" aria-label="${tr('pay.delete')}">${icon('close')}</button>` : ''}</td></tr>`)}</tbody></table></div>`
@@ -636,7 +637,7 @@ function wireOnce(el) {
     if (rc) {
       const p = (w.c.payments || []).find((x) => x._id === rc.dataset.receipt);
       if (p) printReceipt(() => ({ receiptNo: p.receiptNo, date: p.date, amount: p.amount, method: p.method, recordedBy: p.recordedBy, client: w.c.client && w.c.client.name, contractNo: w.c.contractNo,
-        forWhat: receiptFor(w.c, p), remaining: p.kind === 'installment' ? (w.c.computed || {}).installmentsBalance : p.kind === 'upgrade' ? (w.c.computed || {}).upgradeBalance : undefined,
+        forWhat: receiptFor(w.c, p), remaining: p.kind === 'installment' ? ((w.c.computed || {}).installmentsBalance || 0) - ((w.c.computed || {}).pendingInstallments || 0) : p.kind === 'upgrade' ? (w.c.computed || {}).upgradeBalance : undefined,
         installments: installmentsPaidBy(w.c, p).map((r) => tr('rc.instDue').replace('{n}', num(r.no)).replace('{d}', date(r.dueDate))).join(lang() === 'ar' ? '، ' : ', ') }));
       return;
     }

@@ -73,10 +73,11 @@ const ROW_FIELDS = {
 //              block (block/unblock and archive contracts), cancelContract (cancel a contract + its refund),
 //              approveDiscount (decide discount requests),
 //              prices (extras prices + shared-room size), offers (website offers), hajjSeasons (Hajj seasons + draw),
-//              deletePayments (remove recorded payments, undo extensions), backups (make/download backups)
+//              deletePayments (remove recorded payments, undo extensions), backups (make/download backups),
+//              editSheets (see every collection sheet and remove a payment from one: it leaves the contract too)
 const EXTRAS = ['import', 'export', 'link', 'summary', 'installments', 'collector', 'assignCollector', 'reserve', 'discount', 'payment', 'bookings',
   'reports', 'hajj', 'schedule', 'tripUpdates', 'clients', 'chat', 'inbox',
-  'approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'prices', 'offers', 'hajjSeasons', 'deletePayments', 'backups'];
+  'approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'prices', 'offers', 'hajjSeasons', 'deletePayments', 'backups', 'editSheets'];
 
 const NONE = { read: false, add: false, edit: 'none', sections: [] };
 EXTRAS.forEach((k) => { NONE[k] = false; });

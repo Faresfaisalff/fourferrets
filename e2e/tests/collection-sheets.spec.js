@@ -39,6 +39,10 @@ test('payments fill the day sheet, manual receipts last; printing closes it; it 
   const a = await pay({ amount: 1000 });
   expect(a.ok, a.error).toBe(true);
   expect(a.body.payments.map((p) => p.receiptNo)).toEqual(['ZZTEST-PAPER-1', '1-1999']);
+  // Installments wait as pending until the sheet is printed: not paid yet, but the receipt prints as usual.
+  expect(a.body.computed.installmentsCollected).toBe(0);
+  expect(a.body.computed.pendingInstallments).toBe(1300);
+  expect(a.body.payments.every((p) => p.pending)).toBe(true);
 
   await page.goto('/staff/#/collection');
   const card = page.locator('[data-sheet]');
@@ -56,6 +60,8 @@ test('payments fill the day sheet, manual receipts last; printing closes it; it 
   await expect(page.locator('#printSheet')).toContainText('كشف تحصيل');
   await expect(page.locator('#printSheet')).toContainText('ZZTEST-PAPER-1');
   await expect(card.first()).toContainText('Printed and closed');
+  const paid = (await model('Contract').findOne({ contractNo: NO }).lean()).payments;
+  expect(paid.some((p) => p.pending)).toBe(false);                             // printed → paid
 
   // The next payment starts a new sheet; the printed one keeps its 2 lines.
   expect((await pay({ amount: 500 })).ok).toBe(true);
@@ -76,4 +82,25 @@ test('payments fill the day sheet, manual receipts last; printing closes it; it 
 test('an employee who records no payments cannot open the sheets', async ({ page }) => {
   await loginAs(page, db.STAFF);
   expect((await call(page, '/collection-sheets')).status).toBe(403);
+});
+
+test('"edit collection sheets" access: remove a payment, and it leaves the contract', async ({ page }) => {
+  test.setTimeout(120000);
+  await db.setAccess(db.NOACCESS, { editSheets: true });
+  await page.waitForTimeout(16000);
+  await loginAs(page, db.NOACCESS);
+  await page.goto('/staff/#/collection');
+  const open = page.locator('[data-sheet]').filter({ hasText: 'Open' });
+  await expect(open.locator('tbody tr')).toHaveCount(1);
+  await open.locator('[data-cs-remove]').click();
+  await page.locator('form[data-confirm] button[type="submit"]').click();
+  await expect(open.locator('tbody tr')).toHaveCount(0);
+  const c = (await model('Contract').findOne({ contractNo: NO }).lean());
+  expect(c.payments.map((p) => p.amount)).toEqual([300, 1000]);                 // the 500 is gone from the contract
+  // Without the access, removing is refused.
+  await db.setAccess(db.NOACCESS, { read: true, installments: true, sections: ['payments'] });
+  await page.waitForTimeout(16000);
+  const sheet = await model('CollectionSheet').findOne({ collector: db.NOACCESS, open: false }).lean();
+  const r = await call(page, `/collection-sheets/${sheet._id}/items/${sheet.items[0].paymentId}`, { method: 'DELETE' });
+  expect(r.status).toBe(403);
 });

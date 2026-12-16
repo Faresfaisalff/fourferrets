@@ -1,6 +1,7 @@
 // Collection sheets (كشف تحصيل): every contract payment a person records goes on their sheet for the day.
 // Printing closes a sheet for new payments (it can be printed again); later payments start a new sheet.
-// The Admin and people with the "reports" power see every collector's sheets.
+// The Admin, "editSheets" and "reports" people see every collector's sheets. Installments on a sheet stay pending
+// (not counted as paid) until it is printed; "editSheets" people may remove a payment (it leaves the contract too).
 import { html, render } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
@@ -9,6 +10,8 @@ import { icon } from '../../../js/ui/icons.js';
 import { errorText, loadError, toast } from '../ui/feedback.js';
 import { printCollectionSheet } from '../ui/print.js';
 import { enterSection } from '../motion/staff-motion.js';
+import { can, isAdmin } from '../core/perms.js';
+import { confirmBox } from '../ui/dialog.js';
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const sheetNo = (n) => String(n).padStart(5, '0');
@@ -17,16 +20,18 @@ export function mount(main) {
   const s = { day: today(), collector: '', data: null, err: null, seq: 0 };
   const ac = new AbortController(), on = { signal: ac.signal };
 
+  const mayEdit = () => isAdmin() || can('editSheets');
   const dueText = (i) => (i.dues && i.dues.length ? i.dues.map((d) => date(d.dueDate)).join(lang() === 'ar' ? '، ' : ', ') : tr('cpay.k.' + i.kind));
   const sheetCard = (sh) => html`<section class="sx-card cs-card" data-sheet="${sh._id}">
     <h2 class="cw-h-row">${tr('cs.sheetNo').replace('{n}', sheetNo(sh.no))}
       ${sh.open ? html`<span class="sx-tag is-green">${tr('cs.open')}</span>` : html`<span class="sx-tag is-grey">${tr('cs.closed')}${sh.printCount > 1 ? ` · ${tr('cs.printedN').replace('{n}', sh.printCount)}` : ''}</span>`}</h2>
     <p class="cw-meta">${tr('cs.collector')}: <bdi>${sh.collectorName || sh.collector}</bdi></p>
     <div class="sx-table-wrap"><table class="sx-table"><caption class="sr-only">${tr('cs.sheetNo').replace('{n}', sheetNo(sh.no))}</caption>
-      <thead><tr><th>${tr('cs.n')}</th><th>${tr('cs.clientNo')}</th><th>${tr('cs.clientName')}</th><th class="is-num">${tr('cs.amount')}</th><th>${tr('cs.dueDate')}</th><th>${tr('pay.receipt')}</th></tr></thead>
+      <thead><tr><th>${tr('cs.n')}</th><th>${tr('cs.clientNo')}</th><th>${tr('cs.clientName')}</th><th class="is-num">${tr('cs.amount')}</th><th>${tr('cs.dueDate')}</th><th>${tr('pay.receipt')}</th>${mayEdit() ? html`<th><span class="sr-only">${tr('sx.ct.actions')}</span></th>` : ''}</tr></thead>
       <tbody>${sh.items.map((i, k) => html`<tr><td>${k + 1}</td><td class="sx-mono"><a href="#/contracts/${encodeURIComponent(i.contractNo)}">${i.contractNo}</a></td><td><bdi>${i.clientName || '—'}</bdi></td>
-        <td class="is-num">${money(i.amount)}</td><td>${dueText(i)}</td><td><span class="sx-mono" dir="ltr">${i.receiptNo || '—'}</span>${i.manual ? html` <span class="sx-tag is-gold">${tr('cs.manual')}</span>` : ''}</td></tr>`)}</tbody>
-      <tfoot><tr><td colspan="3"><b>${tr('cs.total')}</b></td><td class="is-num"><b>${money(sh.total)}</b></td><td colspan="2"></td></tr></tfoot></table></div>
+        <td class="is-num">${money(i.amount)}</td><td>${dueText(i)}</td><td><span class="sx-mono" dir="ltr">${i.receiptNo || '—'}</span>${i.manual ? html` <span class="sx-tag is-gold">${tr('cs.manual')}</span>` : ''}</td>
+        ${mayEdit() ? html`<td class="cw-row-acts">${i.kind !== 'extension' ? html`<button type="button" class="icon-btn" data-cs-remove="${sh._id}|${i.paymentId}" aria-label="${tr('cs.remove')} ${i.contractNo}">${icon('close')}</button>` : ''}</td>` : ''}</tr>`)}</tbody>
+      <tfoot><tr><td colspan="3"><b>${tr('cs.total')}</b></td><td class="is-num"><b>${money(sh.total)}</b></td><td colspan="${mayEdit() ? 3 : 2}"></td></tr></tfoot></table></div>
     <div class="sx-actions"><button type="button" class="btn btn--primary" data-print="${sh._id}" ${sh.items.length ? '' : 'disabled'}>${icon('note')} ${sh.open ? tr('cs.printClose') : tr('cs.printAgain')}</button></div>
     ${sh.open ? html`<p class="hint">${tr('cs.printHint')}</p>` : ''}</section>`;
 
@@ -57,6 +62,14 @@ export function mount(main) {
   }, on);
   main.addEventListener('click', async (e) => {
     if (e.target.closest('[data-retry]')) { load(); return; }
+    const rm = e.target.closest('[data-cs-remove]');
+    if (rm) {
+      const [id, pid] = rm.dataset.csRemove.split('|');
+      if (!(await confirmBox({ title: tr('cs.remove'), text: tr('cs.removeConfirm'), danger: true, ok: tr('cs.remove') }))) return;
+      try { await api(`/collection-sheets/${encodeURIComponent(id)}/items/${encodeURIComponent(pid)}`, { method: 'DELETE' }); toast(tr('cs.removed')); await load(); }
+      catch (x) { toast(errorText(x), 'error'); }
+      return;
+    }
     const b = e.target.closest('[data-print]');
     if (!b) return;
     b.disabled = true;

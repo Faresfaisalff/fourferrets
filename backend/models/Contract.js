@@ -111,6 +111,7 @@ const ContractSchema = new Schema(
         date: { type: String, required: true },
         method: { type: String, trim: true, default: 'cash' }, // a code from the Payment methods list (lib/dropdowns.js)
         receiptNo: { type: String, trim: true },
+        pending: Boolean,       // an installment waiting for its collection sheet to be printed (not counted as paid yet)
         manualReceipt: Boolean, // a paper receipt was given instead of the system's (collection sheets list these last)
         note: { type: String, trim: true },
         recordedBy: String,

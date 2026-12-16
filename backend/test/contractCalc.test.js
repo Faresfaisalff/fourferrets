@@ -70,3 +70,10 @@ test('downgrade: the lower price comes off the installments; past the debt it is
   assert.equal(both.upgradeBalance, 400);
   assert.equal(both.downgradeCredit, 0);
 });
+
+test('a pending installment (its collection sheet not printed yet) does not count as paid', () => {
+  const c = computeContract({ ...base, payments: [{ kind: 'installment', amount: 1000, pending: true }, { kind: 'installment', amount: 1000 }] }, '2026-01-01');
+  assert.equal(c.installmentsCollected, 1000);
+  assert.equal(c.pendingInstallments, 1000);
+  assert.equal(c.installmentsBalance, 5000);
+});

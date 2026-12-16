@@ -31,7 +31,7 @@ async function openSheet(user) {
 function duesPaid(before, contract, amount) {
   const rows = before.schedule || [];
   let start = 0;
-  const from = (Number(before.installmentsCollected) || 0) + (Number(contract.discounts) || 0) + (Number(before.downgradeCredit) || 0);
+  const from = (Number(before.installmentsCollected) || 0) + (Number(before.pendingInstallments) || 0) + (Number(contract.discounts) || 0) + (Number(before.downgradeCredit) || 0);
   const to = from + (Number(amount) || 0);
   return rows.filter((r) => { const s = start; start += Number(r.amount) || 0; return s < to - 0.005 && start > from + 0.005; })
     .map((r) => ({ no: r.no, dueDate: r.dueDate }));
@@ -48,10 +48,18 @@ async function addToSheet(user, contractNo, p, dues) {
   throw new Error('The payment was saved, but it could not be put on the collection sheet.');
 }
 
+/** A printed sheet's installments stop being pending: they count as paid from now on. */
+async function settleSheet(sheet) {
+  const ids = sheet.items.filter((i) => i.kind === 'installment').map((i) => i.paymentId).filter(Boolean);
+  if (!ids.length) return;
+  const Contract = require('../models/Contract');
+  await Contract.updateMany({ 'payments._id': { $in: ids } }, { $unset: { 'payments.$[p].pending': 1 } }, { arrayFilters: [{ 'p._id': { $in: ids } }] });
+}
+
 /** Payments removed (deleted or undone) also leave sheets that were not printed yet; printed paper stays as it is. */
 async function dropFromSheets(paymentIds) {
   const ids = (paymentIds || []).filter(Boolean);
   if (ids.length) await sheetModel().updateMany({ open: true, 'items.paymentId': { $in: ids } }, { $pull: { items: { paymentId: { $in: ids } } } });
 }
 
-module.exports = { addToSheet, dropFromSheets, duesPaid };
+module.exports = { addToSheet, dropFromSheets, duesPaid, settleSheet };
