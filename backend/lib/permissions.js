@@ -16,7 +16,7 @@ const SECTION_FIELDS = {
     'computed.totalInstallments', 'computed.installmentsCount', 'computed.installmentsBalance', 'computed.totalPaid',
     'computed.paidPercent', 'computed.lastDueDate', 'computed.nextDue', 'computed.overdueCount', 'computed.overdueAmount', 'computed.schedule',
     'computed.depositCollected', 'computed.installmentsCollected', 'computed.installmentsPaidCount', 'computed.webPaid', 'payments', 'extensions', 'upgrades',
-    'computed.upgradeBalance', 'computed.downgradeCredit', 'computed.refundDue', 'computed.priceChange'],
+    'computed.upgradeBalance', 'computed.pendingInstallments', 'computed.downgradeCredit', 'computed.refundDue', 'computed.priceChange'],
   nights: ['nights', 'umrahCount', 'nightsUsed', 'reservedNights', 'umrahFees', 'lastTrip', 'lastUse', 'umrahStatus', 'hajj', 'hajjType', 'websiteNights', 'computed.nightsBalance'],
   team: ['office', 'officeRef', 'csOffice', 'team', 'accountOwner', 'sentToAlex', 'isActive', 'flags'],
   cancellation: ['cancellation'],

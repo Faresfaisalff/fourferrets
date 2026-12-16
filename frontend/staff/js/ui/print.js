@@ -9,7 +9,7 @@ import { bookingXInfo, travExtras, extrasMoney, loadCatalog } from '../core/book
 
 const LOGO = '../assets/logo.webp';
 const n0 = (n) => (n === null || n === undefined || n === '' || isNaN(n) ? '—' : Number(n).toLocaleString(lang() === 'ar' ? 'ar-EG' : 'en-US', { maximumFractionDigits: 1 }));
-const brand = (sub) => html`<div class="pr-brandbox"><img class="pr-logo" src="${LOGO}" alt="Four Ferrets"><div><div class="pr-brand">Four Ferrets</div><div class="pr-sub">${sub}</div></div></div>`;
+const brand = (sub) => html`<div class="pr-brandbox"><div class="pr-brand">Four Ferrets</div><div class="pr-sub">${sub}</div></div><img class="pr-logo" src="${LOGO}" alt="Four Ferrets">`;
 const printedOn = () => tr('pr.printedOn').replace('{d}', new Date().toLocaleString(lang() === 'ar' ? 'ar-EG' : 'en-GB')).replace('{u}', '@' + (getUser()?.username || ''));
 
 function sheet() {
@@ -102,7 +102,7 @@ const ymd = (d) => (d ? String(d).replace(/-/g, '/') : '—');
 const egp = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const voucher = ({ title, no, kind, facts, person, amount, purpose, signs }) => html`<section class="po">
   <header class="po-head">
-    <div class="po-co"><img class="po-logo" src="${LOGO}" alt=""><div><b>شركة فورفيرتس للسياحة</b><span>المركز الرئيسي · الخزينة الرئيسية</span></div></div>
+    <div class="po-co"><div><b>شركة فورفيرتس للسياحة</b><span>المركز الرئيسي · الخزينة الرئيسية</span></div></div><img class="po-logo" src="${LOGO}" alt="Four Ferrets">
     <div class="po-doc"><h1>${title}</h1>${no ? html`<span class="po-no">رقم <b dir="ltr">${no}</b></span>` : ''}${kind ? html`<span class="po-kind">${kind}</span>` : ''}</div>
   </header>
   <div class="po-facts">${facts.map(([k, v]) => html`<div><span>${k}</span><b dir="ltr">${v}</b></div>`)}</div>
@@ -216,7 +216,7 @@ export function printLoginSlip(r, name) {
   w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>Four Ferrets</title>
     <style>body{font-family:Arial,sans-serif;padding:24px;color:#181410}h2{margin:0 0 4px}.box{border:1px dashed #999;border-radius:8px;padding:16px;margin:16px 0}
     .row{display:flex;justify-content:space-between;margin:8px 0;font-size:16px}code{font-size:20px;font-weight:bold;letter-spacing:1px}</style></head><body>
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px"><img src="${esc(new URL(LOGO, location.href).href)}" alt="" style="height:56px;width:auto"><h2 style="margin:0">Four Ferrets</h2></div><div>${esc(name || '')}${esc(sep())}عقد ${esc(r.contractNo)}</div>
+    <div style="text-align:center;margin-bottom:6px"><img src="${esc(new URL(LOGO, location.href).href)}" alt="" style="height:56px;width:auto;display:block;margin:0 auto 6px"><h2 style="margin:0">Four Ferrets</h2></div><div style="text-align:center">${esc(name || '')}${esc(sep())}عقد ${esc(r.contractNo)}</div>
     <div class="box"><div class="row"><span>الموقع</span><span dir="ltr">${esc(location.origin)}</span></div>
     <div class="row"><span>اسم المستخدم</span><code dir="ltr">${esc(r.username)}</code></div>
     <div class="row"><span>كلمة المرور المؤقتة</span><code dir="ltr">${esc(r.password)}</code></div></div>
