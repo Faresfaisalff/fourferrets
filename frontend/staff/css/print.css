@@ -87,14 +87,14 @@
 }
 /* trip program (برنامج الرحلة): the company's paper form, on paper and opened again in Trip follow-up */
 .tp{font-size:11pt; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
-.tp-title{text-align:center; font-size:18pt; margin:8px 0 6px;}
-.tp-bar{background:#e4e0dc; text-align:center; font-size:12pt; margin:10px 0 6px; padding:3px 0;}
-.tp-kv, .tp-rows{width:100%; border-collapse:separate; border-spacing:4px 5px;}
+.tp-title{text-align:center; font-size:17pt; margin:6px 0 4px;}
+.tp-bar{background:#e4e0dc; text-align:center; font-size:12pt; margin:8px 0 4px; padding:2px 0;}
+.tp-kv, .tp-rows{width:100%; border-collapse:separate; border-spacing:3px 3px;}
+.tp-rows{table-layout:fixed; font-size:10pt;}
 .tp-kv th, .tp-rows th{text-align:start; font-weight:600; white-space:nowrap; padding:0 2px;}
 .tp-kv td{border-bottom:1px dotted #555; width:35%;}
-.tp-rows td{width:13%;}
-.tp-rows td:nth-of-type(1){width:30%;}
-.tp-box{display:block; min-height:7mm; border:1px solid #555; padding:1mm 2mm; line-height:5mm;}
+.tp-box{display:block; min-height:6.5mm; border:1px solid #555; padding:1mm 1.5mm; line-height:4.5mm; overflow-wrap:anywhere;}
+.tp-rows th{white-space:normal; line-height:1.25; font-size:9.5pt;}
 .tp-lead{margin:4px 0 8px;}
 .tp-h{font-size:11.5pt; text-decoration:underline; margin:8px 0 4px;}
 .tp-rules{margin:0; padding-inline-start:18px; font-size:10pt;}

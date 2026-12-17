@@ -56,6 +56,7 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(sheet).toContainText('ZZ Madinah Hotel');
   await expect(sheet).toContainText('21/01/2027');                                          // 16/01 + 5 nights
   await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText('21/01/2027');            // Madinah starts when Makkah ends
+  await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText('25/01/2027');            // no Madinah nights: its last day is the return day
   await expect(sheet).not.toContainText('عدد الليالي');                                  // nights only give the end date
   await expect(sheet).toContainText('ZZ Airline');
   await expect(sheet).toContainText('الصالة ( 3 ) قبل السفر');
@@ -91,6 +92,21 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await page.evaluate(() => { window.print = () => {}; });
   await page.getByRole('dialog').getByRole('button', { name: 'Print again' }).click();
   await expect(sheet).toContainText('MS 669');
+  // the paper fits on one A4 page: saved with no lines of its own, the trip prints the company's six standard lines
+  expect((await call(page, `/schedule/${tripId}/program`, { method: 'PUT', body: { reps: [{ name: 'ZZ Rep', phone: '0500 111 222' }, { name: 'ZZ Rep Two', phone: '0500 333 444' }], notes: 'ZZ note' } })).ok).toBe(true);
+  await page.goto(`/staff/#/contracts/${db.CONTRACT}`);
+  await page.getByRole('dialog').getByRole('tab', { name: 'Bookings' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Print program' }).first().click();
+  const third = page.getByRole('dialog', { name: 'Print program' });
+  await third.getByLabel('Flight no.').first().fill('MS 669');
+  await third.getByLabel('Cairo airport hall').fill('3');
+  await page.evaluate(() => { window.print = () => {}; });
+  await third.getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(sheet).toContainText('يجب استخراج تصريح سفر');
+  await page.evaluate(() => document.body.classList.add('is-printing'));
+  const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+  await page.evaluate(() => document.body.classList.remove('is-printing'));
+  expect((pdf.match(/\/Type\s*\/Page[^s]/g) || []).length).toBe(1);
   expect(errs).toEqual([]);
 });
 

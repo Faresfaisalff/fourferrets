@@ -227,7 +227,9 @@ export function programFor(r, trip) {
 export function programHtml(f) {
   const box = (v, ltr) => html`<span class="tp-box" ${ltr ? html`dir="ltr"` : ''}>${v || ''}</span>`;
   const flight = (lead, place, x) => html`<tr><th>${lead}</th><td>${box(place)}</td><th>يوم</th><td>${box(dmy(x.date), 1)}</td><th>رحلة رقم</th><td>${box(x.no, 1)}</td><th>الساعة</th><td>${box(x.time, 1)}</td></tr>`;
-  const stay = (lead, x) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td colspan="3">${box(dmy(x.from && x.nights ? plusDays(x.from, x.nights) : ''), 1)}</td></tr>`; // nights only give the end date
+  const stay = (lead, x, end) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td colspan="3">${box(dmy(end), 1)}</td></tr>`;
+  // the last day: check-in + nights; with no nights, Makkah ends when Madinah starts and Madinah on the return day
+  const last = (x, fallback) => (x.from && x.nights ? plusDays(x.from, x.nights) : fallback || '');
   return inArabic(() => html`<div class="tp">
     <header class="pr-head">${brand('شركة فور فيرتس للسياحة')}<div class="pr-ids"><div>التاريخ: <b dir="ltr">${dmy((f.printedAt ? new Date(f.printedAt) : new Date()).toLocaleDateString('en-CA'))}</b></div><div>رقم العقد: <b dir="ltr">${f.contractNo || ''}</b></div></div></header>
     <h1 class="tp-title">برنامج الرحلة</h1>
@@ -237,8 +239,9 @@ export function programHtml(f) {
     <h2 class="tp-bar">بيانات الرحلة</h2>
     <p class="tp-lead">تتشرف شركة فور فيرتس للسياحة بانضمامكم إلى رحلاتها ويسعدها أن تتشرف بخدمتكم في الفوج الذي يبدأ سفره في <b dir="ltr">${dmy(f.start)}</b> وينتهي في <b dir="ltr">${dmy(f.end)}</b></p>
     <h3 class="tp-h">إرشادات هامة:</h3>
-    <table class="tp-rows">${flight('السفر على خطوط', f.airline, f.go)}${stay('التسكين بمكة المكرمة فندق', f.makkah)}
-      ${stay('التسكين بالمدينة المنورة فندق', f.madinah)}${flight('العودة من مطار', f.back.airport, f.back)}</table>
+    <table class="tp-rows"><colgroup>${[26, 17, 12, 14, 9, 9, 6, 7].map((w) => html`<col style="width:${w}%">`)}</colgroup>
+      ${flight('السفر على خطوط', f.airline, f.go)}${stay('التسكين بمكة المكرمة فندق', f.makkah, last(f.makkah, f.madinah.from))}
+      ${stay('التسكين بالمدينة المنورة فندق', f.madinah, last(f.madinah, f.back.date))}${flight('العودة من مطار', f.back.airport, f.back)}</table>
     <h3 class="tp-h">لراحتكم يجب اتباع التعليمات التالية:</h3>
     <ul class="tp-rules">${f.rules.map((x) => html`<li>${x}</li>`)}</ul>
     <h2 class="tp-bar">أرقام ممثلي خدمة العملاء بالسعودية</h2>
