@@ -212,20 +212,22 @@ const plusDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(
 /** What the program prints for one booking on a trip: the client's part from the booking, the rest from the trip. */
 export function programFor(r, trip) {
   const t = trip || {}, p = t.program || {}, h = hotelNamesOf(r);
-  const stay = (c) => { const x = t[c] || {}; return { hotel: h[c].join(' / ') || x.hotel || '', from: x.from || '', to: x.from && x.nights ? plusDays(x.from, x.nights) : '' }; };
+  // Hotels: the booking's own (typed on the reservation), else the trip's. Madinah starts when Makkah ends unless the trip says.
+  const stay = (c, start) => { const x = t[c] || {}; return { hotel: h[c].join(' / ') || x.hotel || '', from: x.from || start || '', nights: Number(x.nights) || 0 }; };
+  const makkah = stay('makkah', String(r.start || '').slice(0, 10));
   const plan = (r.roomPlan && (r.roomPlan.makkah || r.roomPlan.madinah)) || [];
   const room = r.room && r.room.roomId ? 'مشتركة' : plan.map((n, i) => (n ? (n > 1 ? `${n} × ` : '') + (ROOM[i] || `${i + 1} أسرّة`) : '')).filter(Boolean).join('، ');
   const meals = inArabic(() => ['breakfast', 'lunch', 'dinner'].filter((k) => (r.travelers || []).some((x) => travExtras(x).includes(k))).map((k) => bookingXInfo(r, k).name));
   return { contractNo: r.contractNo, client: r.clientName, persons: (r.travelers || []).length || r.seats || 1, room, meals: meals.join(' و') || 'بدون',
-    start: r.start, end: r.end, airline: t.airline || '', makkah: stay('makkah'), madinah: stay('madinah'),
+    start: r.start, end: r.end, airline: t.airline || '', makkah, madinah: stay('madinah', makkah.from && makkah.nights ? plusDays(makkah.from, makkah.nights) : ''),
     rules: (p.rules || []).length ? p.rules : PROGRAM_RULES, reps: (p.reps || []).length ? p.reps : PROGRAM_REPS, notes: p.notes || '' };
 }
-/** Print the program. f = programFor(...) plus the flights typed at the desk: go / back { airport, date, no, time }. */
+/** Print the program. f = programFor(...) with the stays and flights checked at the desk: makkah / madinah { hotel, from, nights }, go / back { airport, date, no, time }. */
 export function printProgram(f) {
   const s = sheet();
   const box = (v, ltr) => html`<span class="tp-box" ${ltr ? html`dir="ltr"` : ''}>${v || ''}</span>`;
   const flight = (lead, place, x) => html`<tr><th>${lead}</th><td>${box(place)}</td><th>يوم</th><td>${box(dmy(x.date), 1)}</td><th>رحلة رقم</th><td>${box(x.no, 1)}</td><th>الساعة</th><td>${box(x.time, 1)}</td></tr>`;
-  const stay = (lead, x) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td colspan="3">${box(dmy(x.to), 1)}</td></tr>`;
+  const stay = (lead, x) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td>${box(dmy(x.from && x.nights ? plusDays(x.from, x.nights) : ''), 1)}</td><th>عدد الليالي</th><td>${box(x.nights || '', 1)}</td></tr>`;
   inArabic(() => render(s, html`<div class="tp">
     <header class="pr-head">${brand('شركة فور فيرتس للسياحة')}<div class="pr-ids"><div>التاريخ: <b dir="ltr">${dmy(new Date().toLocaleDateString('en-CA'))}</b></div><div>رقم العقد: <b dir="ltr">${f.contractNo || ''}</b></div></div></header>
     <h1 class="tp-title">برنامج الرحلة</h1>

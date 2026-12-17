@@ -3,7 +3,7 @@
 // 8054-8147, 8399-8413, 488-541). The server leaves out the parts this employee may not see; the window only
 // shows what came. Booking actions (payments towards extras, discounts, hotels, names) come with Stage 3.
 /* global gsap */
-import { html, render, raw, $, $$ } from '../../../js/core/html.js';
+import { html, render, raw, esc, $, $$ } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
 import { getUser } from '../../../js/core/session.js';
@@ -833,27 +833,39 @@ async function bookingClick(t) {
   const pg = t.closest('[data-bk-program]'); if (pg) { await busy(pg, () => programDialog((w.bookings || []).find((x) => x._id === pg.dataset.bkProgram))); return true; }
   return false;
 }
-/** Print the trip program for a booking: the flights are typed here (filled from the trip), the rest comes from the trip and booking. */
+/** Print the trip program for a booking: the stays and flights are checked here (filled from the booking and trip), the rest comes from them as is. */
 async function programDialog(r) {
   let trip;
   try { trip = ((await api('/schedule?staff=1&all=1')) || []).find((s) => s._id === String(r.scheduleId)); } catch (x) { toast(errorText(x), 'error'); return; }
   if (!trip) { toast(tr('tp.noTrip'), 'error'); return; }
+  const pf = programFor(r, trip);
+  const city = (c) => html`<h3 class="cw-wide">${tr('city.' + c)}</h3>
+    ${row(c + 'Hotel', tr('tp.hotel'), `maxlength="120" dir="auto" value="${esc(pf[c].hotel)}"`)}${row(c + 'From', tr('tp.from'), `type="date" value="${pf[c].from}"`)}${row(c + 'Nights', tr('tp.nights'), `type="number" min="0" max="60" step="1" value="${pf[c].nights || ''}"`)}`;
   const row = (k, label, attrs) => html`<div class="field"><label for="tpf-${k}">${label}</label><input id="tpf-${k}" class="input" name="${k}" ${raw(attrs)}></div>`;
   const d = openDialog({ title: tr('tp.print'), wide: true, body: html`<form class="cw-form" data-tp-form novalidate>
     ${trip.flight ? html`<p class="hint cw-wide">${tr('sc.flight')}: <span dir="auto">${trip.flight}</span></p>` : ''}
     <h3 class="cw-wide">${tr('tp.go')}${trip.airline ? html`${sep()}${trip.airline}` : ''}</h3>
     ${row('goDate', tr('tp.day'), `type="date" value="${String(r.start || '').slice(0, 10)}"`)}${row('goNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr" required')}${row('goTime', tr('tp.time'), 'type="time"')}
+    ${city('makkah')}${city('madinah')}
     <h3 class="cw-wide">${tr('tp.back')}</h3>
     ${row('backFrom', tr('tp.backFrom'), 'maxlength="40" dir="auto" value="جدة"')}${row('backDate', tr('tp.day'), `type="date" value="${String(r.end || '').slice(0, 10)}"`)}${row('backNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr"')}${row('backTime', tr('tp.time'), 'type="time"')}
     <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-dlg-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('tp.printNow')}</button></div></form>` });
   const f = $('[data-tp-form]', d.el);
   f.goNo.focus();
+  // Madinah check-in follows the end of the Makkah stay until it is typed by hand.
+  f.madinahFrom.addEventListener('input', () => { f.madinahFrom.dataset.touched = '1'; });
+  f.addEventListener('input', (e) => {
+    if (!['makkahFrom', 'makkahNights'].includes(e.target.name) || f.madinahFrom.dataset.touched || !f.makkahFrom.value) return;
+    const x = new Date(f.makkahFrom.value + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + (Number(f.makkahNights.value) || 0));
+    f.madinahFrom.value = x.toISOString().slice(0, 10);
+  });
   f.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!f.reportValidity()) return;
     const v = (n) => f[n].value.trim();
     d.close();
-    printProgram({ ...programFor(r, trip), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
+    const stay = (c) => ({ hotel: v(c + 'Hotel'), from: v(c + 'From'), nights: Number(v(c + 'Nights')) || 0 });
+    printProgram({ ...pf, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
   });
 }
 async function bookingSubmit(f, btn) {

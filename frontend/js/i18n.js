@@ -2141,7 +2141,8 @@ Object.assign(STRINGS.en, {
   'tp.rules': 'Instructions (one per line)', 'tp.repName': 'Customer service {n}: name', 'tp.repPhone': 'Customer service {n}: phone',
   'tp.notes': 'Notes', 'tp.save': 'Save program', 'tp.noTrip': 'The trip of this booking was not found',
   'tp.go': 'Outbound flight', 'tp.back': 'Return flight', 'tp.backFrom': 'Return from airport',
-  'tp.day': 'Day', 'tp.flightNo': 'Flight no.', 'tp.time': 'Time'
+  'tp.day': 'Day', 'tp.flightNo': 'Flight no.', 'tp.time': 'Time',
+  'tp.hotel': 'Hotel', 'tp.from': 'Check-in', 'tp.nights': 'Nights'
 });
 Object.assign(STRINGS.ar, {
   'tp.program': 'البرنامج', 'tp.print': 'طباعة البرنامج', 'tp.printNow': 'طباعة',
@@ -2149,5 +2150,6 @@ Object.assign(STRINGS.ar, {
   'tp.rules': 'التعليمات (كل تعليمة في سطر)', 'tp.repName': 'خدمة العملاء {n}: الاسم', 'tp.repPhone': 'خدمة العملاء {n}: الهاتف',
   'tp.notes': 'ملاحظات', 'tp.save': 'حفظ البرنامج', 'tp.noTrip': 'لم يتم العثور على رحلة هذا الحجز',
   'tp.go': 'رحلة الذهاب', 'tp.back': 'رحلة العودة', 'tp.backFrom': 'العودة من مطار',
-  'tp.day': 'اليوم', 'tp.flightNo': 'رقم الرحلة', 'tp.time': 'الساعة'
+  'tp.day': 'اليوم', 'tp.flightNo': 'رقم الرحلة', 'tp.time': 'الساعة',
+  'tp.hotel': 'الفندق', 'tp.from': 'تاريخ الدخول', 'tp.nights': 'عدد الليالي'
 });

@@ -9,7 +9,12 @@ const call = (page, p, o = {}) => page.evaluate(async ([p, o]) => {
   try { return { ok: true, body: await api(p, o) }; } catch (e) { return { ok: false, status: e.status, error: e.message }; }
 }, [p, o]);
 
-test.beforeAll(async () => { await db.connect(); await db.resetBookings(); await db.makeBooking(run().tripId); });
+const path = require('path');
+const Reservation = () => require(path.join(__dirname, '..', '..', 'backend', 'models', 'Reservation'));
+test.beforeAll(async () => {
+  await db.connect(); await db.resetBookings(); await db.makeBooking(run().tripId);
+  await Reservation().updateOne({ contractNo: db.CONTRACT }, { $set: { hotelNames: { makkah: ['ZZ Makkah Hotel'], madinah: ['ZZ Madinah Hotel'] } } }); // hotels typed on the reservation
+});
 test.afterAll(async () => { await db.resetBookings(); await db.disconnect(); });
 
 test('the program is saved on the trip, kept off the public list, and printed for a booking in Arabic', async ({ page, request }) => {
@@ -32,6 +37,10 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   const form = page.getByRole('dialog', { name: 'Print program' });
   await form.getByLabel('Flight no.').first().fill('MS 669');
   await form.getByLabel('Time').first().fill('07:30');
+  await expect(form.getByLabel('Hotel').first()).toHaveValue('ZZ Makkah Hotel');          // from the reservation
+  await expect(form.getByLabel('Hotel').nth(1)).toHaveValue('ZZ Madinah Hotel');
+  await form.getByLabel('Check-in').first().fill('2027-01-16');
+  await form.getByLabel('Nights').first().fill('5');
   await page.evaluate(() => { window.print = () => {}; });
   await form.getByRole('button', { name: 'Print', exact: true }).click();
   const sheet = page.locator('#printSheet');
@@ -39,6 +48,11 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(sheet).toContainText('برنامج الرحلة');
   await expect(sheet).toContainText('MS 669');
   await expect(sheet).toContainText('07:30');
+  await expect(sheet).toContainText('ZZ Makkah Hotel');
+  await expect(sheet).toContainText('ZZ Madinah Hotel');
+  await expect(sheet).toContainText('21/01/2027');                                          // 16/01 + 5 nights
+  await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText('21/01/2027');            // Madinah starts when Makkah ends
+  await expect(sheet).toContainText('عدد الليالي');
   await expect(sheet).toContainText(db.CONTRACT);
   await expect(sheet).toContainText('ZZ rule two');
   await expect(sheet).toContainText('ZZ Rep');
