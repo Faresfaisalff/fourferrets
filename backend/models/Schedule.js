@@ -45,6 +45,12 @@ const ScheduleSchema = new mongoose.Schema(
     // This trip's own extras prices { key: { adult, child, infant } }; missing = the general price.
     // Staff only: never sent on the public trip list.
     extraPrices: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    // The printed trip program (برنامج الرحلة), same for every client on the trip. Staff only: never public.
+    // rules = the instruction lines; reps = customer service in Saudi Arabia. Empty = the form's default lines.
+    program: {
+      type: new mongoose.Schema({ rules: { type: [String], default: undefined }, reps: { type: [{ _id: false, name: String, phone: String }], default: undefined }, notes: String }, { _id: false }),
+      default: undefined
+    },
     // Photos of the trip (public, shown on the trip cards): files in backend/uploads/trips.
     photos: { type: [{ file: { type: String, required: true }, caption: { type: String, trim: true } }], default: undefined }
   },

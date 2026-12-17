@@ -73,6 +73,24 @@
   .rc-kv th{width:35%;}
   .rc-sign{display:flex; justify-content:space-between; margin-top:40px; font-size:10pt;}
   .rc-sign span{border-top:1px solid #555; padding-top:4px; min-width:55mm; text-align:center;}
+  /* trip program (برنامج الرحلة): the company's paper form */
+  .tp{font-size:11pt; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .tp-title{text-align:center; font-size:18pt; margin:8px 0 6px;}
+  .tp-bar{background:#e4e0dc; text-align:center; font-size:12pt; margin:10px 0 6px; padding:3px 0;}
+  .tp-kv, .tp-rows{width:100%; border-collapse:separate; border-spacing:4px 5px;}
+  .tp-kv th, .tp-rows th{text-align:start; font-weight:600; white-space:nowrap; padding:0 2px;}
+  .tp-kv td{border-bottom:1px dotted #555; width:35%;}
+  .tp-rows td{width:13%;}
+  .tp-rows td:nth-of-type(1){width:30%;}
+  .tp-box{display:block; min-height:7mm; border:1px solid #555; padding:1mm 2mm; line-height:5mm;}
+  .tp-lead{margin:4px 0 8px;}
+  .tp-h{font-size:11.5pt; text-decoration:underline; margin:8px 0 4px;}
+  .tp-rules{margin:0; padding-inline-start:18px; font-size:10pt;}
+  .tp-rules li{margin:1px 0;}
+  .tp-reps{display:flex; flex-wrap:wrap; gap:4px 24px; margin:4px 0;}
+  .tp-notes i{display:block; border-bottom:1px dotted #555; height:7mm;}
+  .tp-sign{display:flex; justify-content:space-between; margin-top:10px;}
+  .tp-sign p{margin:4px 0;}
 }
 @media print{
   .rp-print .rp-wrap, .rp-print .sx-table-wrap{max-height:none; overflow:visible; border:none;}

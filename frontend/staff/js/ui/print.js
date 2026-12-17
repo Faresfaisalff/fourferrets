@@ -5,7 +5,7 @@ import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
 import { getUser, IS_NATIVE } from '../../../js/core/session.js';
 import { money, date, sep, rarr, arabicAmountWords } from '../../../js/core/format.js';
-import { bookingXInfo, travExtras, extrasMoney, loadCatalog } from '../core/booking-money.js';
+import { bookingXInfo, travExtras, extrasMoney, loadCatalog, hotelNamesOf } from '../core/booking-money.js';
 import { label } from '../../../js/core/lists.js';
 
 const LOGO = '../assets/logo.webp';
@@ -191,6 +191,60 @@ export async function printContract(c) {
       <div class="pr-ids"><div>${tr('ct.col.no')}: <b>${c.contractNo}</b></div>${c.ref ? html`<div>${tr('ct.refShort')}: <b>${c.ref}</b></div>` : ''}
         <div>${tr('ct.col.status')}: <b>${tr('ct.status.' + (comp.status || 'active'))}</b></div></div></header>
     <h1 class="pr-name"><bdi>${cl.name || '—'}</bdi></h1>${parts}<div class="pr-foot">${printedOn()}</div>`);
+  return printSheet(s);
+}
+
+/* ---------- the trip program (برنامج الرحلة), the company's paper form; always Arabic ---------- */
+// The lines printed on the company's form; a trip's own lines (Trips → Program) replace them.
+export const PROGRAM_RULES = [
+  'يجب استخراج تصريح سفر لمن هم في سن التجنيد',
+  'برجاء الاحتفاظ بنسخة من البرنامج لتقديمها لممثلي خدمة العملاء بالسعودية',
+  'لكل فرد وزن مجاني قدره 46 كيلو جرام مقسم على حقيبتين بالإضافة إلى هاند باج صعود للطائرة بحد أقصى 7 كيلو',
+  'برجاء التواجد بمطار القاهرة الصالة (      ) قبل السفر بأربع ساعات',
+  'الطيران التابع للعميل تكون كافة الانتقالات الداخلية عن طريقه',
+  'يجب على المعتمر تحميل تطبيق نسك قبل السفر وذلك لحجز الروضة الشريفة بالمدينة المنورة'
+];
+export const PROGRAM_REPS = [{ name: 'أحمد شكري', phone: '' }, { name: 'أحمد بركات', phone: '' }];
+const ROOM = ['فردية', 'ثنائية', 'ثلاثية', 'رباعية', 'خماسية', 'سداسية'];
+const dmy = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
+const plusDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + Number(n || 0)); return x.toISOString().slice(0, 10); };
+
+/** What the program prints for one booking on a trip: the client's part from the booking, the rest from the trip. */
+export function programFor(r, trip) {
+  const t = trip || {}, p = t.program || {}, h = hotelNamesOf(r);
+  const stay = (c) => { const x = t[c] || {}; return { hotel: h[c].join(' / ') || x.hotel || '', from: x.from || '', to: x.from && x.nights ? plusDays(x.from, x.nights) : '' }; };
+  const plan = (r.roomPlan && (r.roomPlan.makkah || r.roomPlan.madinah)) || [];
+  const room = r.room && r.room.roomId ? 'مشتركة' : plan.map((n, i) => (n ? (n > 1 ? `${n} × ` : '') + (ROOM[i] || `${i + 1} أسرّة`) : '')).filter(Boolean).join('، ');
+  const meals = inArabic(() => ['breakfast', 'lunch', 'dinner'].filter((k) => (r.travelers || []).some((x) => travExtras(x).includes(k))).map((k) => bookingXInfo(r, k).name));
+  return { contractNo: r.contractNo, client: r.clientName, persons: (r.travelers || []).length || r.seats || 1, room, meals: meals.join(' و') || 'بدون',
+    start: r.start, end: r.end, airline: t.airline || '', makkah: stay('makkah'), madinah: stay('madinah'),
+    rules: (p.rules || []).length ? p.rules : PROGRAM_RULES, reps: (p.reps || []).length ? p.reps : PROGRAM_REPS, notes: p.notes || '' };
+}
+/** Print the program. f = programFor(...) plus the flights typed at the desk: go / back { airport, date, no, time }. */
+export function printProgram(f) {
+  const s = sheet();
+  const box = (v, ltr) => html`<span class="tp-box" ${ltr ? html`dir="ltr"` : ''}>${v || ''}</span>`;
+  const flight = (lead, place, x) => html`<tr><th>${lead}</th><td>${box(place)}</td><th>يوم</th><td>${box(dmy(x.date), 1)}</td><th>رحلة رقم</th><td>${box(x.no, 1)}</td><th>الساعة</th><td>${box(x.time, 1)}</td></tr>`;
+  const stay = (lead, x) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td colspan="3">${box(dmy(x.to), 1)}</td></tr>`;
+  inArabic(() => render(s, html`<div class="tp">
+    <header class="pr-head">${brand('شركة فور فيرتس للسياحة')}<div class="pr-ids"><div>التاريخ: <b dir="ltr">${dmy(new Date().toLocaleDateString('en-CA'))}</b></div><div>رقم العقد: <b dir="ltr">${f.contractNo || ''}</b></div></div></header>
+    <h1 class="tp-title">برنامج الرحلة</h1>
+    <h2 class="tp-bar">بيانات العقد</h2>
+    <table class="tp-kv"><tr><th>اسم العميل</th><td><bdi>${f.client || ''}</bdi></td><th>نوع الغرفة</th><td>${f.room || '—'}</td></tr>
+      <tr><th>عدد الأفراد</th><td>${f.persons}</td><th>وجبات</th><td>${f.meals}</td></tr></table>
+    <h2 class="tp-bar">بيانات الرحلة</h2>
+    <p class="tp-lead">تتشرف شركة فور فيرتس للسياحة بانضمامكم إلى رحلاتها ويسعدها أن تتشرف بخدمتكم في الفوج الذي يبدأ سفره في <b dir="ltr">${dmy(f.start)}</b> وينتهي في <b dir="ltr">${dmy(f.end)}</b></p>
+    <h3 class="tp-h">إرشادات هامة:</h3>
+    <table class="tp-rows">${flight('السفر على خطوط', f.airline, f.go)}${stay('التسكين بمكة المكرمة فندق', f.makkah)}
+      ${stay('التسكين بالمدينة المنورة فندق', f.madinah)}${flight('العودة من مطار', f.back.airport, f.back)}</table>
+    <h3 class="tp-h">لراحتكم يجب اتباع التعليمات التالية:</h3>
+    <ul class="tp-rules">${f.rules.map((x) => html`<li>${x}</li>`)}</ul>
+    <h2 class="tp-bar">أرقام ممثلي خدمة العملاء بالسعودية</h2>
+    <p class="tp-reps">${f.reps.map((x) => html`<span>أ/ ${x.name || ''} ( <b dir="ltr">${x.phone || ''}</b> )</span>`)}</p>
+    <p class="tp-notes">ملاحظات: ${f.notes ? html`<span dir="auto">${f.notes}</span>` : html`<i></i><i></i>`}</p>
+    <div class="tp-sign"><div><p>اسم العميل: <bdi>${f.client || ''}</bdi></p><p>التوقيع: ............................</p></div><div><p>ممثل خدمة العملاء</p><p>............................</p></div></div>
+    <div class="pr-foot">${printedOn()}</div></div>`));
+  s.dir = 'rtl'; s.lang = 'ar';
   return printSheet(s);
 }
 

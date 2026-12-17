@@ -17,7 +17,7 @@ const view = (s) => {
 
 // The public list leaves out the office-only facts: price, flight, airline, trip number, hotel surcharges.
 const publicView = (s) => {
-  const { price, flight, airline, tripNo, ...o } = view(s);
+  const { price, flight, airline, tripNo, program, ...o } = view(s);
   const city = (c) => (c ? { ...c, hotels: (c.hotels || []).map(({ extra, ...h }) => h) } : c);
   return { ...o, makkah: city(o.makkah), madinah: city(o.madinah) };
 };
@@ -110,6 +110,21 @@ router.put('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res) 
   let entry = await Schedule.findByIdAndUpdate(req.params.id, update, { new: true }).catch(() => null);
   if (!entry) return res.status(404).json({ error: 'Departure not found.' });
   if (entry.seats < 0) entry = await Schedule.findByIdAndUpdate(entry._id, { $set: { seats: 0 } }, { new: true });
+  res.json(view(entry));
+}));
+
+// PUT /api/schedule/:id/program - the printed trip program (its own route: the trip form's PUT unsets what it doesn't send)
+router.put('/:id/program', requireAuth, requirePower('schedule'), wrap(async (req, res) => {
+  const b = req.body || {};
+  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  const rules = (Array.isArray(b.rules) ? b.rules : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 20);
+  const reps = (Array.isArray(b.reps) ? b.reps : []).map((x) => ({ name: str(x && x.name, 60), phone: str(x && x.phone, 30) }))
+    .filter((x) => x.name || x.phone).slice(0, 4);
+  if (reps.some((x) => x.phone && !/^[+\d][\d\s-]{5,}$/.test(x.phone))) return res.status(400).json({ error: 'Enter the phone numbers as numbers.' });
+  const program = { rules: rules.length ? rules : undefined, reps: reps.length ? reps : undefined, notes: str(b.notes, 500) || undefined };
+  const update = program.rules || program.reps || program.notes ? { $set: { program } } : { $unset: { program: 1 } };
+  const entry = await Schedule.findByIdAndUpdate(req.params.id, update, { new: true }).catch(() => null);
+  if (!entry) return res.status(404).json({ error: 'Departure not found.' });
   res.json(view(entry));
 }));
 

@@ -2134,3 +2134,20 @@ Object.assign(STRINGS.ar, {
   'sx.wait.contractRequests': 'طلبات عقود جديدة', 'al.contractRequests': 'طلب عقد جديد واحد|طلبا عقد جديدان|{n} طلبات عقود جديدة|{n} طلب عقد جديد|{n} طلب عقد جديد'
 });
 
+
+Object.assign(STRINGS.en, {
+  'tp.program': 'Program', 'tp.print': 'Print program', 'tp.printNow': 'Print',
+  'tp.hint': 'Printed for every client on this trip. The flights are typed when you print.',
+  'tp.rules': 'Instructions (one per line)', 'tp.repName': 'Customer service {n}: name', 'tp.repPhone': 'Customer service {n}: phone',
+  'tp.notes': 'Notes', 'tp.save': 'Save program', 'tp.noTrip': 'The trip of this booking was not found',
+  'tp.go': 'Outbound flight', 'tp.back': 'Return flight', 'tp.backFrom': 'Return from airport',
+  'tp.day': 'Day', 'tp.flightNo': 'Flight no.', 'tp.time': 'Time'
+});
+Object.assign(STRINGS.ar, {
+  'tp.program': 'البرنامج', 'tp.print': 'طباعة البرنامج', 'tp.printNow': 'طباعة',
+  'tp.hint': 'يُطبع لكل عملاء هذه الرحلة. تُكتب بيانات الطيران عند الطباعة.',
+  'tp.rules': 'التعليمات (كل تعليمة في سطر)', 'tp.repName': 'خدمة العملاء {n}: الاسم', 'tp.repPhone': 'خدمة العملاء {n}: الهاتف',
+  'tp.notes': 'ملاحظات', 'tp.save': 'حفظ البرنامج', 'tp.noTrip': 'لم يتم العثور على رحلة هذا الحجز',
+  'tp.go': 'رحلة الذهاب', 'tp.back': 'رحلة العودة', 'tp.backFrom': 'العودة من مطار',
+  'tp.day': 'اليوم', 'tp.flightNo': 'رقم الرحلة', 'tp.time': 'الساعة'
+});

@@ -18,7 +18,7 @@ import { travelersSummary, paymentsBox, discountBox, discountPreview, savePaymen
 import { busy, toast, errorText, showError, doneTick } from '../ui/feedback.js';
 import { waBtn, WA } from '../ui/wa.js';
 import { photoBox, avatar, fillPhotos, pickPhoto, removePhoto } from '../ui/photo.js';
-import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt } from '../ui/print.js';
+import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt, printProgram, programFor } from '../ui/print.js';
 import { countNow, drawBars, reduced } from '../motion/staff-motion.js';
 
 const SECTIONS = ['client', 'idNumber', 'contract', 'payments', 'nights', 'team', 'cancellation', 'notes', 'account'];
@@ -462,6 +462,7 @@ async function drawBookings(animate) {
         : html`<button type="button" class="btn btn--quiet ${r.travelers.some((x) => !(x.name || '').trim() || !(x.brought && x.brought.passport && x.brought.photo)) ? 'sx-neg' : ''}" data-bk-names="${r._id}">${tr(r.travelers.some((x) => !(x.name || '').trim()) ? 'bk.addNames' : 'bk.editNames')}</button>`) : ''}
       <p class="cw-meta">${r.createdBy ? html`${tr('bk.bookedBy').replace('{u}', '@' + r.createdBy)}${sep()}` : ''}${date((r.createdAt || '').slice(0, 10))}${r.notes ? html`${sep()}<span dir="auto">${r.notes}</span>` : ''}</p>
       ${phone && r.status !== 'rejected' ? waBtn(phone, WA.booking(r)) : ''}
+      ${r.status !== 'rejected' && r.scheduleId ? html`<button type="button" class="btn btn--line" data-bk-program="${r._id}">${tr('tp.print')}</button>` : ''}
       ${paymentsBox(r, { open: w.bk.pay === r._id })}
       ${discountBox(r, { open: w.bk.dr === r._id })}
     </article>`)}` : html`<p class="cw-meta">${tr('cd.noBookings')}</p>`);
@@ -829,7 +830,31 @@ async function bookingClick(t) {
     return true;
   }
   const no = t.closest('[data-bk-names]'); if (no) { w.bk = { names: no.dataset.bkNames }; await redraw(); $(`[data-bk-names-form] input`, w.dlg.current.el)?.focus(); return true; }
+  const pg = t.closest('[data-bk-program]'); if (pg) { await busy(pg, () => programDialog((w.bookings || []).find((x) => x._id === pg.dataset.bkProgram))); return true; }
   return false;
+}
+/** Print the trip program for a booking: the flights are typed here (filled from the trip), the rest comes from the trip and booking. */
+async function programDialog(r) {
+  let trip;
+  try { trip = ((await api('/schedule?staff=1&all=1')) || []).find((s) => s._id === String(r.scheduleId)); } catch (x) { toast(errorText(x), 'error'); return; }
+  if (!trip) { toast(tr('tp.noTrip'), 'error'); return; }
+  const row = (k, label, attrs) => html`<div class="field"><label for="tpf-${k}">${label}</label><input id="tpf-${k}" class="input" name="${k}" ${raw(attrs)}></div>`;
+  const d = openDialog({ title: tr('tp.print'), wide: true, body: html`<form class="cw-form" data-tp-form novalidate>
+    ${trip.flight ? html`<p class="hint cw-wide">${tr('sc.flight')}: <span dir="auto">${trip.flight}</span></p>` : ''}
+    <h3 class="cw-wide">${tr('tp.go')}${trip.airline ? html`${sep()}${trip.airline}` : ''}</h3>
+    ${row('goDate', tr('tp.day'), `type="date" value="${String(r.start || '').slice(0, 10)}"`)}${row('goNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr" required')}${row('goTime', tr('tp.time'), 'type="time"')}
+    <h3 class="cw-wide">${tr('tp.back')}</h3>
+    ${row('backFrom', tr('tp.backFrom'), 'maxlength="40" dir="auto" value="جدة"')}${row('backDate', tr('tp.day'), `type="date" value="${String(r.end || '').slice(0, 10)}"`)}${row('backNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr"')}${row('backTime', tr('tp.time'), 'type="time"')}
+    <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-dlg-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('tp.printNow')}</button></div></form>` });
+  const f = $('[data-tp-form]', d.el);
+  f.goNo.focus();
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!f.reportValidity()) return;
+    const v = (n) => f[n].value.trim();
+    d.close();
+    printProgram({ ...programFor(r, trip), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
+  });
 }
 async function bookingSubmit(f, btn) {
   const redraw = () => drawBookings(false);

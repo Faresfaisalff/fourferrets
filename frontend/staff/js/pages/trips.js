@@ -11,6 +11,7 @@ import { preqWhat } from '../ui/booking-bits.js';
 import { openDialog, confirmBox } from '../ui/dialog.js';
 import { busy, errorText, toast, showError, loadError } from '../ui/feedback.js';
 import { enterSection, enterItems, flash } from '../motion/staff-motion.js';
+import { PROGRAM_RULES, PROGRAM_REPS } from '../ui/print.js';
 
 export const stay = true;
 const photoUrl = (file) => uploadUrl('trips', file);
@@ -56,7 +57,7 @@ function drawTrips() {
         <p class="sx-muted">${facts(s)}</p>
         <p><span class="sx-tag ${(s.seats || 0) <= 0 ? 'is-red' : 'is-green'}">${(s.seats || 0) <= 0 ? tr('dash.soldOut') : `${num(s.seats)} ${tr('admin.seatsLeftLabel')}`}</span>
           ${s.start < t0 ? html` <span class="sx-tag">${tr('admin.departed')}</span>` : ''}${(s.photos || []).length ? html` <span class="sx-tag">${count('ph.count', s.photos.length)}</span>` : ''}</p></div>
-      <div class="tr-acts"><button type="button" class="btn btn--line" data-trip-edit="${s._id}">${tr('admin.edit')}</button><button type="button" class="btn btn--quiet" data-trip-del="${s._id}">${tr('admin.remove')}</button></div></article>`)}</div>`
+      <div class="tr-acts"><button type="button" class="btn btn--line" data-trip-edit="${s._id}">${tr('admin.edit')}</button><button type="button" class="btn btn--line" data-trip-program="${s._id}">${tr('tp.program')}</button><button type="button" class="btn btn--quiet" data-trip-del="${s._id}">${tr('admin.remove')}</button></div></article>`)}</div>`
     : html`<div class="sx-empty">${icon('calendar')}<p>${tr('admin.noDepartures')}</p></div>`);
 }
 
@@ -157,11 +158,35 @@ function openTrip(s) {
   });
 }
 
+/* ---------- the printed trip program: same for every client on the trip (printed from each booking) ---------- */
+function openProgram(s) {
+  const p = s.program || {};
+  const reps = [...((p.reps || []).length ? p.reps : PROGRAM_REPS), {}, {}, {}, {}].slice(0, 4);
+  const d = openDialog({ title: `${tr('tp.program')}${sep()}${L(s.destination)} ${date(s.start)}`, wide: true, body: html`<form class="cw-form" data-program-form novalidate>
+    <p class="hint cw-wide">${tr('tp.hint')}</p>
+    <div class="field cw-wide"><label for="tpRules">${tr('tp.rules')}</label><textarea id="tpRules" name="rules" rows="8" dir="rtl" lang="ar">${((p.rules || []).length ? p.rules : PROGRAM_RULES).join('\n')}</textarea></div>
+    ${reps.map((r, i) => html`<div class="field"><label for="tpRn${i}">${tr('tp.repName').replace('{n}', num(i + 1))}</label><input id="tpRn${i}" class="input" name="rn${i}" maxlength="60" dir="auto" value="${r.name || ''}"></div>
+      <div class="field"><label for="tpRp${i}">${tr('tp.repPhone').replace('{n}', num(i + 1))}</label><input id="tpRp${i}" class="input" name="rp${i}" maxlength="30" dir="ltr" inputmode="tel" value="${r.phone || ''}"></div>`)}
+    <div class="field cw-wide"><label for="tpNotes">${tr('tp.notes')}</label><textarea id="tpNotes" name="notes" rows="2" maxlength="500" dir="auto">${p.notes || ''}</textarea></div>
+    <p class="form-msg cw-wide" data-msg></p>
+    <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-dlg-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('tp.save')}</button></div></form>` });
+  const f = $('[data-program-form]', d.el);
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = { rules: f.rules.value.split('\n').map((x) => x.trim()).filter(Boolean), notes: f.notes.value,
+      reps: [0, 1, 2, 3].map((i) => ({ name: f['rn' + i].value, phone: f['rp' + i].value })) };
+    await busy($('button[type="submit"]', f), async () => {
+      try { await api(`/schedule/${encodeURIComponent(s._id)}/program`, { method: 'PUT', body }); toast(tr('sx.ct.saved')); d.close(); load(); } catch (x) { showError(f, x); }
+    });
+  });
+}
+
 function wire() {
   const on = { signal: ac.signal };
   main.addEventListener('click', async (e) => {
     const t = e.target;
     if (t.closest('[data-trip-new]')) { openTrip(null); return; }
+    const pg = t.closest('[data-trip-program]'); if (pg) { openProgram(trips.find((x) => x._id === pg.dataset.tripProgram)); return; }
     const ed = t.closest('[data-trip-edit]'); if (ed) { openTrip(trips.find((x) => x._id === ed.dataset.tripEdit)); return; }
     const del = t.closest('[data-trip-del]');
     if (del) {
