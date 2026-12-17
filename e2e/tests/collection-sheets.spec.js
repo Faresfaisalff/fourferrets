@@ -99,11 +99,11 @@ test('"edit collection sheets" access: remove a payment, and it leaves the contr
   await page.waitForTimeout(16000);
   await loginAs(page, db.NOACCESS);
   await page.goto('/staff/#/collection');
-  const open = page.locator('[data-sheet]').filter({ hasText: 'Open' }).filter({ hasText: 'Cash' });
+  const open = page.locator('[data-sheet]').filter({ hasText: 'Open' }).filter({ hasText: 'Cash' }).filter({ hasText: NO }); // only the test's (the day may hold real sheets)
   await expect(open.locator('tbody tr')).toHaveCount(1);
   await open.locator('[data-cs-remove]').click();
   await page.locator('form[data-confirm] button[type="submit"]').click();
-  await expect(open.locator('tbody tr')).toHaveCount(0);
+  await expect(open).toHaveCount(0);                                            // an open sheet left empty is hidden
   const c = (await model('Contract').findOne({ contractNo: NO }).lean());
   expect(c.payments.map((p) => p.amount)).toEqual([300, 700, 300, 200]);       // the 500 is gone from the contract
   // Without the access, removing is refused.

@@ -36,11 +36,11 @@ async function view(sheets) {
 // GET /api/collection-sheets?day=YYYY-MM-DD&collector=username → that day's sheets (and who has sheets that day).
 router.get('/', wrap(async (req, res) => {
   const day = DATE_RX.test(req.query.day || '') ? req.query.day : todayStr();
-  const filter = { day };
+  const filter = { day, $or: [{ open: false }, { 'items.0': { $exists: true } }] }; // an open sheet left empty (its payments removed) is not shown
   if (!req.seeAll) filter.collector = req.user.username;
   else if (req.query.collector) filter.collector = String(req.query.collector);
   const sheets = await CollectionSheet.find(filter).sort({ no: 1 });
-  const collectors = req.seeAll ? await CollectionSheet.distinct('collector', { day }) : [req.user.username];
+  const collectors = req.seeAll ? await CollectionSheet.distinct('collector', { day, $or: filter.$or }) : [req.user.username];
   res.json({ day, collectors, sheets: await view(sheets) });
 }));
 
