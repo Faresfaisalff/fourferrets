@@ -22,8 +22,11 @@ export const hotelsText = (h) => ['makkah', 'madinah'].filter((c) => (h[c] || []
 
 /** A traveller's name, or "name to add later"; staff see whether the passport / photo were brought. */
 const travName = (x) => ((x.name || '').trim() ? html`<bdi>${x.name}</bdi>` : html`<span class="sx-muted">${tr('bk.nameLater')}</span>`);
-const brought = (x) => html`<span class="bk-brought-tag">${['passport', 'photo'].map((k) => { const ok = !!(x.brought && x.brought[k]);
-  return html`<span class="${ok ? 'is-ok' : 'is-miss'}" title="${tr('bk.brought.' + k)}: ${tr(ok ? 'bk.brought.yes' : 'bk.brought.no')}" aria-label="${tr('bk.brought.' + k)}: ${tr(ok ? 'bk.brought.yes' : 'bk.brought.no')}">${ok ? '✓' : '✗'}</span>`; })}</span>`;
+// a paper counts when it was brought to the office or uploaded (by the client or Customer Service)
+const brought = (x, i, r) => html`<span class="bk-brought-tag">${['passport', 'photo'].map((k) => {
+  const up = (r.documents || []).some((d) => d.person === i && d.kind === k), ok = up || !!(x.brought && x.brought[k]);
+  const say = `${tr('bk.brought.' + k)}: ${tr(up ? 'bk.uploaded' : ok ? 'bk.brought.yes' : 'bk.brought.no')}`;
+  return html`<span class="${ok ? 'is-ok' : 'is-miss'}" title="${say}" aria-label="${say}">${ok ? '✓' : '✗'}</span>`; })}</span>`;
 
 /** Travellers, hotels, nights, room, fees, discount, payments, extras; then the names. */
 export function travelersSummary(r) {
@@ -45,7 +48,7 @@ export function travelersSummary(r) {
       ${m.due && r.status !== 'rejected' ? html`<span class="sx-pill ${m.done ? 'is-green' : 'is-gold'}">${m.done ? html`✓ ${tr('pay.fullyPaid')}` : html`${tr('pay.paid')} ${money(m.paid)}${sep()}${tr('pay.remaining')} ${money(m.remaining)}`}</span>` : ''}
       ${counts.map(([k, n]) => { const xi = bookingXInfo(r, k); return html`<span class="sx-pill" title="${xi.name}">${xi.icon} ${xi.name} ${num(n)}</span>`; })}
     </div>
-    <p class="bk-names">${list.map((x, i) => html`${i ? sep() : ''}${travName(x)}${x.age && x.age !== 'adult' ? html` <small>(${tr('age.' + x.age)})</small>` : ''}${brought(x)}`)}</p>`;
+    <p class="bk-names">${list.map((x, i) => html`${i ? sep() : ''}${travName(x)}${x.age && x.age !== 'adult' ? html` <small>(${tr('age.' + x.age)})</small>` : ''}${brought(x, i, r)}`)}</p>`;
 }
 
 /* ---------- hotels: chosen from the Admin's list (one per city); a hotel saved before always stays ---------- */

@@ -151,6 +151,8 @@ html[dir="rtl"] .sx-fold .ico{transform:scaleX(-1);}
   background:var(--red); color:var(--on-accent); font-size:.68rem; font-weight:700; display:grid; place-items:center; box-shadow:0 0 0 2px var(--sx-surface);}
 .sx-bell-count[hidden]{display:none;}
 .sx-bell-panel{width:min(380px, calc(100vw - 24px)); max-height:70vh; overflow:auto;}
+/* phones: the bell is not at the screen's edge, so the panel spans the top bar (it ran off the screen) */
+@media (max-width: 600px){ .sx-bell-wrap{position:static;} .sx-bell-panel{inset-inline:12px; width:auto; min-width:0;} }
 .sx-bell-head{display:flex; justify-content:space-between; align-items:center; padding:var(--s2) var(--s3) var(--s3);}
 .sx-bell-head a{font-size:var(--fs-sm); color:var(--red);}
 .sx-bell-row{display:flex; align-items:center; gap:var(--s3); padding:var(--s3); border-radius:var(--r-sm); color:var(--text); text-decoration:none;}

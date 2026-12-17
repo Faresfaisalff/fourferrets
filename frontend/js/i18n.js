@@ -1128,11 +1128,11 @@ Object.assign(STRINGS.ar, {
 
 // Passport / photo brought to the office
 Object.assign(STRINGS.en, {
-  'bk.brought.passport': 'Passport', 'bk.brought.photo': 'Photo', 'bk.brought.yes': 'brought', 'bk.brought.no': 'not brought yet',
+  'bk.brought.passport': 'Passport', 'bk.brought.photo': 'Photo', 'bk.brought.yes': 'brought', 'bk.uploaded': 'uploaded', 'bk.brought.no': 'not brought yet',
   'bk.editNames': 'Names, passport & photo'
 });
 Object.assign(STRINGS.ar, {
-  'bk.brought.passport': 'الجواز', 'bk.brought.photo': 'الصورة', 'bk.brought.yes': 'تم الاستلام', 'bk.brought.no': 'لم يُستلم بعد',
+  'bk.brought.passport': 'الجواز', 'bk.brought.photo': 'الصورة', 'bk.brought.yes': 'تم الاستلام', 'bk.uploaded': 'تم الرفع', 'bk.brought.no': 'لم يُستلم بعد',
   'bk.editNames': 'الأسماء والجواز والصورة'
 });
 
