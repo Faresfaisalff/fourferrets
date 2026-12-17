@@ -239,7 +239,7 @@ export function programHtml(f) {
     <h2 class="tp-bar">بيانات الرحلة</h2>
     <p class="tp-lead">تتشرف شركة فور فيرتس للسياحة بانضمامكم إلى رحلاتها ويسعدها أن تتشرف بخدمتكم في الفوج الذي يبدأ سفره في <b dir="ltr">${dmy(f.start)}</b> وينتهي في <b dir="ltr">${dmy(f.end)}</b></p>
     <h3 class="tp-h">إرشادات هامة:</h3>
-    <table class="tp-rows"><colgroup>${[26, 17, 12, 14, 9, 9, 6, 7].map((w) => html`<col style="width:${w}%">`)}</colgroup>
+    <table class="tp-rows"><colgroup>${[25, 17, 12, 14, 9, 9, 6, 8].map((w) => html`<col style="width:${w}%">`)}</colgroup>
       ${flight('السفر على خطوط', f.airline, f.go)}${stay('التسكين بمكة المكرمة فندق', f.makkah, last(f.makkah, f.madinah.from))}
       ${stay('التسكين بالمدينة المنورة فندق', f.madinah, last(f.madinah, f.back.date))}${flight('العودة من مطار', f.back.airport, f.back)}</table>
     <h3 class="tp-h">لراحتكم يجب اتباع التعليمات التالية:</h3>
