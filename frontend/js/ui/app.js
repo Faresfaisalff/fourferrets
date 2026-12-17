@@ -46,7 +46,8 @@ function intro() {
   const box = document.createElement('div');
   box.className = 'intro';
   box.setAttribute('aria-hidden', 'true');
-  render(box, html`<video src="assets/logo-intro.mp4" muted playsinline preload="auto"></video>`);
+  // a blank poster and hidden until it plays: otherwise Android shows its grey "play" circle while the video loads
+  render(box, html`<video src="assets/logo-intro.mp4" muted playsinline preload="auto" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" style="opacity:0"></video>`);
   document.body.appendChild(box);
   document.documentElement.classList.remove('intro-wait');
   const v = $('video', box);
@@ -54,6 +55,7 @@ function intro() {
   const end = () => { if (done) return; done = true; box.classList.add('is-out'); setTimeout(() => box.remove(), 500); };
   box.addEventListener('click', end);
   v.addEventListener('timeupdate', () => { if (v.currentTime >= 3) end(); });
+  v.addEventListener('playing', () => { v.style.opacity = '1'; });
   v.addEventListener('ended', end);
   v.addEventListener('error', end);
   const p = v.play(); if (p && p.catch) p.catch(end);
