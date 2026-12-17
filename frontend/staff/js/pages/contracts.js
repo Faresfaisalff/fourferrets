@@ -262,13 +262,7 @@ function wireSearch() {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       s.q.q = input.value.trim(); s.q.page = 1;
-      await load({ animate: true });
-      // A full contract no., Ref or mobile: open it right away ("*301" asks for the list, names open with Enter).
-      const exact = (s.data ? s.data.rows : []).filter((r) => r.exact && (r.exactBy || []).some((f) => f !== 'name'));
-      if (s.q.q && !s.q.q.startsWith('*') && exact.length && s.autoOpened !== s.q.q) {
-        s.autoOpened = s.q.q;
-        location.hash = '#/contracts/' + encodeURIComponent(exact[0].contractNo);
-      }
+      await load({ animate: true }); // typing only lists the matches; Enter opens the first one (owner's choice)
     }, 350);
   });
   input.addEventListener('keydown', async (e) => {

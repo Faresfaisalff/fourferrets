@@ -15,7 +15,11 @@ test('search by contract no. opens the window; only the parts this employee may 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contracts');
   await expect(page.getByRole('button', { name: /New contract/ })).toHaveCount(0);     // no "add" access
   await page.getByRole('searchbox').fill(db.CONTRACT);
-  await expect(page).toHaveURL(new RegExp('#/contracts/' + db.CONTRACT + '$'));         // exact number: opens by itself
+  await expect(page.locator('.sx-table tbody tr')).toHaveCount(1);
+  await page.waitForTimeout(800);
+  await expect(page).toHaveURL(/#\/contracts$/);                                       // typing only lists it
+  await page.getByRole('searchbox').press('Enter');
+  await expect(page).toHaveURL(new RegExp('#/contracts/' + db.CONTRACT + '$'));         // Enter opens it
   await expect(win(page)).toContainText('ZZ E2E Client');
   const tabs = win(page).getByRole('tab');
   await expect(tabs.filter({ hasText: 'Cancellation' })).toHaveCount(0);               // no cancel power, not cancelled
