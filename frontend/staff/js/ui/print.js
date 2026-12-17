@@ -222,14 +222,14 @@ export function programFor(r, trip) {
     start: r.start, end: r.end, airline: t.airline || '', makkah, madinah: stay('madinah', makkah.from && makkah.nights ? plusDays(makkah.from, makkah.nights) : ''),
     rules: (p.rules || []).length ? p.rules : PROGRAM_RULES, reps: (p.reps || []).length ? p.reps : PROGRAM_REPS, notes: p.notes || '' };
 }
-/** Print the program. f = programFor(...) with the stays and flights checked at the desk: makkah / madinah { hotel, from, nights }, go / back { airport, date, no, time }. */
-export function printProgram(f) {
-  const s = sheet();
+/** The program page. f = programFor(...) with the stays and flights checked at the desk: makkah / madinah { hotel, from, nights },
+    go / back { airport, date, no, time }; printedAt = when it was first printed (reopened from the trip follow-up). */
+export function programHtml(f) {
   const box = (v, ltr) => html`<span class="tp-box" ${ltr ? html`dir="ltr"` : ''}>${v || ''}</span>`;
   const flight = (lead, place, x) => html`<tr><th>${lead}</th><td>${box(place)}</td><th>يوم</th><td>${box(dmy(x.date), 1)}</td><th>رحلة رقم</th><td>${box(x.no, 1)}</td><th>الساعة</th><td>${box(x.time, 1)}</td></tr>`;
   const stay = (lead, x) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td colspan="3">${box(dmy(x.from && x.nights ? plusDays(x.from, x.nights) : ''), 1)}</td></tr>`; // nights only give the end date
-  inArabic(() => render(s, html`<div class="tp">
-    <header class="pr-head">${brand('شركة فور فيرتس للسياحة')}<div class="pr-ids"><div>التاريخ: <b dir="ltr">${dmy(new Date().toLocaleDateString('en-CA'))}</b></div><div>رقم العقد: <b dir="ltr">${f.contractNo || ''}</b></div></div></header>
+  return inArabic(() => html`<div class="tp">
+    <header class="pr-head">${brand('شركة فور فيرتس للسياحة')}<div class="pr-ids"><div>التاريخ: <b dir="ltr">${dmy((f.printedAt ? new Date(f.printedAt) : new Date()).toLocaleDateString('en-CA'))}</b></div><div>رقم العقد: <b dir="ltr">${f.contractNo || ''}</b></div></div></header>
     <h1 class="tp-title">برنامج الرحلة</h1>
     <h2 class="tp-bar">بيانات العقد</h2>
     <table class="tp-kv"><tr><th>اسم العميل</th><td><bdi>${f.client || ''}</bdi></td><th>نوع الغرفة</th><td>${f.room || '—'}</td></tr>
@@ -245,7 +245,12 @@ export function printProgram(f) {
     <p class="tp-reps">${f.reps.map((x) => html`<span>أ/ ${x.name || ''} ( <b dir="ltr">${x.phone || ''}</b> )</span>`)}</p>
     <p class="tp-notes">ملاحظات: ${f.notes ? html`<span dir="auto">${f.notes}</span>` : html`<i></i><i></i>`}</p>
     <div class="tp-sign"><div><p>اسم العميل: <bdi>${f.client || ''}</bdi></p><p>التوقيع: ............................</p></div><div><p>ممثل خدمة العملاء</p><p>............................</p></div></div>
-    <div class="pr-foot">${printedOn()}</div></div>`));
+    <div class="pr-foot">${printedOn()}</div></div>`);
+}
+/** Print the program (see programHtml). */
+export function printProgram(f) {
+  const s = sheet();
+  render(s, programHtml(f));
   s.dir = 'rtl'; s.lang = 'ar';
   return printSheet(s);
 }

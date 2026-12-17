@@ -77,6 +77,9 @@ const ReservationSchema = new mongoose.Schema(
     // Payments towards the extras, entered by Accounting. extrasPaid is their sum.
     // Remaining = extrasTotal - discountAmount - extrasPaid.
     extrasPaid: { type: Number, default: 0, min: 0 },
+    // Trip programs printed for this booking (shown again in Trip follow-up). data = what was printed, without the
+    // client's name or contract number (those are read from the booking when it is shown).
+    programs: { type: [{ at: { type: Date, default: Date.now }, by: String, data: mongoose.Schema.Types.Mixed }], default: undefined },
     extraPayments: {
       type: [{
         amount: { type: Number, required: true, min: 0.01 },

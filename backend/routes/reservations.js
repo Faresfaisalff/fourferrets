@@ -308,6 +308,29 @@ router.patch('/:id/hotels', requireAuth, canSetHotels, wrap(async (req, res) => 
   res.json({ hotelNames: r.hotelNames });
 }));
 
+// POST /api/reservations/:id/programs { data } - a trip program was printed for this booking: keep what was printed.
+router.post('/:id/programs', requireAuth, canSeeBookings, wrap(async (req, res) => {
+  const r = await Reservation.findById(req.params.id).select('contractNo programs').catch(() => null);
+  if (!r || !(await bookableContract(req, r.contractNo))) return res.status(404).json({ error: 'Reservation not found.' });
+  // Only the program's own fields, as short text: nothing else from the browser is stored.
+  const t = (v, max = 300) => String(v == null ? '' : v).trim().slice(0, max);
+  const d = (req.body && req.body.data) || {};
+  const obj = (o, keys) => Object.fromEntries(keys.map((k) => [k, t(o && o[k], 120)]));
+  const list = (a, f) => (Array.isArray(a) ? a.slice(0, 20).map(f) : []);
+  const data = {
+    airline: t(d.airline, 60), room: t(d.room, 120), meals: t(d.meals, 120), persons: Math.max(0, Math.min(99, Math.round(Number(d.persons) || 0))),
+    start: t(d.start, 10), end: t(d.end, 10), notes: t(d.notes, 500),
+    go: obj(d.go, ['date', 'no', 'time']), back: obj(d.back, ['airport', 'date', 'no', 'time']),
+    makkah: { ...obj(d.makkah, ['hotel', 'from']), nights: Math.max(0, Math.min(60, Math.round(Number(d.makkah && d.makkah.nights) || 0))) },
+    madinah: { ...obj(d.madinah, ['hotel', 'from']), nights: Math.max(0, Math.min(60, Math.round(Number(d.madinah && d.madinah.nights) || 0))) },
+    rules: list(d.rules, (x) => t(x)), reps: list(d.reps, (x) => obj(x, ['name', 'phone'])).slice(0, 4)
+  };
+  if ((r.programs || []).length >= 50) r.programs.shift(); // the last 50 prints of a booking are kept
+  r.programs = [...(r.programs || []), { by: req.user.username, data }];
+  await r.save();
+  res.status(201).json({ ok: true });
+}));
+
 /* ---------------- client bookings waiting for Customer Service ---------------- */
 
 // GET /api/reservations/awaiting - bookings clients made themselves that wait for approval

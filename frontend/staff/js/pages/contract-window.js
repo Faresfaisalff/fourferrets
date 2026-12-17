@@ -873,7 +873,11 @@ async function programDialog(r) {
     // the hall goes into the brackets of the Cairo airport line, الصالة (      ); a trip whose lines have none gets that line added
     const hall = /الصالة\s*\([^)]*\)/, withHall = (x) => x.replace(hall, `الصالة ( ${v('hall')} )`);
     const rules = pf.rules.some((x) => hall.test(x)) ? pf.rules.map(withHall) : [...pf.rules, withHall(PROGRAM_RULES.find((x) => hall.test(x)) || 'برجاء التواجد بمطار القاهرة الصالة () قبل السفر')];
-    printProgram({ ...pf, rules, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
+    const prog = { ...pf, rules, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } };
+    // kept on the booking so Trip follow-up can show it again; the paper is printed even if that fails
+    const { contractNo, client, ...data } = prog;
+    api('/reservations/' + encodeURIComponent(r._id) + '/programs', { method: 'POST', body: { data } }).catch((x) => toast(tr('tp.notKept') + ' ' + errorText(x), 'error'));
+    printProgram(prog);
   });
 }
 async function bookingSubmit(f, btn) {

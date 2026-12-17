@@ -76,5 +76,20 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await again.getByRole('button', { name: 'Print', exact: true }).click();
   await expect(sheet).toContainText('ZZ only rule');
   await expect(sheet).toContainText('الصالة ( 2 ) قبل السفر');
+  // every printed program is listed in Trip follow-up and opens as it was printed
+  await page.goto('/staff/#/follow-up');
+  await page.locator('[data-tl-trip]').selectOption(tripId);
+  const list = page.locator('[data-tp-list]');
+  await expect(list.locator('.tl-item')).toHaveCount(2);
+  await expect(list).toContainText(db.CONTRACT);
+  await list.locator('.tl-item', { hasText: 'MS 669' }).getByRole('button', { name: 'Open' }).click();
+  const view = page.getByRole('dialog').locator('.tp-view');
+  await expect(view).toContainText('MS 669');
+  await expect(view).toContainText('ZZ Makkah Hotel');
+  await expect(view).toContainText('الصالة ( 3 ) قبل السفر');
+  await expect(view).toContainText('ZZ E2E Client');
+  await page.evaluate(() => { window.print = () => {}; });
+  await page.getByRole('dialog').getByRole('button', { name: 'Print again' }).click();
+  await expect(sheet).toContainText('MS 669');
   expect(errs).toEqual([]);
 });

@@ -30,6 +30,13 @@ const updateView = async (u) => ({
   label: u.kind === 'status' && u.statusKey ? await statusLabel(u.statusKey) : null
 });
 
+// Every trip program printed for the trip's bookings, newest first, with whose booking it was.
+async function printedPrograms(scheduleId) {
+  const list = await require('../models/Reservation').find({ scheduleId, 'programs.0': { $exists: true } }).select('contractNo clientName programs').lean();
+  return list.flatMap((r) => r.programs.map((p) => ({ _id: p._id, reservationId: r._id, contractNo: r.contractNo, clientName: r.clientName, at: p.at, by: p.by, data: p.data })))
+    .sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 500);
+}
+
 // GET /api/trip-live → trips to follow: from 30 days ago, soonest first, with how many are on each.
 router.get('/', wrap(async (req, res) => {
   const trips = await Schedule.find({ end: { $gte: dayStr(Date.now() - 30 * DAY) } }).sort({ start: 1 }).select('destination start end tripNo guides').lean();
@@ -52,7 +59,8 @@ router.get('/:id', wrap(async (req, res) => {
   res.json({
     trip: { _id: trip._id, destination: trip.destination, start: trip.start, end: trip.end, tripNo: trip.tripNo, guides: trip.guides || [] },
     travellers: { bookings: who.bookings, people: who.people, accounts: who.usernames.length, withNotifications: devices.length },
-    updates: await Promise.all(updates.map(updateView))
+    updates: await Promise.all(updates.map(updateView)),
+    programs: await printedPrograms(trip._id)
   });
 }));
 

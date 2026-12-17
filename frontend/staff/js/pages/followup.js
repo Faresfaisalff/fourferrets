@@ -7,7 +7,8 @@ import { tr, L, lang } from '../../../js/core/i18n.js';
 import { num, date, sep, rarr, count } from '../../../js/core/format.js';
 import { loadLists, label as listLabel, options as listOptions } from '../../../js/core/lists.js';
 import { icon } from '../../../js/ui/icons.js';
-import { confirmBox } from '../ui/dialog.js';
+import { confirmBox, openDialog } from '../ui/dialog.js';
+import { programHtml, printProgram } from '../ui/print.js';
 import { busy, errorText, toast, loadError } from '../ui/feedback.js';
 import { enterSection, enterItems } from '../motion/staff-motion.js';
 
@@ -74,7 +75,12 @@ export function mount(main) {
       <section class="sx-card tl-time"><h2 class="sx-h2">${tr('tl.waiting')} <span class="sx-muted">(${num(waiting.length)})</span></h2>
         ${waiting.length ? html`<ul class="tl-list">${waiting.map((u) => item(u, true))}</ul>` : html`<p class="hint">${tr('tl.noWaiting')}</p>`}
         <h2 class="sx-h2">${tr('tl.sent')} <span class="sx-muted">(${num(done.length)})</span></h2>
-        ${done.length ? html`<ul class="tl-list">${done.map((u) => item(u, false))}</ul>` : html`<p class="hint">${tr('tl.noSent')}</p>`}</section>`);
+        ${done.length ? html`<ul class="tl-list">${done.map((u) => item(u, false))}</ul>` : html`<p class="hint">${tr('tl.noSent')}</p>`}</section>
+      <section class="sx-card tl-time" data-tp-list><h2 class="sx-h2">${tr('tp.printed')} <span class="sx-muted">(${num(d.programs.length)})</span></h2>
+        ${d.programs.length ? html`<ul class="tl-list">${d.programs.map((p) => html`<li class="tl-item" data-key="${p._id}"><span class="tl-dot" aria-hidden="true"></span>
+          <div><b><bdi>${p.clientName || '—'}</bdi></b> <span class="sx-mono sx-muted" dir="ltr">${p.contractNo}</span>
+            <p class="cw-meta">${when(p.at)}${p.by ? html`${sep()}@${p.by}` : ''}${p.data && p.data.go && p.data.go.no ? html`${sep()}<span dir="ltr">${p.data.go.no}</span>` : ''}</p></div>
+          <button type="button" class="btn btn--line" data-tp-open="${p._id}">${tr('tp.open')}</button></li>`)}</ul>` : html`<p class="hint">${tr('tp.noneYet')}</p>`}</section>`);
   }
   const guideRow = (g) => html`<div class="tl-guide"><input class="input" data-g="name" maxlength="80" dir="auto" placeholder="${tr('tl.gName')}" aria-label="${tr('tl.gName')}" value="${g.name || ''}">
     <input class="input" data-g="role" maxlength="60" dir="auto" placeholder="${tr('tl.gRole')}" aria-label="${tr('tl.gRole')}" value="${g.role || ''}">
@@ -91,6 +97,18 @@ export function mount(main) {
     const t = e.target;
     if (t.closest('[data-g-add]')) { const r = document.createElement('div'); render(r, guideRow({})); $('[data-g-rows]', main).appendChild(r.firstElementChild); return; }
     const gd = t.closest('[data-g-del]'); if (gd) { gd.closest('.tl-guide').remove(); return; }
+    const po = t.closest('[data-tp-open]');
+    if (po) {
+      const p = s.data.programs.find((x) => String(x._id) === po.dataset.tpOpen);
+      if (!p) return;
+      // the program as it was printed: the client's name and contract number come from the booking
+      const f = { go: {}, back: {}, makkah: {}, madinah: {}, rules: [], reps: [], ...p.data, contractNo: p.contractNo, client: p.clientName, printedAt: p.at };
+      const dl = openDialog({ title: `${tr('tp.program')}${sep()}${p.clientName || p.contractNo}`, wide: true, body: html`<p class="cw-meta">${when(p.at)}${p.by ? html`${sep()}@${p.by}` : ''}</p>
+        <div class="tp-view" dir="rtl" lang="ar">${programHtml(f)}</div>
+        <div class="sx-actions"><button type="button" class="btn btn--line" data-dlg-close>${tr('nx.close')}</button><button type="button" class="btn btn--primary" data-tp-reprint>${tr('tp.printAgain')}</button></div>` });
+      $('[data-tp-reprint]', dl.el).addEventListener('click', () => printProgram(f));
+      return;
+    }
     const del = t.closest('[data-tl-del]');
     if (del) {
       const wait = !!del.dataset.wait;
