@@ -41,6 +41,9 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(form.getByLabel('Hotel').nth(1)).toHaveValue('ZZ Madinah Hotel');
   await form.getByLabel('Check-in').first().fill('2027-01-16');
   await form.getByLabel('Nights').first().fill('5');
+  await form.getByLabel('Airline').fill('ZZ Airline');
+  await expect(form.getByLabel('Customer service 1: name')).toHaveValue('ZZ Rep');          // from the trip's program
+  await form.getByLabel('Customer service 1: phone').fill('0500 111 222');
   await page.evaluate(() => { window.print = () => {}; });
   await form.getByRole('button', { name: 'Print', exact: true }).click();
   const sheet = page.locator('#printSheet');
@@ -52,7 +55,9 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(sheet).toContainText('ZZ Madinah Hotel');
   await expect(sheet).toContainText('21/01/2027');                                          // 16/01 + 5 nights
   await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText('21/01/2027');            // Madinah starts when Makkah ends
-  await expect(sheet).toContainText('عدد الليالي');
+  await expect(sheet).not.toContainText('عدد الليالي');                                  // nights only give the end date
+  await expect(sheet).toContainText('ZZ Airline');
+  await expect(sheet).toContainText('0500 111 222');
   await expect(sheet).toContainText(db.CONTRACT);
   await expect(sheet).toContainText('ZZ rule two');
   await expect(sheet).toContainText('ZZ Rep');

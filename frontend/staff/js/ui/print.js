@@ -204,7 +204,7 @@ export const PROGRAM_RULES = [
   'الطيران التابع للعميل تكون كافة الانتقالات الداخلية عن طريقه',
   'يجب على المعتمر تحميل تطبيق نسك قبل السفر وذلك لحجز الروضة الشريفة بالمدينة المنورة'
 ];
-export const PROGRAM_REPS = [{ name: 'أحمد شكري', phone: '' }, { name: 'أحمد بركات', phone: '' }];
+export const PROGRAM_REPS = [{ name: 'أحمد عادل', phone: '' }, { name: 'أحمد بركات', phone: '' }];
 const ROOM = ['فردية', 'ثنائية', 'ثلاثية', 'رباعية', 'خماسية', 'سداسية'];
 const dmy = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const plusDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + Number(n || 0)); return x.toISOString().slice(0, 10); };
@@ -227,7 +227,7 @@ export function printProgram(f) {
   const s = sheet();
   const box = (v, ltr) => html`<span class="tp-box" ${ltr ? html`dir="ltr"` : ''}>${v || ''}</span>`;
   const flight = (lead, place, x) => html`<tr><th>${lead}</th><td>${box(place)}</td><th>يوم</th><td>${box(dmy(x.date), 1)}</td><th>رحلة رقم</th><td>${box(x.no, 1)}</td><th>الساعة</th><td>${box(x.time, 1)}</td></tr>`;
-  const stay = (lead, x) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td>${box(dmy(x.from && x.nights ? plusDays(x.from, x.nights) : ''), 1)}</td><th>عدد الليالي</th><td>${box(x.nights || '', 1)}</td></tr>`;
+  const stay = (lead, x) => html`<tr><th>${lead}</th><td>${box(x.hotel)}</td><th>في الفترة من</th><td>${box(dmy(x.from), 1)}</td><th>إلى</th><td colspan="3">${box(dmy(x.from && x.nights ? plusDays(x.from, x.nights) : ''), 1)}</td></tr>`; // nights only give the end date
   inArabic(() => render(s, html`<div class="tp">
     <header class="pr-head">${brand('شركة فور فيرتس للسياحة')}<div class="pr-ids"><div>التاريخ: <b dir="ltr">${dmy(new Date().toLocaleDateString('en-CA'))}</b></div><div>رقم العقد: <b dir="ltr">${f.contractNo || ''}</b></div></div></header>
     <h1 class="tp-title">برنامج الرحلة</h1>

@@ -844,11 +844,14 @@ async function programDialog(r) {
   const row = (k, label, attrs) => html`<div class="field"><label for="tpf-${k}">${label}</label><input id="tpf-${k}" class="input" name="${k}" ${raw(attrs)}></div>`;
   const d = openDialog({ title: tr('tp.print'), wide: true, body: html`<form class="cw-form" data-tp-form novalidate>
     ${trip.flight ? html`<p class="hint cw-wide">${tr('sc.flight')}: <span dir="auto">${trip.flight}</span></p>` : ''}
-    <h3 class="cw-wide">${tr('tp.go')}${trip.airline ? html`${sep()}${trip.airline}` : ''}</h3>
+    <h3 class="cw-wide">${tr('tp.go')}</h3>
+    ${row('airline', tr('sc.airline'), `maxlength="60" dir="auto" list="tpAir" value="${esc(pf.airline)}"`)}<datalist id="tpAir"><option value="مصر للطيران"></option><option value="السعودية"></option><option value="طيران ناس"></option><option value="النيل للطيران"></option></datalist>
     ${row('goDate', tr('tp.day'), `type="date" value="${String(r.start || '').slice(0, 10)}"`)}${row('goNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr" required')}${row('goTime', tr('tp.time'), 'type="time"')}
     ${city('makkah')}${city('madinah')}
     <h3 class="cw-wide">${tr('tp.back')}</h3>
     ${row('backFrom', tr('tp.backFrom'), 'maxlength="40" dir="auto" value="جدة"')}${row('backDate', tr('tp.day'), `type="date" value="${String(r.end || '').slice(0, 10)}"`)}${row('backNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr"')}${row('backTime', tr('tp.time'), 'type="time"')}
+    <h3 class="cw-wide">${tr('tp.reps')}</h3>
+    ${pf.reps.map((x, i) => html`${row('rn' + i, tr('tp.repName').replace('{n}', num(i + 1)), `maxlength="60" dir="auto" value="${esc(x.name)}"`)}${row('rp' + i, tr('tp.repPhone').replace('{n}', num(i + 1)), `maxlength="30" dir="ltr" inputmode="tel" value="${esc(x.phone)}"`)}`)}
     <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-dlg-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('tp.printNow')}</button></div></form>` });
   const f = $('[data-tp-form]', d.el);
   f.goNo.focus();
@@ -865,7 +868,8 @@ async function programDialog(r) {
     const v = (n) => f[n].value.trim();
     d.close();
     const stay = (c) => ({ hotel: v(c + 'Hotel'), from: v(c + 'From'), nights: Number(v(c + 'Nights')) || 0 });
-    printProgram({ ...pf, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
+    const reps = pf.reps.map((x, i) => ({ name: v('rn' + i), phone: v('rp' + i) })).filter((x) => x.name || x.phone);
+    printProgram({ ...pf, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
   });
 }
 async function bookingSubmit(f, btn) {
