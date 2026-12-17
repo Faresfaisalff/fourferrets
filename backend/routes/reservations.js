@@ -310,8 +310,9 @@ router.patch('/:id/hotels', requireAuth, canSetHotels, wrap(async (req, res) => 
 
 // POST /api/reservations/:id/programs { data } - a trip program was printed for this booking: keep what was printed.
 router.post('/:id/programs', requireAuth, canSeeBookings, wrap(async (req, res) => {
-  const r = await Reservation.findById(req.params.id).select('contractNo programs').catch(() => null);
+  const r = await Reservation.findById(req.params.id).select('contractNo status programs').catch(() => null);
   if (!r || !(await bookableContract(req, r.contractNo))) return res.status(404).json({ error: 'Reservation not found.' });
+  if (r.status === 'rejected') return res.status(409).json({ error: 'This booking was cancelled.' });
   // Only the program's own fields, as short text: nothing else from the browser is stored.
   const t = (v, max = 300) => String(v == null ? '' : v).trim().slice(0, max);
   const d = (req.body && req.body.data) || {};

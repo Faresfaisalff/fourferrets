@@ -6,7 +6,7 @@ const mongoose = require('mongoose');
 const Schedule = require('../models/Schedule');
 const TripUpdate = require('../models/TripUpdate');
 const { requireAuth } = require('../middleware/auth');
-const { requirePower } = require('../lib/permissions');
+const { requirePower, contractPermsFor } = require('../lib/permissions');
 const { statusLabel, travellersOf, sendUpdate } = require('../lib/tripUpdates');
 
 const router = express.Router();
@@ -30,6 +30,7 @@ const updateView = async (u) => ({
   label: u.kind === 'status' && u.statusKey ? await statusLabel(u.statusKey) : null
 });
 
+const canSeeBookings = async (user) => { const p = await contractPermsFor(user); return !!(p.reserve || p.discount || p.payment); };
 // Every trip program printed for the trip's bookings, newest first, with whose booking it was.
 async function printedPrograms(scheduleId) {
   const list = await require('../models/Reservation').find({ scheduleId, 'programs.0': { $exists: true } }).select('contractNo clientName programs').lean();
@@ -60,7 +61,8 @@ router.get('/:id', wrap(async (req, res) => {
     trip: { _id: trip._id, destination: trip.destination, start: trip.start, end: trip.end, tripNo: trip.tripNo, guides: trip.guides || [] },
     travellers: { bookings: who.bookings, people: who.people, accounts: who.usernames.length, withNotifications: devices.length },
     updates: await Promise.all(updates.map(updateView)),
-    programs: await printedPrograms(trip._id)
+    // client names and contract numbers: only for staff who may see bookings (same rule as reservations.js canSeeBookings)
+    programs: await canSeeBookings(req.user) ? await printedPrograms(trip._id) : undefined
   });
 }));
 

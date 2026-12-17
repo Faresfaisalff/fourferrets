@@ -76,11 +76,11 @@ export function mount(main) {
         ${waiting.length ? html`<ul class="tl-list">${waiting.map((u) => item(u, true))}</ul>` : html`<p class="hint">${tr('tl.noWaiting')}</p>`}
         <h2 class="sx-h2">${tr('tl.sent')} <span class="sx-muted">(${num(done.length)})</span></h2>
         ${done.length ? html`<ul class="tl-list">${done.map((u) => item(u, false))}</ul>` : html`<p class="hint">${tr('tl.noSent')}</p>`}</section>
-      <section class="sx-card tl-time" data-tp-list><h2 class="sx-h2">${tr('tp.printed')} <span class="sx-muted">(${num(d.programs.length)})</span></h2>
+      ${d.programs ? html`<section class="sx-card tl-time" data-tp-list><h2 class="sx-h2">${tr('tp.printed')} <span class="sx-muted">(${num(d.programs.length)})</span></h2>
         ${d.programs.length ? html`<ul class="tl-list">${d.programs.map((p) => html`<li class="tl-item" data-key="${p._id}"><span class="tl-dot" aria-hidden="true"></span>
           <div><b><bdi>${p.clientName || '—'}</bdi></b> <span class="sx-mono sx-muted" dir="ltr">${p.contractNo}</span>
             <p class="cw-meta">${when(p.at)}${p.by ? html`${sep()}@${p.by}` : ''}${p.data && p.data.go && p.data.go.no ? html`${sep()}<span dir="ltr">${p.data.go.no}</span>` : ''}</p></div>
-          <button type="button" class="btn btn--line" data-tp-open="${p._id}">${tr('tp.open')}</button></li>`)}</ul>` : html`<p class="hint">${tr('tp.noneYet')}</p>`}</section>`);
+          <button type="button" class="btn btn--line" data-tp-open="${p._id}">${tr('tp.open')}</button></li>`)}</ul>` : html`<p class="hint">${tr('tp.noneYet')}</p>`}</section>` : ''}`);
   }
   const guideRow = (g) => html`<div class="tl-guide"><input class="input" data-g="name" maxlength="80" dir="auto" placeholder="${tr('tl.gName')}" aria-label="${tr('tl.gName')}" value="${g.name || ''}">
     <input class="input" data-g="role" maxlength="60" dir="auto" placeholder="${tr('tl.gRole')}" aria-label="${tr('tl.gRole')}" value="${g.role || ''}">

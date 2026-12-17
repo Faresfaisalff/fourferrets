@@ -93,3 +93,28 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(sheet).toContainText('MS 669');
   expect(errs).toEqual([]);
 });
+
+test('staff who only post trip updates do not get the printed programs (client names)', async ({ page }) => {
+  test.setTimeout(90000);
+  await db.setAccess(db.NOACCESS, { tripUpdates: true });
+  await page.waitForTimeout(16000);                                            // the server re-reads access every 15 s
+  await loginAs(page, db.NOACCESS);
+  await page.goto('/staff/');
+  const d = await call(page, '/trip-live/' + run().tripId);
+  expect(d.ok, d.error).toBe(true);
+  expect(d.body).not.toHaveProperty('programs');
+  await page.goto('/staff/#/follow-up');
+  await page.locator('[data-tl-trip]').selectOption(run().tripId);
+  await expect(page.locator('[data-tl-form]')).toBeVisible();                     // sending updates still works for them
+  await expect(page.locator('[data-tp-list]')).toHaveCount(0);
+  await db.setAccess(db.NOACCESS, {});
+});
+
+test('a cancelled booking keeps no printed program', async ({ page }) => {
+  await loginAs(page, db.CS);
+  await page.goto('/staff/');
+  await Reservation().updateOne({ contractNo: db.CONTRACT }, { $set: { status: 'rejected' } });
+  const r = await Reservation().findOne({ contractNo: db.CONTRACT }).select('_id').lean();
+  const kept = await call(page, `/reservations/${r._id}/programs`, { method: 'POST', body: { data: { go: { no: 'X' } } } });
+  expect(kept.status).toBe(409);
+});
