@@ -1053,7 +1053,7 @@ Object.assign(STRINGS.en, {
   'st.newPassword':'New password', 'st.newPasswordPh':'Leave empty to keep it', 'st.created':'Account created. Check the access below, then save.',
   'st.stopConfirm':'Stop this account? The employee won\'t be able to log in until you allow it again.', 'st.activateConfirm':'Allow this employee to log in again?',
   'st.removeConfirm':'Remove this employee account for good?',
-  'da.x.bookings':'See every booking and cancel bookings', 'da.sum.x.bookings':'Sees all bookings',
+  'da.x.bookings':'Archive: see every booking, cancel bookings and give the final approval', 'da.sum.x.bookings':'Archive (all bookings)',
   'da.x.schedule':'Manage trips (Schedule)', 'da.sum.x.schedule':'Manages trips',
   'da.x.clients':'Client website accounts and their trips', 'da.sum.x.clients':'Manages client accounts',
   'da.x.chat':'Answer client conversations', 'da.sum.x.chat':'Answers chats',
@@ -1073,7 +1073,7 @@ Object.assign(STRINGS.ar, {
   'st.newPassword':'كلمة مرور جديدة', 'st.newPasswordPh':'اتركها فارغة للإبقاء عليها', 'st.created':'تم إنشاء الحساب. راجع الصلاحيات بالأسفل ثم احفظ.',
   'st.stopConfirm':'إيقاف هذا الحساب؟ لن يتمكن الموظف من الدخول حتى تسمح له مرة أخرى.', 'st.activateConfirm':'السماح لهذا الموظف بالدخول مرة أخرى؟',
   'st.removeConfirm':'حذف حساب هذا الموظف نهائيًا؟',
-  'da.x.bookings':'رؤية كل الحجوزات وإلغاء الحجوزات', 'da.sum.x.bookings':'يرى كل الحجوزات',
+  'da.x.bookings':'الأرشيف: رؤية كل الحجوزات وإلغاؤها والموافقة النهائية', 'da.sum.x.bookings':'الأرشيف (كل الحجوزات)',
   'da.x.schedule':'إدارة الرحلات (برنامج الرحلات)', 'da.sum.x.schedule':'يدير الرحلات',
   'da.x.clients':'حسابات العملاء على الموقع ورحلاتهم', 'da.sum.x.clients':'يدير حسابات العملاء',
   'da.x.chat':'الرد على محادثات العملاء', 'da.sum.x.chat':'يرد على المحادثات',
@@ -1140,8 +1140,8 @@ Object.assign(STRINGS.ar, {
 // Client bookings waiting for approval; no prices in the client's booking window
 Object.assign(STRINGS.en, {
   'aw.title': 'Client bookings waiting for approval',
-  'aw.hint': 'Clients booked these trips from their account. Each needs two approvals: Customer Service first, then the reservations administration. Seats and nights are held until then.',
-  'aw.approve': 'Approve', 'aw.approveFinal': 'Final approval', 'aw.stage1': 'Waiting for Customer Service', 'aw.stage2': 'Waiting for the final approval', 'aw.csOk': 'Approved by {u}', 'aw.notYou': 'You gave the first approval: the final approval comes from another person in the reservations administration.', 'aw.sentOn': 'Approved: sent to the reservations administration for the final approval', 'reservation.pending2': 'Approved by Customer Service: waiting for the final approval',
+  'aw.hint': 'Clients booked these trips from their account. Each needs two approvals: Customer Service first, then the Archive. Seats and nights are held until then.',
+  'aw.approve': 'Approve', 'aw.approveFinal': 'Final approval', 'aw.stage1': 'Waiting for Customer Service', 'aw.stage2': 'Waiting for the final approval', 'aw.csOk': 'Approved by {u}', 'aw.notYou': 'You gave the first approval: the final approval comes from another person in the Archive.', 'aw.sentOn': 'Approved: sent to the Archive for the final approval', 'reservation.pending2': 'Approved by Customer Service: waiting for the final approval',
   'al.finalApprovals': '{n} booking waiting for the final approval|{n} bookings waiting for the final approval', 'sx.wait.finalApprovals': 'Bookings waiting for the final approval',
   'aw.decline': 'Decline', 'aw.declineAsk': 'Why is this booking declined? The client will see this reason. (optional: the seats and nights go back)',
   'cb.waitApproval': 'Your booking was sent. Customer Service will review it and confirm it soon.',
@@ -1149,8 +1149,8 @@ Object.assign(STRINGS.en, {
 });
 Object.assign(STRINGS.ar, {
   'aw.title': 'حجوزات العملاء بانتظار الموافقة',
-  'aw.hint': 'العملاء حجزوا هذه الرحلات من حساباتهم. كل حجز يحتاج موافقتين: خدمة العملاء أولًا، ثم إدارة الحجوزات. المقاعد والليالي محجوزة حتى ذلك.',
-  'aw.approve': 'موافقة', 'aw.approveFinal': 'الموافقة النهائية', 'aw.stage1': 'بانتظار خدمة العملاء', 'aw.stage2': 'بانتظار الموافقة النهائية', 'aw.csOk': 'وافق عليه {u}', 'aw.notYou': 'أنت أعطيت الموافقة الأولى: الموافقة النهائية من شخص آخر في إدارة الحجوزات.', 'aw.sentOn': 'تمت الموافقة: أُرسل إلى إدارة الحجوزات للموافقة النهائية', 'reservation.pending2': 'وافقت خدمة العملاء: بانتظار الموافقة النهائية',
+  'aw.hint': 'العملاء حجزوا هذه الرحلات من حساباتهم. كل حجز يحتاج موافقتين: خدمة العملاء أولًا، ثم الأرشيف. المقاعد والليالي محجوزة حتى ذلك.',
+  'aw.approve': 'موافقة', 'aw.approveFinal': 'الموافقة النهائية', 'aw.stage1': 'بانتظار خدمة العملاء', 'aw.stage2': 'بانتظار الموافقة النهائية', 'aw.csOk': 'وافق عليه {u}', 'aw.notYou': 'أنت أعطيت الموافقة الأولى: الموافقة النهائية من شخص آخر في الأرشيف.', 'aw.sentOn': 'تمت الموافقة: أُرسل إلى الأرشيف للموافقة النهائية', 'reservation.pending2': 'وافقت خدمة العملاء: بانتظار الموافقة النهائية',
   'al.finalApprovals': 'حجز واحد بانتظار الموافقة النهائية|حجزان بانتظار الموافقة النهائية|{n} حجوزات بانتظار الموافقة النهائية|{n} حجزًا بانتظار الموافقة النهائية|{n} حجز بانتظار الموافقة النهائية', 'sx.wait.finalApprovals': 'حجوزات بانتظار الموافقة النهائية',
   'aw.decline': 'رفض', 'aw.declineAsk': 'سبب رفض هذا الحجز؟ سيظهر هذا السبب للعميل. (اختياري: تعود المقاعد والليالي)',
   'cb.waitApproval': 'تم إرسال حجزك. ستراجعه خدمة العملاء وتؤكده قريبًا.',
@@ -1725,7 +1725,7 @@ Object.assign(STRINGS.ar, {
 Object.assign(STRINGS.en, {
   'st.department': 'Department', 'st.level': 'Level', 'st.chooseDept': 'Choose the department', 'st.chooseLevel': 'Choose the level',
   'st.positionNeeded': "Choose the employee's department and level", 'st.oldTitle': 'Before: "{t}". Choose the department and level, then save.',
-  'dept.cs': 'Customer Service', 'dept.sales': 'Sales', 'dept.accounting': 'Accounting', 'dept.collector': 'Collector',
+  'dept.cs': 'Customer Service', 'dept.sales': 'Sales', 'dept.accounting': 'Accounting', 'dept.collector': 'Collector', 'dept.archive': 'Archive',
   'lvl.owner': 'Owner', 'lvl.manager': 'Manager', 'lvl.employee': 'Employee', 'portal.sections': 'Dashboard sections',
   'sn.open': 'Open the menu', 'sn.menu': 'Menu', 'sn.home': 'Home', 'sn.settings': 'Settings', 'sn.language': 'Language', 'sn.notifications': 'Notifications', 'sn.support': 'Support', 'nf.none': 'Nothing is waiting. You are all caught up.', 'sn.waitingN': '{n} waiting|{n} waiting', 'hero.photoAlt': 'The Kaaba and Masjid al-Haram in Makkah at golden hour',
   'au.title': 'Security log', 'au.hint': 'Logins, wrong passwords, password and access changes, exports and backups. Kept for one year. Times are Egypt time.',
@@ -1747,7 +1747,7 @@ Object.assign(STRINGS.en, {
 Object.assign(STRINGS.ar, {
   'st.department': 'القسم', 'st.level': 'المستوى', 'st.chooseDept': 'اختر القسم', 'st.chooseLevel': 'اختر المستوى',
   'st.positionNeeded': 'اختر قسم الموظف ومستواه', 'st.oldTitle': 'سابقًا: "{t}". اختر القسم والمستوى ثم احفظ.',
-  'dept.cs': 'خدمة العملاء', 'dept.sales': 'المبيعات', 'dept.accounting': 'الحسابات', 'dept.collector': 'التحصيل',
+  'dept.cs': 'خدمة العملاء', 'dept.sales': 'المبيعات', 'dept.accounting': 'الحسابات', 'dept.collector': 'التحصيل', 'dept.archive': 'الأرشيف',
   'lvl.owner': 'مالك', 'lvl.manager': 'مدير', 'lvl.employee': 'موظف', 'portal.sections': 'أقسام لوحة العمل',
   'sn.open': 'فتح القائمة', 'sn.menu': 'القائمة', 'sn.home': 'الرئيسية', 'sn.settings': 'الإعدادات', 'sn.language': 'اللغة', 'sn.notifications': 'الإشعارات', 'sn.support': 'الدعم', 'nf.none': 'لا يوجد شيء في الانتظار', 'sn.waitingN': 'طلب واحد في الانتظار|طلبان في الانتظار|{n} طلبات في الانتظار|{n} طلبًا في الانتظار|{n} طلب في الانتظار', 'hero.photoAlt': 'الكعبة والمسجد الحرام في مكة المكرمة وقت الغروب',
   'au.title': 'سجل الأمان', 'au.hint': 'تسجيلات الدخول، كلمات المرور الخاطئة، تغيير كلمات المرور والصلاحيات، التصدير والنسخ الاحتياطية. يُحفظ لمدة سنة. الأوقات بتوقيت مصر.',

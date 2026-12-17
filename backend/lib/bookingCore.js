@@ -182,7 +182,7 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
     end: schedule.end,
     status: 'pending',
     createdBy: user.username,
-    staffAlert: user.role !== 'client' || undefined, // an employee booked it: tell the reservations administration
+    staffAlert: user.role !== 'client' || undefined, // an employee booked it: tell the Archive
     notes: notes ? String(notes).trim().slice(0, 500) : undefined,
     seats: seatsNeeded,
     travelers,
@@ -227,7 +227,7 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
   if (!needsApproval) await confirmReservation(reservation); // staff bookings need no approval
   // A client's request: tell the staff on their phones (doesn't hold up the booking).
   else require('./push').notifyNewBooking(reservation).catch((err) => console.warn('Booking notification failed:', err.message));
-  // An employee booked it: tell the reservations administration.
+  // An employee booked it: tell the Archive.
   if (reservation.staffAlert) require('./push').notifyStaffBooking(reservation).catch((err) => console.warn('Booking notification failed:', err.message));
   const before = computeContract(c).nightsBalance;
   return { status: 201, body: { ...reservation.toObject(), seatsLeft: taken.seats, nightsLeft: hasNights ? before - nightsCharged : null, warnings: [] }, reservation };

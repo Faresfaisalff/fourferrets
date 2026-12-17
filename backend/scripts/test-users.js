@@ -19,20 +19,22 @@ const ALL = ['client', 'contract', 'payments', 'nights', 'team', 'notes', 'accou
 // [username, name, job, department, access]
 const STAFF = [
   ['test.cs', 'Test Customer Service', 'Customer Service', 'cs', { read: true, sections: ALL, reserve: true, approve: true, bookingAlerts: true, discount: true, chat: true, inbox: true, hajj: true, logins: true }],
-  ['test.reservations', 'Test Reservations Admin', 'Reservations administration', 'cs', { read: true, sections: ALL, bookings: true, schedule: true, tripUpdates: true, approveDiscount: true, reports: true }],
+  ['test.archive', 'Test Archive', 'Archive (final approval, every booking)', 'archive', { read: true, sections: ALL, bookings: true, schedule: true, tripUpdates: true, approveDiscount: true, reports: true }],
   ['test.accounting', 'Test Accountant', 'Accounting', 'accounting', { read: true, sections: ['client', 'contract', 'payments'], payment: true, installments: true, reports: true, summary: true }],
   ['test.collector', 'Test Collector', 'Collector', 'collector', { read: true, sections: ['client', 'contract', 'payments'], installments: true, collector: true }],
   ['test.guide', 'Test Tour Guide', 'Tour guide', undefined, { tripUpdates: true }],
   ['test.sales', 'Test Sales', 'Sales', 'sales', { read: true, add: true, edit: 'own', sections: ['client', 'contract'] }]
 ];
 const CLIENT = ['test.client', 'Test Client'];
-const USERS = [...STAFF.map((s) => s[0]), CLIENT[0]];
+const OLD = ['test.reservations']; // earlier name of the Archive account: removed when the accounts are made again
+const USERS = [...STAFF.map((s) => s[0]), CLIENT[0], ...OLD];
 
 const day = (offset) => new Date(Date.now() + offset * 86400000).toLocaleDateString('en-CA');
 const password = () => 'Tt!' + crypto.randomBytes(6).toString('base64url') + '7a';
 
 async function make() {
   const out = [];
+  await User.deleteMany({ username: { $in: OLD } }); for (const x of OLD) await removeAccess(x);
   for (const [username, name, job, department, access] of STAFF) {
     const pw = password();
     await User.findOneAndUpdate({ username }, { username, name, role: 'staff', jobTitle: job, department, level: 'employee', isApproved: true, passwordHash: await bcrypt.hash(pw, 10) }, { upsert: true });

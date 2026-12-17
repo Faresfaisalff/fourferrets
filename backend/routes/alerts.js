@@ -46,7 +46,7 @@ router.get('/', requireAuth, wrap(async (req, res) => {
       out.newBookings = list.map((r) => ({ id: r._id, clientName: r.clientName || r.username || r.contractNo || '', destination: r.destination, start: r.start, end: r.end, seats: r.seats || 1, createdAt: r.createdAt }));
     }
   }
-  // bookings made by employees, until this member of the reservations administration opens the contract (last 30 days)
+  // bookings made by employees, until this member of the Archive opens the contract (last 30 days)
   if (p.admin || (p.bookings && p.read)) { // (the alert opens the contract: only for those who may open contracts)
     const q = { staffAlert: true, createdBy: { $ne: req.user.username }, alertSeenBy: { $ne: req.user.username }, status: { $ne: 'rejected' }, createdAt: { $gt: new Date(Date.now() - 30 * 86400000) } };
     out.staffBookings = await Reservation.countDocuments(q);

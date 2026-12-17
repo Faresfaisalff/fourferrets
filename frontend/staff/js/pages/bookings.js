@@ -126,7 +126,7 @@ function listTab(box, url, draw) {
 
 /* ---------- requests waiting for approval ---------- */
 function requests(box) {
-  // two approvals: Customer Service ("approve") first, then the reservations administration ("see every booking") — another person
+  // two approvals: Customer Service ("approve") first, then the Archive ("see every booking") — another person
   const me = getUser()?.username;
   const canDecideOf = (r) => (r.csApprovedBy ? (isAdmin() || can('bookings')) && r.csApprovedBy !== me : can('approve'));
   const canDecide = can('approve') || can('bookings');

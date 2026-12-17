@@ -66,7 +66,7 @@ function notifyNewBooking(r) {
   }));
 }
 
-/** An employee booked a client on a trip: tell the reservations administration (not the one who booked). */
+/** An employee booked a client on a trip: tell the Archive (not the one who booked). */
 function notifyStaffBooking(r) {
   return sendToStaff((p) => p.admin || (p.bookings && p.read), (lang) => ({
     title: lang === 'en' ? 'New booking by staff' : 'حجز جديد من الموظفين',
@@ -78,7 +78,7 @@ function notifyStaffBooking(r) {
   }), [r.createdBy]);
 }
 
-/** Customer Service approved a client's request: the reservations administration gives the second approval. */
+/** Customer Service approved a client's request: the Archive gives the second approval. */
 function notifyFinalApproval(r) {
   return sendToStaff((p) => p.admin || p.bookings, (lang) => ({
     title: lang === 'en' ? 'Booking waiting for your approval' : 'حجز بانتظار موافقتك',

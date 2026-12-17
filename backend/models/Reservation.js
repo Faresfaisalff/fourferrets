@@ -77,7 +77,7 @@ const ReservationSchema = new mongoose.Schema(
     // Payments towards the extras, entered by Accounting. extrasPaid is their sum.
     // Remaining = extrasTotal - discountAmount - extrasPaid.
     extrasPaid: { type: Number, default: 0, min: 0 },
-    // Booked by an employee: the reservations administration (Admin, "see every booking") is told (bell + phone)
+    // Booked by an employee: the Archive (Admin, "see every booking") is told (bell + phone)
     // until each of them opens the contract (alertSeenBy).
     staffAlert: { type: Boolean, default: undefined },
     alertSeenBy: { type: [String], default: undefined },

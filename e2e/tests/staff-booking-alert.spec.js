@@ -1,4 +1,4 @@
-// A trip booked for a client by an employee: the reservations administration (Admin, "see every booking") gets a bell
+// A trip booked for a client by an employee: the Archive (Admin, "see every booking") gets a bell
 // alert that opens the contract; opening the contract's bookings clears it. Fake data only (ZZTEST contract and trip).
 const path = require('path');
 const { test, expect } = require('@playwright/test');
@@ -11,7 +11,7 @@ const alerts = (page) => page.evaluate(async () => (await import('/js/core/api.j
 test.beforeAll(async () => { await db.connect(); await db.resetBookings(); });
 test.afterAll(async () => { await db.resetBookings(); await db.disconnect(); });
 
-test('a booking made by staff alerts the reservations administration until they open the contract', async ({ page }) => {
+test('a booking made by staff alerts the Archive until they open the contract', async ({ page }) => {
   // booked by another employee (the same server code; the phone notification is stubbed so no real device gets it)
   const push = require(path.join(BE, 'lib', 'push'));
   const sent = [];

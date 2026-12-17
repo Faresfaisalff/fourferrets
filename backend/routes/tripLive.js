@@ -69,7 +69,7 @@ router.get('/:id', wrap(async (req, res) => {
     travellers: { bookings: who.bookings, people: who.people, accounts: who.usernames.length, withNotifications: devices.length },
     updates: await Promise.all(updates.map(updateView)),
     // client names and contract numbers: only for staff who may see bookings (same rule as reservations.js canSeeBookings);
-    // editing a client's program: the reservations administration (Admin, "see every booking")
+    // editing a client's program: the Archive (Admin, "see every booking")
     ...(await programsFor(req.user, trip._id))
   });
 }));

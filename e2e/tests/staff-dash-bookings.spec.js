@@ -11,7 +11,7 @@ const errorsOf = (page) => { const errs = []; page.on('pageerror', (e) => errs.p
 test('the section shows only the tabs this employee may use; a client request needs two approvals from two people', async ({ page, browser }) => {
   test.setTimeout(90000);
   const errs = errorsOf(page);
-  await db.setAccess(db.NOACCESS, { read: true, bookings: true });   // the reservations administration (second approval)
+  await db.setAccess(db.NOACCESS, { read: true, bookings: true });   // the Archive (second approval)
   await db.makeBooking(run().tripId);                      // a client asked for a seat: waiting for approval
   await loginAs(page, db.CS);
   await page.goto('/staff/#/bookings');
@@ -29,7 +29,7 @@ test('the section shows only the tabs this employee may use; a client request ne
   await expect(card).toContainText('You gave the first approval');               // the same person can't give the second one
   await expect(card.getByRole('button', { name: 'Final approval' })).toHaveCount(0);
   expect((await db.bookingsNow())[0].status).toBe('pending');
-  // another person in the reservations administration gives the final approval
+  // another person in the Archive gives the final approval
   await page.waitForTimeout(16000);                                              // the server re-reads access every 15 s
   const ctx = await browser.newContext(); const admin = await ctx.newPage();
   await loginAs(admin, db.NOACCESS);

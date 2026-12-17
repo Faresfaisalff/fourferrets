@@ -101,7 +101,7 @@ router.post('/for-contract', requireAuth, canReserve, wrap(async (req, res) => {
 // Seeing a contract's bookings: those who book trips, and those who may ask for discounts on them.
 const canSeeBookings = wrap(async (req, res, next) => {
   const p = await contractPermsFor(req.user);
-  if (p.reserve || p.discount || p.payment || p.bookings) return next(); // bookings = the reservations administration
+  if (p.reserve || p.discount || p.payment || p.bookings) return next(); // bookings = the Archive
   res.status(403).json({ error: 'Your department cannot see bookings.' });
 });
 const canRecordPayment = wrap(async (req, res, next) => {
@@ -118,7 +118,7 @@ router.get('/by-contract/:contractNo', requireAuth, canSeeBookings, wrap(async (
   const found = await bookableContract(req, req.params.contractNo);
   if (!found) return res.status(404).json({ error: 'Contract not found.' });
   const list = await Reservation.find({ contractNo: found.contract.contractNo }).sort({ createdAt: -1 }).lean();
-  // the reservations administration opened the bookings: their "new booking by staff" alerts for this contract are done
+  // the Archive opened the bookings: their "new booking by staff" alerts for this contract are done
   if (found.perms.admin || found.perms.bookings) {
     await Reservation.updateMany({ contractNo: found.contract.contractNo, staffAlert: true, alertSeenBy: { $ne: req.user.username } }, { $addToSet: { alertSeenBy: req.user.username } });
   }
@@ -313,7 +313,7 @@ router.patch('/:id/hotels', requireAuth, canSetHotels, wrap(async (req, res) => 
 }));
 
 // POST /api/reservations/:id/programs { data } - a trip program was printed for this booking: keep what was printed.
-// Those who see the booking print it; the reservations administration (Admin, "see every booking") also edits it from Trip follow-up.
+// Those who see the booking print it; the Archive (Admin, "see every booking") also edits it from Trip follow-up.
 router.post('/:id/programs', requireAuth, wrap(async (req, res) => {
   const p = await contractPermsFor(req.user);
   const r = await Reservation.findById(req.params.id).select('contractNo status programs').catch(() => null);
@@ -355,7 +355,7 @@ function tellClient(r, decision) {
 }
 
 // PATCH /api/reservations/:id/approve - a client's booking is approved twice: first by Customer Service ("approve"),
-// then by the reservations administration ("see every booking") or the Admin, who must be someone else.
+// then by the Archive ("see every booking") or the Admin, who must be someone else.
 router.patch('/:id/approve', requireAuth, requirePower('approve', 'bookings'), wrap(async (req, res) => {
   const p = req.perms;
   const r = await Reservation.findById(req.params.id).catch(() => null);
@@ -369,7 +369,7 @@ router.patch('/:id/approve', requireAuth, requirePower('approve', 'bookings'), w
     require('../lib/push').notifyFinalApproval(done).catch((err) => console.warn('Booking notification failed:', err.message));
     return res.json(done.toObject());
   }
-  if (!(p.admin || p.bookings)) return res.status(403).json({ error: 'The reservations administration gives the second approval.' });
+  if (!(p.admin || p.bookings)) return res.status(403).json({ error: 'The Archive gives the second approval.' });
   if (r.csApprovedBy === req.user.username) return res.status(403).json({ error: 'The second approval must come from another person.' });
   r.approvedBy = req.user.username; r.approvedAt = new Date();
   if (!await confirmReservation(r)) return res.status(409).json({ error: 'Someone else answered this booking just now. Please reload.' });
@@ -377,7 +377,7 @@ router.patch('/:id/approve', requireAuth, requirePower('approve', 'bookings'), w
   res.json(r.toObject());
 }));
 
-// PATCH /api/reservations/:id/decline { reason } - Customer Service or the reservations administration turns a
+// PATCH /api/reservations/:id/decline { reason } - Customer Service or the Archive turns a
 // client's booking down (its seats and nights go back).
 router.patch('/:id/decline', requireAuth, requirePower('approve', 'bookings'), wrap(async (req, res) => {
   const r = await Reservation.findById(req.params.id).catch(() => null);

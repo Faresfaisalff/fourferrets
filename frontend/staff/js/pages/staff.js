@@ -26,7 +26,7 @@ const POWER_GROUPS = [
   ['work', ['chat', 'clients', 'schedule', 'tripUpdates', 'inbox', 'hajj', 'reports']],
   ['manage', ['approve', 'bookingAlerts', 'logins', 'block', 'cancelContract', 'approveDiscount', 'deletePayments', 'prices', 'offers', 'hajjSeasons', 'backups', 'editSheets']]
 ];
-const DEPTS = ['cs', 'sales', 'accounting', 'collector'], LEVELS = ['owner', 'manager', 'employee'];
+const DEPTS = ['cs', 'sales', 'accounting', 'collector', 'archive'], LEVELS = ['owner', 'manager', 'employee'];
 const WH_DAYS = [6, 0, 1, 2, 3, 4, 5]; // Saturday first, as the week runs in Egypt
 // The dropdown lists the Admin can change, how each one works, and the site's own options.
 const LISTS = {

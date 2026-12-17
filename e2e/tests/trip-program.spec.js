@@ -96,7 +96,7 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await page.getByRole('dialog').getByRole('button', { name: 'Print again' }).click();
   await expect(sheet).toContainText('MS 669');
   await page.keyboard.press('Escape');
-  // the reservations administration edits it: the window starts as the latest print, and the new print becomes the latest
+  // the Archive edits it: the window starts as the latest print, and the new print becomes the latest
   await item.getByRole('button', { name: 'Edit' }).click();
   const edit = page.getByRole('dialog', { name: 'Edit trip program' });
   await expect(edit.getByLabel('Flight no.').first()).toHaveValue('MS 1');

@@ -20,7 +20,7 @@ const UserSchema = new mongoose.Schema(
     jobTitle: { type: String, trim: true }, // shown only, e.g. "Sales Manager" (no effect on access)
     // Employees: their department and level, chosen from lists in the Staff tab (no effect on access).
     // (department "collector" also puts them in the Collector list on contracts)
-    department: { type: String, enum: ['cs', 'sales', 'accounting', 'collector'] },
+    department: { type: String, enum: ['cs', 'sales', 'accounting', 'collector', 'archive'] },
     level: { type: String, enum: ['owner', 'manager', 'employee'] },
     // false = the Admin stopped this employee's account; they can't log in.
     isApproved: { type: Boolean, default: true },
