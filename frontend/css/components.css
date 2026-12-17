@@ -94,11 +94,11 @@ html[dir="rtl"] .drawer-panel{transform:translateX(-100%);}   /* justify-self:en
 
 /* ---------- the journey line (the site's signature) ---------- */
 .journey{display:flex; align-items:center; gap:var(--s2); color:var(--gold);}
-.journey-line{position:relative; flex:1; height:2px; min-width:24px; background:repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 11px);}
+.journey-line{position:relative; flex:1; height:2px; min-width:40px; padding-inline:12px; box-sizing:border-box; background:repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 11px) content-box;} /* the dashes stop short of both dots, so no dash runs into a dot */
 .journey-line::before,.journey-line::after{content:''; position:absolute; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:currentColor;}
-.journey-line::before{inset-inline-start:-1px; background:var(--surface); border:2px solid currentColor;}
-.journey-line::after{inset-inline-end:-1px;}
-html[dir="rtl"] .journey-line{background:repeating-linear-gradient(270deg, currentColor 0 6px, transparent 6px 11px);}
+.journey-line::before{inset-inline-start:0; background:var(--surface); border:2px solid currentColor;}
+.journey-line::after{inset-inline-end:0;} /* inside the line: the draw-in animation clips at its edges */
+html[dir="rtl"] .journey-line{background:repeating-linear-gradient(270deg, currentColor 0 6px, transparent 6px 11px) content-box;}
 
 /* ---------- ticket card (departures) ---------- */
 .ticket{

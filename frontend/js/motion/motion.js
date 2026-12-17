@@ -89,7 +89,7 @@ export function heroIntro(hero) {
     .from(words, { yPercent: 108, duration: 0.7, stagger: 0.04 }, '-=0.2')
     .fromTo(hero.querySelector('.hero-journey .journey-line'),
       { clipPath: rtl ? 'inset(-6px 0 -6px 100%)' : 'inset(-6px 100% -6px 0)' },
-      { clipPath: 'inset(-6px 0% -6px 0%)', duration: 0.9, ease: 'power2.inOut' }, '-=0.35')
+      { clipPath: 'inset(-6px 0% -6px 0%)', duration: 0.9, ease: 'power2.inOut', clearProps: 'clipPath' }, '-=0.35')
     .from(hero.querySelectorAll('.hero-lede, .hero-actions > *, .hero-proof'), { y: 14, stagger: 0.06 }, '-=0.6');
   const frame = hero.querySelector('.arch-frame');
   if (frame) {
