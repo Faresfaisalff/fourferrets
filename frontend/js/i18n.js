@@ -2142,7 +2142,7 @@ Object.assign(STRINGS.en, {
   'tp.notes': 'Notes', 'tp.save': 'Save program', 'tp.noTrip': 'The trip of this booking was not found',
   'tp.go': 'Outbound flight', 'tp.back': 'Return flight', 'tp.backFrom': 'Return from airport',
   'tp.day': 'Day', 'tp.flightNo': 'Flight no.', 'tp.time': 'Time',
-  'tp.hotel': 'Hotel', 'tp.from': 'Check-in', 'tp.nights': 'Nights', 'tp.reps': 'Customer service in Saudi Arabia'
+  'tp.hotel': 'Hotel', 'tp.from': 'Check-in', 'tp.nights': 'Nights', 'tp.reps': 'Customer service in Saudi Arabia', 'tp.hall': 'Cairo airport hall'
 });
 Object.assign(STRINGS.ar, {
   'tp.program': 'البرنامج', 'tp.print': 'طباعة البرنامج', 'tp.printNow': 'طباعة',
@@ -2151,5 +2151,5 @@ Object.assign(STRINGS.ar, {
   'tp.notes': 'ملاحظات', 'tp.save': 'حفظ البرنامج', 'tp.noTrip': 'لم يتم العثور على رحلة هذا الحجز',
   'tp.go': 'رحلة الذهاب', 'tp.back': 'رحلة العودة', 'tp.backFrom': 'العودة من مطار',
   'tp.day': 'اليوم', 'tp.flightNo': 'رقم الرحلة', 'tp.time': 'الساعة',
-  'tp.hotel': 'الفندق', 'tp.from': 'تاريخ الدخول', 'tp.nights': 'عدد الليالي', 'tp.reps': 'خدمة العملاء بالسعودية'
+  'tp.hotel': 'الفندق', 'tp.from': 'تاريخ الدخول', 'tp.nights': 'عدد الليالي', 'tp.reps': 'خدمة العملاء بالسعودية', 'tp.hall': 'الصالة بمطار القاهرة'
 });

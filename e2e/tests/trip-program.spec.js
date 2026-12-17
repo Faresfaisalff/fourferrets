@@ -23,9 +23,9 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await page.goto('/staff/');
   const bad = await call(page, `/schedule/${tripId}/program`, { method: 'PUT', body: { reps: [{ name: 'x', phone: 'call me' }] } });
   expect(bad.status).toBe(400);
-  const saved = await call(page, `/schedule/${tripId}/program`, { method: 'PUT', body: { rules: ['ZZ rule one', ' ', 'ZZ rule two'], reps: [{ name: 'ZZ Rep', phone: '+966 500000000' }], notes: 'ZZ note' } });
+  const saved = await call(page, `/schedule/${tripId}/program`, { method: 'PUT', body: { rules: ['ZZ rule one', ' ', 'ZZ rule two', 'برجاء التواجد بمطار القاهرة الصالة (      ) قبل السفر بأربع ساعات'], reps: [{ name: 'ZZ Rep', phone: '+966 500000000' }], notes: 'ZZ note' } });
   expect(saved.ok, saved.error).toBe(true);
-  expect(saved.body.program.rules).toEqual(['ZZ rule one', 'ZZ rule two']);
+  expect(saved.body.program.rules.slice(0, 2)).toEqual(['ZZ rule one', 'ZZ rule two']);
   for (const t of await (await request.get('http://localhost:5000/api/schedule')).json()) expect(t).not.toHaveProperty('program');
 
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
@@ -42,6 +42,7 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await form.getByLabel('Check-in').first().fill('2027-01-16');
   await form.getByLabel('Nights').first().fill('5');
   await form.getByLabel('Airline').fill('ZZ Airline');
+  await form.getByLabel('Cairo airport hall').fill('3');
   await expect(form.getByLabel('Customer service 1: name')).toHaveValue('ZZ Rep');          // from the trip's program
   await form.getByLabel('Customer service 1: phone').fill('0500 111 222');
   await page.evaluate(() => { window.print = () => {}; });
@@ -57,6 +58,7 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText('21/01/2027');            // Madinah starts when Makkah ends
   await expect(sheet).not.toContainText('عدد الليالي');                                  // nights only give the end date
   await expect(sheet).toContainText('ZZ Airline');
+  await expect(sheet).toContainText('الصالة ( 3 ) قبل السفر');
   await expect(sheet).toContainText('0500 111 222');
   await expect(sheet).toContainText(db.CONTRACT);
   await expect(sheet).toContainText('ZZ rule two');

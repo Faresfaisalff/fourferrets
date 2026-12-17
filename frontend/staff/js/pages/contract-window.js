@@ -846,6 +846,7 @@ async function programDialog(r) {
     ${trip.flight ? html`<p class="hint cw-wide">${tr('sc.flight')}: <span dir="auto">${trip.flight}</span></p>` : ''}
     <h3 class="cw-wide">${tr('tp.go')}</h3>
     ${row('airline', tr('sc.airline'), `maxlength="60" dir="auto" list="tpAir" value="${esc(pf.airline)}"`)}<datalist id="tpAir"><option value="مصر للطيران"></option><option value="السعودية"></option><option value="طيران ناس"></option><option value="النيل للطيران"></option></datalist>
+    ${row('hall', tr('tp.hall'), 'maxlength="20" dir="auto" required')}
     ${row('goDate', tr('tp.day'), `type="date" value="${String(r.start || '').slice(0, 10)}"`)}${row('goNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr" required')}${row('goTime', tr('tp.time'), 'type="time"')}
     ${city('makkah')}${city('madinah')}
     <h3 class="cw-wide">${tr('tp.back')}</h3>
@@ -869,7 +870,9 @@ async function programDialog(r) {
     d.close();
     const stay = (c) => ({ hotel: v(c + 'Hotel'), from: v(c + 'From'), nights: Number(v(c + 'Nights')) || 0 });
     const reps = pf.reps.map((x, i) => ({ name: v('rn' + i), phone: v('rp' + i) })).filter((x) => x.name || x.phone);
-    printProgram({ ...pf, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
+    // the hall goes into the empty brackets of the Cairo airport line: الصالة (      )
+    const rules = pf.rules.map((x) => x.replace(/الصالة\s*\(\s*\)/, `الصالة ( ${v('hall')} )`));
+    printProgram({ ...pf, rules, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
   });
 }
 async function bookingSubmit(f, btn) {
