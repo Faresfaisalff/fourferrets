@@ -63,5 +63,18 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(sheet).toContainText(db.CONTRACT);
   await expect(sheet).toContainText('ZZ rule two');
   await expect(sheet).toContainText('ZZ Rep');
+  // a trip whose own lines have no hall line: the line is added with the hall typed
+  expect((await call(page, `/schedule/${tripId}/program`, { method: 'PUT', body: { rules: ['ZZ only rule'] } })).ok).toBe(true);
+  await page.goto('/staff/');
+  await page.goto(`/staff/#/contracts/${db.CONTRACT}`);
+  await page.getByRole('dialog').getByRole('tab', { name: 'Bookings' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Print program' }).first().click();
+  const again = page.getByRole('dialog', { name: 'Print program' });
+  await again.getByLabel('Flight no.').first().fill('MS 1');
+  await again.getByLabel('Cairo airport hall').fill('2');
+  await page.evaluate(() => { window.print = () => {}; });
+  await again.getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(sheet).toContainText('ZZ only rule');
+  await expect(sheet).toContainText('الصالة ( 2 ) قبل السفر');
   expect(errs).toEqual([]);
 });

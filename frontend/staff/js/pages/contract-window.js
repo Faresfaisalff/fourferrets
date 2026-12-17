@@ -18,7 +18,7 @@ import { travelersSummary, paymentsBox, discountBox, discountPreview, savePaymen
 import { busy, toast, errorText, showError, doneTick } from '../ui/feedback.js';
 import { waBtn, WA } from '../ui/wa.js';
 import { photoBox, avatar, fillPhotos, pickPhoto, removePhoto } from '../ui/photo.js';
-import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt, printProgram, programFor } from '../ui/print.js';
+import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt, printProgram, programFor, PROGRAM_RULES } from '../ui/print.js';
 import { countNow, drawBars, reduced } from '../motion/staff-motion.js';
 
 const SECTIONS = ['client', 'idNumber', 'contract', 'payments', 'nights', 'team', 'cancellation', 'notes', 'account'];
@@ -870,8 +870,9 @@ async function programDialog(r) {
     d.close();
     const stay = (c) => ({ hotel: v(c + 'Hotel'), from: v(c + 'From'), nights: Number(v(c + 'Nights')) || 0 });
     const reps = pf.reps.map((x, i) => ({ name: v('rn' + i), phone: v('rp' + i) })).filter((x) => x.name || x.phone);
-    // the hall goes into the empty brackets of the Cairo airport line: الصالة (      )
-    const rules = pf.rules.map((x) => x.replace(/الصالة\s*\(\s*\)/, `الصالة ( ${v('hall')} )`));
+    // the hall goes into the brackets of the Cairo airport line, الصالة (      ); a trip whose lines have none gets that line added
+    const hall = /الصالة\s*\([^)]*\)/, withHall = (x) => x.replace(hall, `الصالة ( ${v('hall')} )`);
+    const rules = pf.rules.some((x) => hall.test(x)) ? pf.rules.map(withHall) : [...pf.rules, withHall(PROGRAM_RULES.find((x) => hall.test(x)) || 'برجاء التواجد بمطار القاهرة الصالة () قبل السفر')];
     printProgram({ ...pf, rules, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } });
   });
 }
