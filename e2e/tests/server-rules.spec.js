@@ -104,7 +104,7 @@ test('a client gets no staff login names in the guide or their bookings', async 
   for (const g of guide.body) { expect(g).not.toHaveProperty('updatedBy'); expect(g).not.toHaveProperty('createdBy'); }
   const res = await call(page, '/me/reservations');
   expect(res.ok).toBe(true);
-  for (const r of res.body) for (const k of ['approvedBy', 'createdBy', 'notes', 'extrasTotal', 'discountAmount']) expect(r).not.toHaveProperty(k);
+  for (const r of res.body) for (const k of ['approvedBy', 'csApprovedBy', 'createdBy', 'notes', 'extrasTotal', 'discountAmount']) expect(r).not.toHaveProperty(k);
 });
 
 test('alerts can only be sent to the browsers\' own push services', async ({ page }) => {

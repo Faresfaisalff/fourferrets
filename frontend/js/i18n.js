@@ -1140,15 +1140,19 @@ Object.assign(STRINGS.ar, {
 // Client bookings waiting for approval; no prices in the client's booking window
 Object.assign(STRINGS.en, {
   'aw.title': 'Client bookings waiting for approval',
-  'aw.hint': 'Clients booked these trips from their account. Check them, then approve or decline. Seats and nights are held until then.',
-  'aw.approve': 'Approve', 'aw.decline': 'Decline', 'aw.declineAsk': 'Why is this booking declined? The client will see this reason. (optional: the seats and nights go back)',
+  'aw.hint': 'Clients booked these trips from their account. Each needs two approvals: Customer Service first, then the reservations administration. Seats and nights are held until then.',
+  'aw.approve': 'Approve', 'aw.approveFinal': 'Final approval', 'aw.stage1': 'Waiting for Customer Service', 'aw.stage2': 'Waiting for the final approval', 'aw.csOk': 'Approved by {u}', 'aw.notYou': 'You gave the first approval: the final approval comes from another person in the reservations administration.', 'aw.sentOn': 'Approved: sent to the reservations administration for the final approval', 'reservation.pending2': 'Approved by Customer Service: waiting for the final approval',
+  'al.finalApprovals': '{n} booking waiting for the final approval|{n} bookings waiting for the final approval', 'sx.wait.finalApprovals': 'Bookings waiting for the final approval',
+  'aw.decline': 'Decline', 'aw.declineAsk': 'Why is this booking declined? The client will see this reason. (optional: the seats and nights go back)',
   'cb.waitApproval': 'Your booking was sent. Customer Service will review it and confirm it soon.',
   'reservation.pending': 'Waiting for approval'
 });
 Object.assign(STRINGS.ar, {
   'aw.title': 'حجوزات العملاء بانتظار الموافقة',
-  'aw.hint': 'العملاء حجزوا هذه الرحلات من حساباتهم. راجعها ثم وافق أو ارفض. المقاعد والليالي محجوزة حتى ذلك.',
-  'aw.approve': 'موافقة', 'aw.decline': 'رفض', 'aw.declineAsk': 'سبب رفض هذا الحجز؟ سيظهر هذا السبب للعميل. (اختياري: تعود المقاعد والليالي)',
+  'aw.hint': 'العملاء حجزوا هذه الرحلات من حساباتهم. كل حجز يحتاج موافقتين: خدمة العملاء أولًا، ثم إدارة الحجوزات. المقاعد والليالي محجوزة حتى ذلك.',
+  'aw.approve': 'موافقة', 'aw.approveFinal': 'الموافقة النهائية', 'aw.stage1': 'بانتظار خدمة العملاء', 'aw.stage2': 'بانتظار الموافقة النهائية', 'aw.csOk': 'وافق عليه {u}', 'aw.notYou': 'أنت أعطيت الموافقة الأولى: الموافقة النهائية من شخص آخر في إدارة الحجوزات.', 'aw.sentOn': 'تمت الموافقة: أُرسل إلى إدارة الحجوزات للموافقة النهائية', 'reservation.pending2': 'وافقت خدمة العملاء: بانتظار الموافقة النهائية',
+  'al.finalApprovals': 'حجز واحد بانتظار الموافقة النهائية|حجزان بانتظار الموافقة النهائية|{n} حجوزات بانتظار الموافقة النهائية|{n} حجزًا بانتظار الموافقة النهائية|{n} حجز بانتظار الموافقة النهائية', 'sx.wait.finalApprovals': 'حجوزات بانتظار الموافقة النهائية',
+  'aw.decline': 'رفض', 'aw.declineAsk': 'سبب رفض هذا الحجز؟ سيظهر هذا السبب للعميل. (اختياري: تعود المقاعد والليالي)',
   'cb.waitApproval': 'تم إرسال حجزك. ستراجعه خدمة العملاء وتؤكده قريبًا.',
   'reservation.pending': 'بانتظار الموافقة'
 });
@@ -2142,7 +2146,8 @@ Object.assign(STRINGS.en, {
   'tp.notes': 'Notes', 'tp.save': 'Save program', 'tp.noTrip': 'The trip of this booking was not found',
   'tp.go': 'Outbound flight', 'tp.back': 'Return flight', 'tp.backFrom': 'Return from airport',
   'tp.day': 'Day', 'tp.flightNo': 'Flight no.', 'tp.time': 'Time',
-  'tp.hotel': 'Hotel', 'tp.from': 'Check-in', 'tp.nights': 'Nights', 'tp.reps': 'Customer service in Saudi Arabia', 'tp.hall': 'Cairo airport hall',
+  'tp.hotel': 'Hotel', 'tp.from': 'Check-in', 'tp.nights': 'Nights', 'tp.reps': 'Customer service in Saudi Arabia', 'tp.hall': 'Cairo airport hall', 'tp.meals': 'Meals',
+  'bk.papers': 'Passport & photo', 'bk.papersHint': 'Drag a picture out to save it or send it, or use Download / Print.', 'bk.papersNoView': 'You can upload the papers; seeing them needs the "ID number" access.', 'bk.dragOut': 'Drag out to save or send', 'bk.paperMissing': 'not uploaded yet', 'bk.download': 'Download', 'bk.print': 'Print', 'bk.noName': 'Name to add later',
   'tp.printed': 'Printed trip programs', 'tp.noneYet': 'No trip program printed for this trip yet', 'tp.open': 'Open', 'tp.printAgain': 'Print again',
   'tp.notKept': 'Printed, but not kept in Trip follow-up:',
   'tp.latest': 'Latest', 'tp.earlierN': '{n} earlier version|{n} earlier versions', 'tp.edit': 'Edit trip program', 'tp.editBtn': 'Edit',
@@ -2155,7 +2160,8 @@ Object.assign(STRINGS.ar, {
   'tp.notes': 'ملاحظات', 'tp.save': 'حفظ البرنامج', 'tp.noTrip': 'لم يتم العثور على رحلة هذا الحجز',
   'tp.go': 'رحلة الذهاب', 'tp.back': 'رحلة العودة', 'tp.backFrom': 'العودة من مطار',
   'tp.day': 'اليوم', 'tp.flightNo': 'رقم الرحلة', 'tp.time': 'الساعة',
-  'tp.hotel': 'الفندق', 'tp.from': 'تاريخ الدخول', 'tp.nights': 'عدد الليالي', 'tp.reps': 'خدمة العملاء بالسعودية', 'tp.hall': 'الصالة بمطار القاهرة',
+  'tp.hotel': 'الفندق', 'tp.from': 'تاريخ الدخول', 'tp.nights': 'عدد الليالي', 'tp.reps': 'خدمة العملاء بالسعودية', 'tp.hall': 'الصالة بمطار القاهرة', 'tp.meals': 'الوجبات',
+  'bk.papers': 'الجواز والصورة', 'bk.papersHint': 'اسحب الصورة لحفظها أو إرسالها، أو استخدم تنزيل / طباعة.', 'bk.papersNoView': 'يمكنك رفع الأوراق؛ عرضها يحتاج صلاحية "الرقم القومي".', 'bk.dragOut': 'اسحبها لحفظها أو إرسالها', 'bk.paperMissing': 'لم تُرفع بعد', 'bk.download': 'تنزيل', 'bk.print': 'طباعة', 'bk.noName': 'الاسم يضاف لاحقًا',
   'tp.printed': 'برامج الرحلة المطبوعة', 'tp.noneYet': 'لم يُطبع أي برنامج لهذه الرحلة بعد', 'tp.open': 'فتح', 'tp.printAgain': 'طباعة مرة أخرى',
   'tp.notKept': 'تمت الطباعة، لكن لم يُحفظ في متابعة الرحلة:',
   'tp.latest': 'الأحدث', 'tp.earlierN': 'نسخة سابقة واحدة|نسختان سابقتان|{n} نسخ سابقة|{n} نسخة سابقة|{n} نسخة سابقة', 'tp.edit': 'تعديل برنامج الرحلة', 'tp.editBtn': 'تعديل',

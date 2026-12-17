@@ -218,7 +218,7 @@ export function programFor(r, trip) {
   const plan = (r.roomPlan && (r.roomPlan.makkah || r.roomPlan.madinah)) || [];
   const room = r.room && r.room.roomId ? 'مشتركة' : plan.map((n, i) => (n ? (n > 1 ? `${n} × ` : '') + (ROOM[i] || `${i + 1} أسرّة`) : '')).filter(Boolean).join('، ');
   const meals = inArabic(() => ['breakfast', 'lunch', 'dinner'].filter((k) => (r.travelers || []).some((x) => travExtras(x).includes(k))).map((k) => bookingXInfo(r, k).name));
-  return { contractNo: r.contractNo, client: r.clientName, persons: (r.travelers || []).length || r.seats || 1, room, meals: meals.join(' و') || 'بدون',
+  return { contractNo: r.contractNo, client: r.clientName, persons: (r.travelers || []).length || r.seats || 1, room, meals: meals.join(' و') || 'لا يوجد',
     start: r.start, end: r.end, airline: t.airline || '', makkah, madinah: stay('madinah', makkah.from && makkah.nights ? plusDays(makkah.from, makkah.nights) : ''),
     rules: (p.rules || []).length ? p.rules : PROGRAM_RULES, reps: (p.reps || []).length ? p.reps : PROGRAM_REPS, notes: p.notes || '' };
 }

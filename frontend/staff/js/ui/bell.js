@@ -14,7 +14,7 @@ import { ring, dropIn, pop } from '../motion/staff-motion.js';
 
 export const SEEN = ['inbox', 'hajj', 'reservations'];
 // the kinds of waiting things that add up on the bell and in the page title
-const KINDS = ['chat', 'discounts', 'inbox', 'contractRequests', 'hajj', 'bookings', 'placeRequests', 'staffBookings'];
+const KINDS = ['chat', 'discounts', 'inbox', 'contractRequests', 'hajj', 'bookings', 'placeRequests', 'staffBookings', 'finalApprovals'];
 const seenKey = (tab) => `ff_seen_${getUser()?.username}_${tab}`;
 const getSeen = (tab) => { try { return localStorage.getItem(seenKey(tab)) || ''; } catch (e) { return ''; } };
 /** The employee opened that section: its "new since" count starts again. */
@@ -71,8 +71,8 @@ function drawBell(total, was) {
 }
 
 /* ---------- the bell's panel: booking requests (newest first) and the other waiting things ---------- */
-const SECTION_OF = { staffBookings: '#/bookings', chat: '#/chat', discounts: '#/bookings/discounts', inbox: '#/inbox', contractRequests: '#/inbox/requests', hajj: '#/hajj', bookings: '#/bookings/requests', placeRequests: '#/trips/place-requests' };
-const ICON_OF = { staffBookings: 'ticket', chat: 'chat', discounts: 'tag', inbox: 'mail', contractRequests: 'note', hajj: 'landmark', bookings: 'ticket', placeRequests: 'users' };
+const SECTION_OF = { finalApprovals: '#/bookings/requests', staffBookings: '#/bookings', chat: '#/chat', discounts: '#/bookings/discounts', inbox: '#/inbox', contractRequests: '#/inbox/requests', hajj: '#/hajj', bookings: '#/bookings/requests', placeRequests: '#/trips/place-requests' };
+const ICON_OF = { finalApprovals: 'check', staffBookings: 'ticket', chat: 'chat', discounts: 'tag', inbox: 'mail', contractRequests: 'note', hajj: 'landmark', bookings: 'ticket', placeRequests: 'users' };
 
 export async function drawPanel(p = $('[data-bell-panel]'), { page = false } = {}) {
   if (!p) return;

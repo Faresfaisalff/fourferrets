@@ -78,6 +78,18 @@ function notifyStaffBooking(r) {
   }), [r.createdBy]);
 }
 
+/** Customer Service approved a client's request: the reservations administration gives the second approval. */
+function notifyFinalApproval(r) {
+  return sendToStaff((p) => p.admin || p.bookings, (lang) => ({
+    title: lang === 'en' ? 'Booking waiting for your approval' : 'حجز بانتظار موافقتك',
+    body: lang === 'en'
+      ? `Approved by @${r.csApprovedBy}: ${r.clientName || r.contractNo || 'A client'} — ${r.destination} (${r.start})`
+      : `وافق عليه @${r.csApprovedBy}: ${r.clientName || r.contractNo || 'عميل'} — ${r.destination} (${r.start})`,
+    tag: 'final-approval-' + r._id,
+    url: './staff/#/bookings/requests'
+  }), [r.csApprovedBy]);
+}
+
 /** Send to every device of these people (e.g. a client). */
 async function sendToUsers(usernames, build, filter = {}) {
   vapidKeys();
@@ -179,4 +191,4 @@ async function sendTest(username) {
   return sent;
 }
 
-module.exports = { publicKey, notifyNewBooking, notifyStaffBooking, notifyBookingDecision, notifyClient, notifyAllClients, sendTest, sendToStaff, sendToUsers };
+module.exports = { publicKey, notifyNewBooking, notifyStaffBooking, notifyFinalApproval, notifyBookingDecision, notifyClient, notifyAllClients, sendTest, sendToStaff, sendToUsers };

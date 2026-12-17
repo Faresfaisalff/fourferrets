@@ -7,6 +7,7 @@
 //  contractRequests  requests for a new contract nobody has handled yet (Inbox power)
 //  placeRequests  open requests for more places on full trips (Admin / manage trips)
 //  newBookings  the newest of those sent after ?bookingsSince= (for the pop-up), max 5
+//  finalApprovals  client bookings Customer Service approved, waiting for the second approval (Admin / see every booking)
 //  staffBookings  trips employees booked for clients that this Admin / "see every booking" person hasn't opened yet
 // "since" times come from the browser (when that person last opened the tab).
 const express = require('express');
@@ -37,7 +38,7 @@ router.get('/', requireAuth, wrap(async (req, res) => {
   }
   if (p.admin || p.hajj || p.payment) out.hajj = await HajjApplication.countDocuments({ source: 'client', createdAt: { $gt: sinceOf(req.query.hajj) } });
   if (p.admin || p.bookingAlerts) {
-    out.bookings = await Reservation.countDocuments({ status: 'pending' }); // client bookings waiting for approval
+    out.bookings = await Reservation.countDocuments({ status: 'pending', csApprovedBy: { $exists: false } }); // client bookings waiting for Customer Service
     const since = new Date(req.query.bookingsSince);
     if (!isNaN(since)) {
       const list = await Reservation.find({ status: 'pending', createdAt: { $gt: since } }).sort({ createdAt: -1 }).limit(5)
@@ -54,6 +55,8 @@ router.get('/', requireAuth, wrap(async (req, res) => {
       out.staffBookingList = list.map((r) => ({ id: r._id, clientName: r.clientName || r.contractNo, contractNo: r.contractNo, destination: r.destination, start: r.start, seats: r.seats || 1, by: r.createdBy, createdAt: r.createdAt }));
     }
   }
+  // approved by Customer Service, waiting for the second approval (not counted for the one who gave the first)
+  if (p.admin || p.bookings) out.finalApprovals = await Reservation.countDocuments({ status: 'pending', csApprovedBy: { $exists: true, $ne: req.user.username } });
   if (p.admin || p.schedule) out.placeRequests = await require('../models/PlaceRequest').countDocuments({ status: 'open' }); // more places asked on full trips
   res.json(out);
 }));

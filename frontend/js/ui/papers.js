@@ -42,14 +42,50 @@ export async function uploadAll(url, jobs) {
   return { sent: jobs.length - failed.length, failed };
 }
 
+/** A private paper as a file in memory (fetched with the login: there is never a public link). */
+export async function fetchPaper(path) {
+  const tk = getToken();
+  const res = await fetch(API_BASE + path, { credentials: 'include', headers: tk ? { Authorization: 'Bearer ' + tk } : {} });
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || tr('hj.fileNotFound'));
+  return res.blob();
+}
+
+/** Save a private paper to the computer as `name` (the extension comes from the file). */
+export async function download(path, name) {
+  try {
+    const blob = await fetchPaper(path);
+    const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[blob.type] || 'bin';
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = `${String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'paper'}.${ext}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { alert(e.message); }
+}
+
+/** Print a private paper: a picture alone on the page; a PDF opens in the browser's viewer (its Print button). */
+export async function printPaper(path) {
+  const win = window.open('', '_blank');
+  try {
+    const blob = await fetchPaper(path);
+    const url = URL.createObjectURL(blob);
+    if (!win) { window.open(url, '_blank'); return; }
+    if (blob.type === 'application/pdf') { win.location = url; return; }
+    win.document.title = tr('hj.papers');
+    const img = win.document.createElement('img');
+    img.style.cssText = 'display:block;max-width:100%;max-height:100vh;margin:0 auto';
+    win.document.body.style.margin = '0';
+    img.onload = () => { win.focus(); win.print(); };
+    img.src = url;
+    win.document.body.appendChild(img);
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+  } catch (e) { if (win) win.close(); alert(e.message); }
+}
+
 /** Open a private paper in a new tab (fetched with the login, shown from memory). */
 export async function view(path) {
   const win = window.open('', '_blank');
   try {
-    const tk = getToken();
-    const res = await fetch(API_BASE + path, { credentials: 'include', headers: tk ? { Authorization: 'Bearer ' + tk } : {} });
-    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || tr('hj.fileNotFound'));
-    const url = URL.createObjectURL(await res.blob());
+    const url = URL.createObjectURL(await fetchPaper(path));
     if (win) win.location = url; else window.open(url, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   } catch (e) { if (win) win.close(); alert(e.message); }

@@ -16,7 +16,8 @@ const STATUS = { confirmed: ['reservation.confirmed', 'badge--green'], rejected:
 const extraName = (r, k) => { const p = r.extraPrices && r.extraPrices[k]; return (p && typeof p === 'object' && (lang() === 'ar' ? (p.ar || p.en) : (p.en || p.ar))) || tr('bk.x.' + k); };
 
 function booking(r) {
-  const [key, cls] = STATUS[r.status] || STATUS.pending;
+  // a request Customer Service approved waits for the second approval
+  const [key, cls] = r.status === 'pending' && r.csApprovedAt ? ['reservation.pending2', 'badge--gold'] : STATUS[r.status] || STATUS.pending;
   const docs = r.documents || [];
   const canUpload = r.status !== 'rejected' && !(r.start < today());
   const missing = (r.travelers || []).reduce((a, _x, i) => a + KINDS.filter((k) => !docs.some((d) => d.person === i && d.kind === k)).length, 0);

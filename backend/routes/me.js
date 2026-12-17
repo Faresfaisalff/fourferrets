@@ -291,7 +291,7 @@ router.get('/reservations', requireRole('client'), wrap(async (req, res) => {
   const myContracts = await Contract.find({ username: req.user.username }).distinct('contractNo');
   const reservations = await Reservation.find({
     $or: [{ username: req.user.username }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])]
-  }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -approvedBy -approvedAt -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
+  }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -approvedBy -approvedAt -csApprovedBy -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
   // Keep only each extra's name and icon (no prices).
   const namesOnly = (p) => {
     if (!p || typeof p !== 'object') return undefined;

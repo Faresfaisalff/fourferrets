@@ -342,7 +342,7 @@ router.post('/:id/programs', requireAuth, wrap(async (req, res) => {
 /* ---------------- client bookings waiting for Customer Service ---------------- */
 
 // GET /api/reservations/awaiting - bookings clients made themselves that wait for approval
-router.get('/awaiting', requireAuth, requirePower('approve', 'bookingAlerts'), wrap(async (req, res) => {
+router.get('/awaiting', requireAuth, requirePower('approve', 'bookingAlerts', 'bookings'), wrap(async (req, res) => {
   const list = await Reservation.find({ status: 'pending' }).sort({ createdAt: 1 }).lean();
   const users = await User.find({ username: { $in: [...new Set(list.map((r) => r.username).filter(Boolean))] } }).select('username name phone').lean();
   const byUser = Object.fromEntries(users.map((u) => [u.username, u]));
@@ -354,23 +354,36 @@ function tellClient(r, decision) {
   require('../lib/push').notifyBookingDecision(r, decision).catch((err) => console.warn('Client notification failed:', err.message));
 }
 
-// PATCH /api/reservations/:id/approve - Customer Service approves a client's booking
-router.patch('/:id/approve', requireAuth, requirePower('approve'), wrap(async (req, res) => {
+// PATCH /api/reservations/:id/approve - a client's booking is approved twice: first by Customer Service ("approve"),
+// then by the reservations administration ("see every booking") or the Admin, who must be someone else.
+router.patch('/:id/approve', requireAuth, requirePower('approve', 'bookings'), wrap(async (req, res) => {
+  const p = req.perms;
   const r = await Reservation.findById(req.params.id).catch(() => null);
   if (!r) return res.status(404).json({ error: 'Reservation not found.' });
   if (r.status !== 'pending') return res.status(400).json({ error: 'This booking was already ' + (r.status === 'rejected' ? 'cancelled' : r.status) + '.' });
+  if (!r.csApprovedBy) {
+    if (!(p.admin || p.approve)) return res.status(403).json({ error: 'Customer Service approves this booking first.' });
+    const done = await Reservation.findOneAndUpdate({ _id: r._id, status: 'pending', csApprovedBy: { $exists: false } },
+      { $set: { csApprovedBy: req.user.username, csApprovedAt: new Date() } }, { new: true });
+    if (!done) return res.status(409).json({ error: 'Someone else answered this booking just now. Please reload.' });
+    require('../lib/push').notifyFinalApproval(done).catch((err) => console.warn('Booking notification failed:', err.message));
+    return res.json(done.toObject());
+  }
+  if (!(p.admin || p.bookings)) return res.status(403).json({ error: 'The reservations administration gives the second approval.' });
+  if (r.csApprovedBy === req.user.username) return res.status(403).json({ error: 'The second approval must come from another person.' });
   r.approvedBy = req.user.username; r.approvedAt = new Date();
   if (!await confirmReservation(r)) return res.status(409).json({ error: 'Someone else answered this booking just now. Please reload.' });
   tellClient(r, 'approved');
   res.json(r.toObject());
 }));
 
-// PATCH /api/reservations/:id/decline { reason } - Customer Service turns a client's booking down
-// (its seats and nights go back).
-router.patch('/:id/decline', requireAuth, requirePower('approve'), wrap(async (req, res) => {
+// PATCH /api/reservations/:id/decline { reason } - Customer Service or the reservations administration turns a
+// client's booking down (its seats and nights go back).
+router.patch('/:id/decline', requireAuth, requirePower('approve', 'bookings'), wrap(async (req, res) => {
   const r = await Reservation.findById(req.params.id).catch(() => null);
   if (!r) return res.status(404).json({ error: 'Reservation not found.' });
   if (r.status !== 'pending') return res.status(400).json({ error: 'Only bookings waiting for approval can be declined here.' });
+  if (!r.csApprovedBy && !(req.perms.admin || req.perms.approve)) return res.status(403).json({ error: 'Customer Service answers this booking first.' });
   r.declineReason = String((req.body && req.body.reason) || '').trim().slice(0, 300) || undefined;
   r.approvedBy = req.user.username; r.approvedAt = new Date();
   if (!await cancelBooking(r, req.user.username, r.declineReason || 'Declined by Customer Service.', { onlyPending: true })) {

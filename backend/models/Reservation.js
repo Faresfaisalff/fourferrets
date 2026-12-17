@@ -97,6 +97,10 @@ const ReservationSchema = new mongoose.Schema(
       default: undefined
     },
     // A client's own booking waits for Customer Service: who approved / declined it, when, and why declined.
+    // A client's request needs two people: Customer Service first (csApprovedBy), then the reservations
+    // administration ("see every booking") or the Admin (approvedBy). The same person can't give both.
+    csApprovedBy: String,
+    csApprovedAt: Date,
     approvedBy: String,
     approvedAt: Date,
     declineReason: { type: String, trim: true },

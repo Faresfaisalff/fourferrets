@@ -15,6 +15,7 @@ import { num, int, money, date, sep, rarr, count } from '../../../js/core/format
 import { loadLists } from '../../../js/core/lists.js';
 import { icon } from '../../../js/ui/icons.js';
 import { can, isAdmin } from '../core/perms.js';
+import { getUser } from '../../../js/core/session.js';
 import { loadCatalog, xName, hotelNamesOf } from '../core/booking-money.js';
 import { bookingTag, travelersSummary, hotelPicker, readHotels, hotelsText, preqWhat } from '../ui/booking-bits.js';
 import { markSeen, alerts } from '../ui/bell.js';
@@ -28,7 +29,7 @@ import { pushBox } from '../ui/push.js';
 export const stay = true; // the tabs are addresses of one page
 
 const TABS = [
-  { id: 'requests', label: 'aw.title', icon: 'clock', show: () => can('approve') || can('bookingAlerts'), alerts: ['bookings'] },
+  { id: 'requests', label: 'aw.title', icon: 'clock', show: () => can('approve') || can('bookingAlerts') || can('bookings'), alerts: ['bookings', 'finalApprovals'] },
   { id: 'mine', label: 'sx.bk.mine', icon: 'ticket', show: () => can('reserve') },
   { id: 'rooms', label: 'sx.bk.rooms', icon: 'home', show: () => can('reserve') },
   { id: 'unpaid', label: 'up.title', icon: 'card', show: () => can('payment') },
@@ -125,7 +126,10 @@ function listTab(box, url, draw) {
 
 /* ---------- requests waiting for approval ---------- */
 function requests(box) {
-  const canDecide = can('approve');
+  // two approvals: Customer Service ("approve") first, then the reservations administration ("see every booking") — another person
+  const me = getUser()?.username;
+  const canDecideOf = (r) => (r.csApprovedBy ? (isAdmin() || can('bookings')) && r.csApprovedBy !== me : can('approve'));
+  const canDecide = can('approve') || can('bookings');
   const canHotels = can('reserve') || can('approve');
   let editing = null, list = [];
   const draw = async () => {
@@ -139,7 +143,9 @@ function requests(box) {
         ${r.room && r.room.roomId ? (shown ? html`<p class="sx-muted">${hotelsText(h)}</p>` : '')
           : editing === r._id ? html`<div class="bk-hotel-edit" data-hotels-for="${r._id}">${editor}<div class="sx-actions"><button type="button" class="btn btn--line" data-h-close>${tr('ct.cancelEdit')}</button><button type="button" class="btn btn--primary" data-h-save="${r._id}">${tr('hn.save')}</button></div></div>`
           : html`<p>${shown ? html`<span class="sx-muted">${hotelsText(h)}</span>` : html`<span class="sx-neg">${tr('hn.notSet')}</span>`} ${canHotels ? html`<button type="button" class="btn btn--quiet" data-h-edit="${r._id}">${tr(shown ? 'hn.edit' : 'hn.addHotels')}</button>` : ''}</p>`}
-        ${canDecide ? html`<div class="sx-actions is-start"><button type="button" class="btn btn--primary" data-approve="${r._id}">${tr('aw.approve')}</button><button type="button" class="btn btn--line" data-decline="${r._id}">${tr('aw.decline')}</button></div>` : ''}
+        <p class="aw-stage">${r.csApprovedBy ? html`<span class="badge badge--gold">${tr('aw.stage2')}</span> <span class="sx-muted">${tr('aw.csOk').replace('{u}', '@' + r.csApprovedBy)}</span>` : html`<span class="badge">${tr('aw.stage1')}</span>`}</p>
+        ${canDecideOf(r) ? html`<div class="sx-actions is-start"><button type="button" class="btn btn--primary" data-approve="${r._id}">${tr(r.csApprovedBy ? 'aw.approveFinal' : 'aw.approve')}</button><button type="button" class="btn btn--line" data-decline="${r._id}">${tr('aw.decline')}</button></div>`
+          : r.csApprovedBy === me ? html`<p class="sx-muted">${tr('aw.notYou')}</p>` : ''}
         <p class="form-msg" data-msg></p></article>`;
     })}`);
     pushBox($('[data-push-box]', box));
@@ -149,7 +155,7 @@ function requests(box) {
     const x = e.target;
     const msgOf = (el) => $('[data-msg]', el.closest('[data-key]'));
     const ap = x.closest('[data-approve]');
-    if (ap) { await busy(ap, async () => { try { await api('/reservations/' + encodeURIComponent(ap.dataset.approve) + '/approve', { method: 'PATCH' }); toast(tr('sx.bk.approved')); refreshBell(); t.reload(); } catch (er) { const m = msgOf(ap); m.textContent = errorText(er); m.className = 'form-msg is-error'; } }); return; }
+    if (ap) { await busy(ap, async () => { try { const done = await api('/reservations/' + encodeURIComponent(ap.dataset.approve) + '/approve', { method: 'PATCH' }); toast(tr(done.status === 'confirmed' ? 'sx.bk.approved' : 'aw.sentOn')); refreshBell(); t.reload(); } catch (er) { const m = msgOf(ap); m.textContent = errorText(er); m.className = 'form-msg is-error'; } }); return; }
     const dc = x.closest('[data-decline]');
     if (dc) {
       const reason = await confirmBox({ title: tr('aw.decline'), text: tr('aw.declineAsk'), reason: true, danger: true, ok: tr('aw.decline') });

@@ -8,8 +8,10 @@ test.beforeEach(async () => { await db.resetBookings(); });
 test.afterAll(async () => { await db.disconnect(); });
 const errorsOf = (page) => { const errs = []; page.on('pageerror', (e) => errs.push(e.message)); return errs; };
 
-test('the section shows only the tabs this employee may use; a client request is approved from the Requests tab', async ({ page }) => {
+test('the section shows only the tabs this employee may use; a client request needs two approvals from two people', async ({ page, browser }) => {
+  test.setTimeout(90000);
   const errs = errorsOf(page);
+  await db.setAccess(db.NOACCESS, { read: true, bookings: true });   // the reservations administration (second approval)
   await db.makeBooking(run().tripId);                      // a client asked for a seat: waiting for approval
   await loginAs(page, db.CS);
   await page.goto('/staff/#/bookings');
@@ -20,9 +22,24 @@ test('the section shows only the tabs this employee may use; a client request is
   await expect(tabs.filter({ hasText: /Discount/i })).toHaveCount(0);         // no "approve discounts" power
   const card = page.locator('.bk-card', { hasText: db.TRIP });
   await expect(card).toContainText('ZZ E2E Client');
+  await expect(card).toContainText('Waiting for Customer Service');
   await card.getByRole('button', { name: 'Approve' }).click();
+  await expect(card).toContainText('Waiting for the final approval');           // Customer Service approved: not confirmed yet
+  await expect(card).toContainText('@' + db.CS);
+  await expect(card).toContainText('You gave the first approval');               // the same person can't give the second one
+  await expect(card.getByRole('button', { name: 'Final approval' })).toHaveCount(0);
+  expect((await db.bookingsNow())[0].status).toBe('pending');
+  // another person in the reservations administration gives the final approval
+  await page.waitForTimeout(16000);                                              // the server re-reads access every 15 s
+  const ctx = await browser.newContext(); const admin = await ctx.newPage();
+  await loginAs(admin, db.NOACCESS);
+  await admin.goto('/staff/#/bookings/requests');
+  const card2 = admin.locator('.bk-card', { hasText: db.TRIP });
+  await card2.getByRole('button', { name: 'Final approval' }).click();
   await expect.poll(async () => (await db.bookingsNow())[0].status).toBe('confirmed');
-  await expect(page.locator('.bk-card', { hasText: db.TRIP })).toHaveCount(0);
+  await expect(admin.locator('.bk-card', { hasText: db.TRIP })).toHaveCount(0);
+  await ctx.close();
+  await db.setAccess(db.NOACCESS, {});
   expect(errs).toEqual([]);
 });
 

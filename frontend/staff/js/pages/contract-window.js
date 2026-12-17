@@ -20,6 +20,7 @@ import { waBtn, WA } from '../ui/wa.js';
 import { photoBox, avatar, fillPhotos, pickPhoto, removePhoto } from '../ui/photo.js';
 import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt } from '../ui/print.js';
 import { programDialog } from '../ui/program-dialog.js';
+import { papersDialog, canSeePapers, canAddPapers } from '../ui/booking-papers.js';
 import { countNow, drawBars, reduced } from '../motion/staff-motion.js';
 
 const SECTIONS = ['client', 'idNumber', 'contract', 'payments', 'nights', 'team', 'cancellation', 'notes', 'account'];
@@ -465,6 +466,7 @@ async function drawBookings(animate) {
       <p class="cw-meta">${r.createdBy ? html`${tr('bk.bookedBy').replace('{u}', '@' + r.createdBy)}${sep()}` : ''}${date((r.createdAt || '').slice(0, 10))}${r.notes ? html`${sep()}<span dir="auto">${r.notes}</span>` : ''}</p>
       ${phone && r.status !== 'rejected' ? waBtn(phone, WA.booking(r)) : ''}
       ${r.status !== 'rejected' && r.scheduleId ? html`<button type="button" class="btn btn--line" data-bk-program="${r._id}">${tr('tp.print')}</button>` : ''}
+      ${(r.travelers || []).length && (canSeePapers() || canAddPapers()) ? html`<button type="button" class="btn btn--line" data-bk-papers="${r._id}">${tr('bk.papers')}</button>` : ''}
       ${paymentsBox(r, { open: w.bk.pay === r._id })}
       ${discountBox(r, { open: w.bk.dr === r._id })}
     </article>`)}` : html`<p class="cw-meta">${tr('cd.noBookings')}</p>`);
@@ -832,6 +834,7 @@ async function bookingClick(t) {
     return true;
   }
   const no = t.closest('[data-bk-names]'); if (no) { w.bk = { names: no.dataset.bkNames }; await redraw(); $(`[data-bk-names-form] input`, w.dlg.current.el)?.focus(); return true; }
+  const pp = t.closest('[data-bk-papers]'); if (pp) { await busy(pp, () => papersDialog((w.bookings || []).find((x) => x._id === pp.dataset.bkPapers))); return true; }
   const pg = t.closest('[data-bk-program]'); if (pg) { await busy(pg, () => programDialog((w.bookings || []).find((x) => x._id === pg.dataset.bkProgram))); return true; }
   return false;
 }

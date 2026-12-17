@@ -10,6 +10,8 @@ import { toast, errorText } from './feedback.js';
 import { printProgram, programFor, PROGRAM_RULES } from './print.js';
 
 const HALL = /الصالة\s*\(([^)]*)\)/;
+// what the paper says for meals (the booking's own meals are added to the list when they are something else)
+const MEALS = ['لا يوجد', 'إفطار', 'إفطار وعشاء', 'ثلاث وجبات'];
 
 /** r = the booking ({ _id, contractNo, clientName, start, end, scheduleId, ... }); prev = a kept program to edit. */
 export async function programDialog(r, { prev, onSaved } = {}) {
@@ -30,6 +32,8 @@ export async function programDialog(r, { prev, onSaved } = {}) {
     ${trip.flight ? html`<p class="hint cw-wide">${tr('sc.flight')}: <span dir="auto">${trip.flight}</span></p>` : ''}
     <h3 class="cw-wide">${tr('tp.go')}</h3>
     ${row('airline', tr('sc.airline'), `maxlength="60" dir="auto" list="tpAir" ${val(pf.airline)}`)}<datalist id="tpAir"><option value="مصر للطيران"></option><option value="السعودية"></option><option value="طيران ناس"></option><option value="النيل للطيران"></option></datalist>
+    <div class="field"><label for="tpf-meals">${tr('tp.meals')}</label><select id="tpf-meals" class="input" name="meals">
+      ${[...new Set([...MEALS, pf.meals || MEALS[0]])].map((m) => html`<option value="${m}" ${m === (pf.meals || MEALS[0]) ? html`selected` : ''}>${m}</option>`)}</select></div>
     ${row('hall', tr('tp.hall'), `maxlength="20" dir="auto" required ${val((hallWas || '').trim())}`)}
     ${row('goDate', tr('tp.day'), `type="date" ${val(go.date || String(r.start || '').slice(0, 10))}`)}${row('goNo', tr('tp.flightNo'), `maxlength="20" dir="ltr" required ${val(go.no)}`)}${row('goTime', tr('tp.time'), `type="time" ${val(go.time)}`)}
     ${city('makkah')}${city('madinah')}
@@ -57,7 +61,7 @@ export async function programDialog(r, { prev, onSaved } = {}) {
     // the hall goes into the brackets of the Cairo airport line, الصالة (      ); a trip whose lines have none gets that line added
     const hall = /الصالة\s*\([^)]*\)/, withHall = (x) => x.replace(hall, `الصالة ( ${v('hall')} )`);
     const rules = pf.rules.some((x) => hall.test(x)) ? pf.rules.map(withHall) : [...pf.rules, withHall(PROGRAM_RULES.find((x) => hall.test(x)) || 'برجاء التواجد بمطار القاهرة الصالة () قبل السفر')];
-    const prog = { ...pf, rules, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } };
+    const prog = { ...pf, rules, meals: v('meals'), airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } };
     // kept on the booking (the client's latest program in Trip follow-up); the paper is printed even if that fails
     const { contractNo, client, printedAt, ...data } = prog;
     api('/reservations/' + encodeURIComponent(r._id) + '/programs', { method: 'POST', body: { data } })
