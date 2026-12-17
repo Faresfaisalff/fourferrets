@@ -536,18 +536,7 @@ router.patch('/:id/discount-request/:requestId', requirePower('approveDiscount')
   res.json(r.toObject());
 }));
 
-// PATCH /api/reservations/:id/confirm - approve a reservation: creates the
-// real Trip on the client's itinerary and marks the reservation confirmed.
-// Approving a client's own booking needs the "approve" power (same as /:id/approve).
-router.patch('/:id/confirm', requirePower('approve'), wrap(async (req, res) => {
-  const reservation = await Reservation.findById(req.params.id).catch(() => null);
-  if (!reservation) return res.status(404).json({ error: 'Reservation not found.' });
-  if (reservation.status !== 'pending') {
-    return res.status(400).json({ error: 'This reservation has already been ' + reservation.status + '.' });
-  }
-  if (!await confirmReservation(reservation)) return res.status(409).json({ error: 'Someone else answered this booking just now. Please reload.' });
-  res.json(reservation);
-}));
+// (PATCH /:id/confirm was removed: client bookings are confirmed only through the two approvals of /:id/approve.)
 
 // PATCH /api/reservations/:id/cancel - Admin/Manager cancel a booking (bookings need no approval,
 // so this is the way to undo one): seats go back, the trip leaves the client's itinerary and
