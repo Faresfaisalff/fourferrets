@@ -77,6 +77,10 @@ const ReservationSchema = new mongoose.Schema(
     // Payments towards the extras, entered by Accounting. extrasPaid is their sum.
     // Remaining = extrasTotal - discountAmount - extrasPaid.
     extrasPaid: { type: Number, default: 0, min: 0 },
+    // Booked by an employee: the reservations administration (Admin, "see every booking") is told (bell + phone)
+    // until each of them opens the contract (alertSeenBy).
+    staffAlert: { type: Boolean, default: undefined },
+    alertSeenBy: { type: [String], default: undefined },
     // Trip programs printed for this booking (shown again in Trip follow-up). data = what was printed, without the
     // client's name or contract number (those are read from the booking when it is shown).
     programs: { type: [{ at: { type: Date, default: Date.now }, by: String, data: mongoose.Schema.Types.Mixed }], default: undefined },
@@ -116,6 +120,7 @@ const ReservationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 ReservationSchema.index({ scheduleId: 1, status: 1 });
+ReservationSchema.index({ staffAlert: 1, createdAt: -1 }, { partialFilterExpression: { staffAlert: true } });
 ReservationSchema.index({ 'extraPayments.receiptNo': 1 });
 ReservationSchema.index({ activeKey: 1 }, { unique: true, partialFilterExpression: { activeKey: { $type: 'string' } } });
 

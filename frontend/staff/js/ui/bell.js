@@ -14,7 +14,7 @@ import { ring, dropIn, pop } from '../motion/staff-motion.js';
 
 export const SEEN = ['inbox', 'hajj', 'reservations'];
 // the kinds of waiting things that add up on the bell and in the page title
-const KINDS = ['chat', 'discounts', 'inbox', 'contractRequests', 'hajj', 'bookings', 'placeRequests'];
+const KINDS = ['chat', 'discounts', 'inbox', 'contractRequests', 'hajj', 'bookings', 'placeRequests', 'staffBookings'];
 const seenKey = (tab) => `ff_seen_${getUser()?.username}_${tab}`;
 const getSeen = (tab) => { try { return localStorage.getItem(seenKey(tab)) || ''; } catch (e) { return ''; } };
 /** The employee opened that section: its "new since" count starts again. */
@@ -71,8 +71,8 @@ function drawBell(total, was) {
 }
 
 /* ---------- the bell's panel: booking requests (newest first) and the other waiting things ---------- */
-const SECTION_OF = { chat: '#/chat', discounts: '#/bookings/discounts', inbox: '#/inbox', contractRequests: '#/inbox/requests', hajj: '#/hajj', bookings: '#/bookings/requests', placeRequests: '#/trips/place-requests' };
-const ICON_OF = { chat: 'chat', discounts: 'tag', inbox: 'mail', contractRequests: 'note', hajj: 'landmark', bookings: 'ticket', placeRequests: 'users' };
+const SECTION_OF = { staffBookings: '#/bookings', chat: '#/chat', discounts: '#/bookings/discounts', inbox: '#/inbox', contractRequests: '#/inbox/requests', hajj: '#/hajj', bookings: '#/bookings/requests', placeRequests: '#/trips/place-requests' };
+const ICON_OF = { staffBookings: 'ticket', chat: 'chat', discounts: 'tag', inbox: 'mail', contractRequests: 'note', hajj: 'landmark', bookings: 'ticket', placeRequests: 'users' };
 
 export async function drawPanel(p = $('[data-bell-panel]'), { page = false } = {}) {
   if (!p) return;
@@ -80,15 +80,19 @@ export async function drawPanel(p = $('[data-bell-panel]'), { page = false } = {
   let requests = [];
   if (bookingAlertsOn() && a.bookings) { try { requests = await api('/reservations/awaiting'); } catch (e) { /* the counts still show */ } }
   const newest = requests.slice().sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt))).slice(0, 6);
-  const rows = Object.keys(SECTION_OF).filter((k) => a[k] && !(k === 'bookings' && newest.length));
+  const byStaff = a.staffBookingList || []; // trips employees booked: each opens its contract (that marks it seen)
+  const rows = Object.keys(SECTION_OF).filter((k) => a[k] && !(k === 'bookings' && newest.length) && !(k === 'staffBookings' && byStaff.length));
   if (!p.isConnected) return; // the page changed while the list was loading
   render(p, html`${page ? '' : html`<div class="sx-bell-head"><b>${tr('sn.notifications')}</b><a href="#/notifications" data-bell-close>${tr('sx.seeAll')}</a></div>`}
     ${newest.map((r) => html`<a class="sx-bell-row is-booking" href="#/bookings/requests?id=${encodeURIComponent(r._id)}" data-bell-close>
       ${icon('ticket')}<span><b><bdi>${r.clientName || ''}</bdi>${sep()}${r.destination || ''}</b>
       <small>${date(r.start)} ${rarr()} ${date(r.end)}${sep()}${count('nb.seats', r.seats || 1)}${sep()}${ago(r.createdAt)}</small></span></a>`)}
+    ${byStaff.map((r) => html`<a class="sx-bell-row is-booking" href="#/contracts/${encodeURIComponent(r.contractNo)}" data-bell-close>
+      ${icon('ticket')}<span><b>${tr('sb.booked').replace('{u}', '@' + r.by)} <bdi>${r.clientName || ''}</bdi>${sep()}${r.destination || ''}</b>
+      <small>${date(r.start)}${sep()}${count('nb.seats', r.seats || 1)}${sep()}${ago(r.createdAt)}</small></span></a>`)}
     ${rows.map((k) => html`<a class="sx-bell-row" href="${SECTION_OF[k]}" data-bell-close aria-label="${alertText(k, a[k])}">${icon(ICON_OF[k])}<span><b>${tr('sx.wait.' + k)}</b></span>
       <span class="sx-count">${num(a[k])}</span></a>`)}
-    ${!newest.length && !rows.length ? html`<p class="sx-bell-none">${icon('check')} ${tr('nf.none')}</p>` : ''}`);
+    ${!newest.length && !rows.length && !byStaff.length ? html`<p class="sx-bell-none">${icon('check')} ${tr('nf.none')}</p>` : ''}`);
 }
 
 const ago = (d) => {

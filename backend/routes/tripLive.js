@@ -30,12 +30,19 @@ const updateView = async (u) => ({
   label: u.kind === 'status' && u.statusKey ? await statusLabel(u.statusKey) : null
 });
 
-const canSeeBookings = async (user) => { const p = await contractPermsFor(user); return !!(p.reserve || p.discount || p.payment); };
-// Every trip program printed for the trip's bookings, newest first, with whose booking it was.
-async function printedPrograms(scheduleId) {
-  const list = await require('../models/Reservation').find({ scheduleId, 'programs.0': { $exists: true } }).select('contractNo clientName programs').lean();
-  return list.flatMap((r) => r.programs.map((p) => ({ _id: p._id, reservationId: r._id, contractNo: r.contractNo, clientName: r.clientName, at: p.at, by: p.by, data: p.data })))
-    .sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 500);
+// The trip programs printed for the trip's bookings: one entry per client, their latest print first and the earlier ones
+// after it (newest first); clients ordered by their latest print, newest first.
+async function programsFor(user, scheduleId) {
+  const p = await contractPermsFor(user);
+  const canEdit = !!(p.admin || p.bookings);
+  if (!p.admin && !p.read) return {}; // client names and contract numbers: only for those who may open contracts (as bookableContract)
+  if (!canEdit && !(p.reserve || p.discount || p.payment)) return {};
+  const list = await require('../models/Reservation').find({ scheduleId, 'programs.0': { $exists: true } }).select('contractNo clientName start end programs').lean();
+  const programs = list.map((r) => {
+    const prints = r.programs.map((x) => ({ _id: x._id, at: x.at, by: x.by, data: x.data })).sort((a, b) => new Date(b.at) - new Date(a.at));
+    return { reservationId: r._id, contractNo: r.contractNo, clientName: r.clientName, start: r.start, end: r.end, latest: prints[0], earlier: prints.slice(1) };
+  }).sort((a, b) => new Date(b.latest.at) - new Date(a.latest.at));
+  return { programs, canEditPrograms: canEdit };
 }
 
 // GET /api/trip-live → trips to follow: from 30 days ago, soonest first, with how many are on each.
@@ -61,8 +68,9 @@ router.get('/:id', wrap(async (req, res) => {
     trip: { _id: trip._id, destination: trip.destination, start: trip.start, end: trip.end, tripNo: trip.tripNo, guides: trip.guides || [] },
     travellers: { bookings: who.bookings, people: who.people, accounts: who.usernames.length, withNotifications: devices.length },
     updates: await Promise.all(updates.map(updateView)),
-    // client names and contract numbers: only for staff who may see bookings (same rule as reservations.js canSeeBookings)
-    programs: await canSeeBookings(req.user) ? await printedPrograms(trip._id) : undefined
+    // client names and contract numbers: only for staff who may see bookings (same rule as reservations.js canSeeBookings);
+    // editing a client's program: the reservations administration (Admin, "see every booking")
+    ...(await programsFor(req.user, trip._id))
   });
 }));
 

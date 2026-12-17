@@ -31,14 +31,14 @@ function vapidKeys() {
 const publicKey = () => vapidKeys().publicKey;
 
 /** Send one notification to every device of the staff who pass `allowed(perms)`. */
-async function sendToStaff(allowed, build) {
+async function sendToStaff(allowed, build, skip = []) {
   vapidKeys();
   const subs = await PushSubscription.find().lean();
   // A stopped employee's devices get nothing (their account may still have access settings).
   const stopped = new Set((await User.find({ isApproved: false }).select('username').lean()).map((u) => u.username));
   let sent = 0;
   for (const s of subs) {
-    if (stopped.has(s.username)) continue;
+    if (stopped.has(s.username) || skip.includes(s.username)) continue;
     try {
       const perms = await contractPermsFor({ username: s.username, role: s.role });
       if (!allowed(perms)) continue;
@@ -64,6 +64,18 @@ function notifyNewBooking(r) {
     tag: 'booking-' + r._id,
     url: './staff/#booking-requests'
   }));
+}
+
+/** An employee booked a client on a trip: tell the reservations administration (not the one who booked). */
+function notifyStaffBooking(r) {
+  return sendToStaff((p) => p.admin || (p.bookings && p.read), (lang) => ({
+    title: lang === 'en' ? 'New booking by staff' : 'حجز جديد من الموظفين',
+    body: lang === 'en'
+      ? `@${r.createdBy} booked ${r.clientName || r.contractNo} — ${r.destination} (${r.start}) · ${r.seats || 1} seat(s)`
+      : `@${r.createdBy} حجز لـ ${r.clientName || r.contractNo} — ${r.destination} (${r.start}) · ${r.seats || 1} مقعد`,
+    tag: 'staff-booking-' + r._id,
+    url: './staff/#/contracts/' + encodeURIComponent(r.contractNo)
+  }), [r.createdBy]);
 }
 
 /** Send to every device of these people (e.g. a client). */
@@ -167,4 +179,4 @@ async function sendTest(username) {
   return sent;
 }
 
-module.exports = { publicKey, notifyNewBooking, notifyBookingDecision, notifyClient, notifyAllClients, sendTest, sendToStaff, sendToUsers };
+module.exports = { publicKey, notifyNewBooking, notifyStaffBooking, notifyBookingDecision, notifyClient, notifyAllClients, sendTest, sendToStaff, sendToUsers };

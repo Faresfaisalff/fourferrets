@@ -77,13 +77,16 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await again.getByRole('button', { name: 'Print', exact: true }).click();
   await expect(sheet).toContainText('ZZ only rule');
   await expect(sheet).toContainText('الصالة ( 2 ) قبل السفر');
-  // every printed program is listed in Trip follow-up and opens as it was printed
+  // Trip follow-up: one line per client with the latest program; the earlier print is kept under it
   await page.goto('/staff/#/follow-up');
   await page.locator('[data-tl-trip]').selectOption(tripId);
   const list = page.locator('[data-tp-list]');
-  await expect(list.locator('.tl-item')).toHaveCount(2);
-  await expect(list).toContainText(db.CONTRACT);
-  await list.locator('.tl-item', { hasText: 'MS 669' }).getByRole('button', { name: 'Open' }).click();
+  const item = list.locator(':scope > ul > .tl-item');
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText(db.CONTRACT);
+  await expect(item.locator('.cw-meta')).toContainText('MS 1');                       // the latest print
+  await item.locator('summary').click();                                              // "1 earlier version"
+  await item.locator('.tp-earlier').getByRole('button', { name: 'Open' }).click();
   const view = page.getByRole('dialog').locator('.tp-view');
   await expect(view).toContainText('MS 669');
   await expect(view).toContainText('ZZ Makkah Hotel');
@@ -92,6 +95,21 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await page.evaluate(() => { window.print = () => {}; });
   await page.getByRole('dialog').getByRole('button', { name: 'Print again' }).click();
   await expect(sheet).toContainText('MS 669');
+  await page.keyboard.press('Escape');
+  // the reservations administration edits it: the window starts as the latest print, and the new print becomes the latest
+  await item.getByRole('button', { name: 'Edit' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit trip program' });
+  await expect(edit.getByLabel('Flight no.').first()).toHaveValue('MS 1');
+  await expect(edit.getByLabel('Cairo airport hall')).toHaveValue('2');
+  await expect(edit.getByLabel('Hotel').first()).toHaveValue('ZZ Makkah Hotel');
+  await edit.getByLabel('Flight no.').first().fill('MS 777');
+  await page.evaluate(() => { window.print = () => {}; });
+  await edit.getByRole('button', { name: 'Print', exact: true }).click();
+  await expect(sheet).toContainText('MS 777');
+  await expect(sheet).toContainText('الصالة ( 2 ) قبل السفر');
+  await expect(sheet).toContainText('ZZ only rule');
+  await expect(item.locator('.cw-meta')).toContainText('MS 777');
+  await expect(item.locator('summary')).toContainText('2');
   // the paper fits on one A4 page: saved with no lines of its own, the trip prints the company's six standard lines
   expect((await call(page, `/schedule/${tripId}/program`, { method: 'PUT', body: { reps: [{ name: 'ZZ Rep', phone: '0500 111 222' }, { name: 'ZZ Rep Two', phone: '0500 333 444' }], notes: 'ZZ note' } })).ok).toBe(true);
   await page.goto(`/staff/#/contracts/${db.CONTRACT}`);
@@ -119,6 +137,8 @@ test('staff who only post trip updates do not get the printed programs (client n
   const d = await call(page, '/trip-live/' + run().tripId);
   expect(d.ok, d.error).toBe(true);
   expect(d.body).not.toHaveProperty('programs');
+  const r = await Reservation().findOne({ contractNo: db.CONTRACT }).select('_id').lean();
+  expect((await call(page, `/reservations/${r._id}/programs`, { method: 'POST', body: { data: { go: { no: 'X' } } } })).status).toBe(404); // nor edit them
   await page.goto('/staff/#/follow-up');
   await page.locator('[data-tl-trip]').selectOption(run().tripId);
   await expect(page.locator('[data-tl-form]')).toBeVisible();                     // sending updates still works for them

@@ -7,6 +7,7 @@
 //  contractRequests  requests for a new contract nobody has handled yet (Inbox power)
 //  placeRequests  open requests for more places on full trips (Admin / manage trips)
 //  newBookings  the newest of those sent after ?bookingsSince= (for the pop-up), max 5
+//  staffBookings  trips employees booked for clients that this Admin / "see every booking" person hasn't opened yet
 // "since" times come from the browser (when that person last opened the tab).
 const express = require('express');
 const { requireAuth } = require('../middleware/auth');
@@ -42,6 +43,15 @@ router.get('/', requireAuth, wrap(async (req, res) => {
       const list = await Reservation.find({ status: 'pending', createdAt: { $gt: since } }).sort({ createdAt: -1 }).limit(5)
         .select('clientName username contractNo destination start end seats createdAt').lean();
       out.newBookings = list.map((r) => ({ id: r._id, clientName: r.clientName || r.username || r.contractNo || '', destination: r.destination, start: r.start, end: r.end, seats: r.seats || 1, createdAt: r.createdAt }));
+    }
+  }
+  // bookings made by employees, until this member of the reservations administration opens the contract (last 30 days)
+  if (p.admin || (p.bookings && p.read)) { // (the alert opens the contract: only for those who may open contracts)
+    const q = { staffAlert: true, createdBy: { $ne: req.user.username }, alertSeenBy: { $ne: req.user.username }, status: { $ne: 'rejected' }, createdAt: { $gt: new Date(Date.now() - 30 * 86400000) } };
+    out.staffBookings = await Reservation.countDocuments(q);
+    if (out.staffBookings) {
+      const list = await Reservation.find(q).sort({ createdAt: -1 }).limit(6).select('clientName contractNo destination start seats createdBy createdAt').lean();
+      out.staffBookingList = list.map((r) => ({ id: r._id, clientName: r.clientName || r.contractNo, contractNo: r.contractNo, destination: r.destination, start: r.start, seats: r.seats || 1, by: r.createdBy, createdAt: r.createdAt }));
     }
   }
   if (p.admin || p.schedule) out.placeRequests = await require('../models/PlaceRequest').countDocuments({ status: 'open' }); // more places asked on full trips

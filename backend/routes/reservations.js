@@ -101,7 +101,7 @@ router.post('/for-contract', requireAuth, canReserve, wrap(async (req, res) => {
 // Seeing a contract's bookings: those who book trips, and those who may ask for discounts on them.
 const canSeeBookings = wrap(async (req, res, next) => {
   const p = await contractPermsFor(req.user);
-  if (p.reserve || p.discount || p.payment) return next();
+  if (p.reserve || p.discount || p.payment || p.bookings) return next(); // bookings = the reservations administration
   res.status(403).json({ error: 'Your department cannot see bookings.' });
 });
 const canRecordPayment = wrap(async (req, res, next) => {
@@ -118,6 +118,10 @@ router.get('/by-contract/:contractNo', requireAuth, canSeeBookings, wrap(async (
   const found = await bookableContract(req, req.params.contractNo);
   if (!found) return res.status(404).json({ error: 'Contract not found.' });
   const list = await Reservation.find({ contractNo: found.contract.contractNo }).sort({ createdAt: -1 }).lean();
+  // the reservations administration opened the bookings: their "new booking by staff" alerts for this contract are done
+  if (found.perms.admin || found.perms.bookings) {
+    await Reservation.updateMany({ contractNo: found.contract.contractNo, staffAlert: true, alertSeenBy: { $ne: req.user.username } }, { $addToSet: { alertSeenBy: req.user.username } });
+  }
   res.json(list);
 }));
 
@@ -309,9 +313,12 @@ router.patch('/:id/hotels', requireAuth, canSetHotels, wrap(async (req, res) => 
 }));
 
 // POST /api/reservations/:id/programs { data } - a trip program was printed for this booking: keep what was printed.
-router.post('/:id/programs', requireAuth, canSeeBookings, wrap(async (req, res) => {
+// Those who see the booking print it; the reservations administration (Admin, "see every booking") also edits it from Trip follow-up.
+router.post('/:id/programs', requireAuth, wrap(async (req, res) => {
+  const p = await contractPermsFor(req.user);
   const r = await Reservation.findById(req.params.id).select('contractNo status programs').catch(() => null);
-  if (!r || !(await bookableContract(req, r.contractNo))) return res.status(404).json({ error: 'Reservation not found.' });
+  const allowed = r && (p.admin || p.bookings || p.reserve || p.discount || p.payment) && (await bookableContract(req, r.contractNo));
+  if (!allowed) return res.status(404).json({ error: 'Reservation not found.' });
   if (r.status === 'rejected') return res.status(409).json({ error: 'This booking was cancelled.' });
   // Only the program's own fields, as short text: nothing else from the browser is stored.
   const t = (v, max = 300) => String(v == null ? '' : v).trim().slice(0, max);

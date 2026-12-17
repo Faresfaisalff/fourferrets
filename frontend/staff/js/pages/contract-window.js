@@ -3,7 +3,7 @@
 // 8054-8147, 8399-8413, 488-541). The server leaves out the parts this employee may not see; the window only
 // shows what came. Booking actions (payments towards extras, discounts, hotels, names) come with Stage 3.
 /* global gsap */
-import { html, render, raw, esc, $, $$ } from '../../../js/core/html.js';
+import { html, render, raw, $, $$ } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
 import { tr, lang } from '../../../js/core/i18n.js';
 import { getUser } from '../../../js/core/session.js';
@@ -18,7 +18,8 @@ import { travelersSummary, paymentsBox, discountBox, discountPreview, savePaymen
 import { busy, toast, errorText, showError, doneTick } from '../ui/feedback.js';
 import { waBtn, WA } from '../ui/wa.js';
 import { photoBox, avatar, fillPhotos, pickPhoto, removePhoto } from '../ui/photo.js';
-import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt, printProgram, programFor, PROGRAM_RULES } from '../ui/print.js';
+import { printContract, printReceipt, printLoginSlip, printPayOrders, printRefundReceipt } from '../ui/print.js';
+import { programDialog } from '../ui/program-dialog.js';
 import { countNow, drawBars, reduced } from '../motion/staff-motion.js';
 
 const SECTIONS = ['client', 'idNumber', 'contract', 'payments', 'nights', 'team', 'cancellation', 'notes', 'account'];
@@ -165,7 +166,7 @@ function tabList(c, comp, show) {
   if (show('team')) tabs.push({ id: 'team', label: tr('ct.sec.team') });
   if (show('notes') && (c.remarks || c.sheetNotes)) tabs.push({ id: 'notes', label: tr('ct.sec.notes') });
   if (!c.gift && (comp.status === 'cancelled' ? show('cancellation') || can('cancelContract') : can('cancelContract'))) tabs.push({ id: 'cancel', label: tr('ct.sec.cancel'), alert: comp.status === 'cancelled' });
-  if (can('reserve') || can('discount') || can('payment')) tabs.push({ id: 'bookings', label: tr('cd.tab.bookings') });
+  if (can('reserve') || can('discount') || can('payment') || can('bookings')) tabs.push({ id: 'bookings', label: tr('cd.tab.bookings') });
   tabs.push({ id: 'comments', label: tr('cm.tab') + ((c.comments || []).length ? ` (${num(c.comments.length)})` : '') });
   if (show('account')) tabs.push({ id: 'account', label: tr('cd.tab.account') });
   if ((c.sheet || []).length) tabs.push({ id: 'sheet', label: tr('cd.tab.sheet') });
@@ -438,6 +439,7 @@ async function loadBookings() {
   catch (e) { const b = w.dlg.current && $('[data-bookings]', w.dlg.current.el); if (b) render(b, html`<p class="sx-neg">${errorText(e)}</p>`); return; }
   if (w.no !== no || !w.dlg.current) return;
   w.bookings = list;
+  import('../ui/bell.js').then((b) => b.refresh()); // opening the bookings clears the "booked by staff" alerts for this contract
   await drawBookings(true);
   if (w.bk.pay) { const f = $(`[data-bpay-form="${CSS.escape(w.bk.pay)}"] input[name="amount"]`, w.dlg.current.el); if (f) { f.closest('.cw-booking').scrollIntoView({ block: 'center' }); f.focus(); } }
 }
@@ -832,53 +834,6 @@ async function bookingClick(t) {
   const no = t.closest('[data-bk-names]'); if (no) { w.bk = { names: no.dataset.bkNames }; await redraw(); $(`[data-bk-names-form] input`, w.dlg.current.el)?.focus(); return true; }
   const pg = t.closest('[data-bk-program]'); if (pg) { await busy(pg, () => programDialog((w.bookings || []).find((x) => x._id === pg.dataset.bkProgram))); return true; }
   return false;
-}
-/** Print the trip program for a booking: the stays and flights are checked here (filled from the booking and trip), the rest comes from them as is. */
-async function programDialog(r) {
-  let trip;
-  try { trip = ((await api('/schedule?staff=1&all=1')) || []).find((s) => s._id === String(r.scheduleId)); } catch (x) { toast(errorText(x), 'error'); return; }
-  if (!trip) { toast(tr('tp.noTrip'), 'error'); return; }
-  const pf = programFor(r, trip);
-  const city = (c) => html`<h3 class="cw-wide">${tr('city.' + c)}</h3>
-    ${row(c + 'Hotel', tr('tp.hotel'), `maxlength="120" dir="auto" value="${esc(pf[c].hotel)}"`)}${row(c + 'From', tr('tp.from'), `type="date" value="${pf[c].from}"`)}${row(c + 'Nights', tr('tp.nights'), `type="number" min="0" max="60" step="1" value="${pf[c].nights || ''}"`)}`;
-  const row = (k, label, attrs) => html`<div class="field"><label for="tpf-${k}">${label}</label><input id="tpf-${k}" class="input" name="${k}" ${raw(attrs)}></div>`;
-  const d = openDialog({ title: tr('tp.print'), wide: true, body: html`<form class="cw-form" data-tp-form novalidate>
-    ${trip.flight ? html`<p class="hint cw-wide">${tr('sc.flight')}: <span dir="auto">${trip.flight}</span></p>` : ''}
-    <h3 class="cw-wide">${tr('tp.go')}</h3>
-    ${row('airline', tr('sc.airline'), `maxlength="60" dir="auto" list="tpAir" value="${esc(pf.airline)}"`)}<datalist id="tpAir"><option value="مصر للطيران"></option><option value="السعودية"></option><option value="طيران ناس"></option><option value="النيل للطيران"></option></datalist>
-    ${row('hall', tr('tp.hall'), 'maxlength="20" dir="auto" required')}
-    ${row('goDate', tr('tp.day'), `type="date" value="${String(r.start || '').slice(0, 10)}"`)}${row('goNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr" required')}${row('goTime', tr('tp.time'), 'type="time"')}
-    ${city('makkah')}${city('madinah')}
-    <h3 class="cw-wide">${tr('tp.back')}</h3>
-    ${row('backFrom', tr('tp.backFrom'), 'maxlength="40" dir="auto" value="جدة"')}${row('backDate', tr('tp.day'), `type="date" value="${String(r.end || '').slice(0, 10)}"`)}${row('backNo', tr('tp.flightNo'), 'maxlength="20" dir="ltr"')}${row('backTime', tr('tp.time'), 'type="time"')}
-    <h3 class="cw-wide">${tr('tp.reps')}</h3>
-    ${pf.reps.map((x, i) => html`${row('rn' + i, tr('tp.repName').replace('{n}', num(i + 1)), `maxlength="60" dir="auto" value="${esc(x.name)}"`)}${row('rp' + i, tr('tp.repPhone').replace('{n}', num(i + 1)), `maxlength="30" dir="ltr" inputmode="tel" value="${esc(x.phone)}"`)}`)}
-    <div class="sx-actions cw-wide"><button type="button" class="btn btn--line" data-dlg-close>${tr('ct.cancelEdit')}</button><button type="submit" class="btn btn--primary">${tr('tp.printNow')}</button></div></form>` });
-  const f = $('[data-tp-form]', d.el);
-  f.goNo.focus();
-  // Madinah check-in follows the end of the Makkah stay until it is typed by hand.
-  f.madinahFrom.addEventListener('input', () => { f.madinahFrom.dataset.touched = '1'; });
-  f.addEventListener('input', (e) => {
-    if (!['makkahFrom', 'makkahNights'].includes(e.target.name) || f.madinahFrom.dataset.touched || !f.makkahFrom.value) return;
-    const x = new Date(f.makkahFrom.value + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + (Number(f.makkahNights.value) || 0));
-    f.madinahFrom.value = x.toISOString().slice(0, 10);
-  });
-  f.addEventListener('submit', (e) => {
-    e.preventDefault();
-    if (!f.reportValidity()) return;
-    const v = (n) => f[n].value.trim();
-    d.close();
-    const stay = (c) => ({ hotel: v(c + 'Hotel'), from: v(c + 'From'), nights: Number(v(c + 'Nights')) || 0 });
-    const reps = pf.reps.map((x, i) => ({ name: v('rn' + i), phone: v('rp' + i) })).filter((x) => x.name || x.phone);
-    // the hall goes into the brackets of the Cairo airport line, الصالة (      ); a trip whose lines have none gets that line added
-    const hall = /الصالة\s*\([^)]*\)/, withHall = (x) => x.replace(hall, `الصالة ( ${v('hall')} )`);
-    const rules = pf.rules.some((x) => hall.test(x)) ? pf.rules.map(withHall) : [...pf.rules, withHall(PROGRAM_RULES.find((x) => hall.test(x)) || 'برجاء التواجد بمطار القاهرة الصالة () قبل السفر')];
-    const prog = { ...pf, rules, airline: v('airline'), reps, makkah: stay('makkah'), madinah: stay('madinah'), go: { date: v('goDate'), no: v('goNo'), time: v('goTime') }, back: { airport: v('backFrom'), date: v('backDate'), no: v('backNo'), time: v('backTime') } };
-    // kept on the booking so Trip follow-up can show it again; the paper is printed even if that fails
-    const { contractNo, client, ...data } = prog;
-    api('/reservations/' + encodeURIComponent(r._id) + '/programs', { method: 'POST', body: { data } }).catch((x) => toast(tr('tp.notKept') + ' ' + errorText(x), 'error'));
-    printProgram(prog);
-  });
 }
 async function bookingSubmit(f, btn) {
   const redraw = () => drawBookings(false);

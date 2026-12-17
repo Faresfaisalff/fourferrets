@@ -2144,7 +2144,9 @@ Object.assign(STRINGS.en, {
   'tp.day': 'Day', 'tp.flightNo': 'Flight no.', 'tp.time': 'Time',
   'tp.hotel': 'Hotel', 'tp.from': 'Check-in', 'tp.nights': 'Nights', 'tp.reps': 'Customer service in Saudi Arabia', 'tp.hall': 'Cairo airport hall',
   'tp.printed': 'Printed trip programs', 'tp.noneYet': 'No trip program printed for this trip yet', 'tp.open': 'Open', 'tp.printAgain': 'Print again',
-  'tp.notKept': 'Printed, but not kept in Trip follow-up:'
+  'tp.notKept': 'Printed, but not kept in Trip follow-up:',
+  'tp.latest': 'Latest', 'tp.earlierN': '{n} earlier version|{n} earlier versions', 'tp.edit': 'Edit trip program', 'tp.editBtn': 'Edit',
+  'al.staffBookings': '{n} new booking by staff|{n} new bookings by staff', 'sx.wait.staffBookings': 'New bookings by staff', 'sb.booked': '{u} booked'
 });
 Object.assign(STRINGS.ar, {
   'tp.program': 'البرنامج', 'tp.print': 'طباعة البرنامج', 'tp.printNow': 'طباعة',
@@ -2155,5 +2157,7 @@ Object.assign(STRINGS.ar, {
   'tp.day': 'اليوم', 'tp.flightNo': 'رقم الرحلة', 'tp.time': 'الساعة',
   'tp.hotel': 'الفندق', 'tp.from': 'تاريخ الدخول', 'tp.nights': 'عدد الليالي', 'tp.reps': 'خدمة العملاء بالسعودية', 'tp.hall': 'الصالة بمطار القاهرة',
   'tp.printed': 'برامج الرحلة المطبوعة', 'tp.noneYet': 'لم يُطبع أي برنامج لهذه الرحلة بعد', 'tp.open': 'فتح', 'tp.printAgain': 'طباعة مرة أخرى',
-  'tp.notKept': 'تمت الطباعة، لكن لم يُحفظ في متابعة الرحلة:'
+  'tp.notKept': 'تمت الطباعة، لكن لم يُحفظ في متابعة الرحلة:',
+  'tp.latest': 'الأحدث', 'tp.earlierN': 'نسخة سابقة واحدة|نسختان سابقتان|{n} نسخ سابقة|{n} نسخة سابقة|{n} نسخة سابقة', 'tp.edit': 'تعديل برنامج الرحلة', 'tp.editBtn': 'تعديل',
+  'al.staffBookings': 'حجز جديد واحد من الموظفين|حجزان جديدان من الموظفين|{n} حجوزات جديدة من الموظفين|{n} حجزًا جديدًا من الموظفين|{n} حجز جديد من الموظفين', 'sx.wait.staffBookings': 'حجوزات جديدة من الموظفين', 'sb.booked': '{u} حجز لـ'
 });
