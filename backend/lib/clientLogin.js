@@ -195,7 +195,10 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
   for (let i = 0; i < resetOps.length; i += 500) {
     await User.bulkWrite(resetOps.slice(i, i + 500).map((r) => ({ updateOne: { filter: { username: r.username }, update: { $set: { passwordHash: r.hash, mustChangeLogin: true }, $unset: { resetTokenHash: 1, resetExpires: 1 }, $inc: { tokenVersion: 1 } } } })));
   }
-  for (const r of resetOps) await require('../middleware/auth').endOldDevices(r.username); // older logins and alerts end
+  // older logins and alerts end (one delete for all, not one per account)
+  const resetNames = resetOps.map((r) => r.username);
+  resetNames.forEach(require('../middleware/auth').forgetEmployee);
+  for (let i = 0; i < resetNames.length; i += 500) await require('../models/PushSubscription').deleteMany({ username: { $in: resetNames.slice(i, i + 500) } });
   for (let i = 0; i < linkOps.length; i += 500) {
     const part = linkOps.slice(i, i + 500);
     await Contract.bulkWrite(part.map((o) => ({ updateMany: { filter: { contractNo: { $in: o.nos } }, update: { $set: { username: o.username } } } })));
