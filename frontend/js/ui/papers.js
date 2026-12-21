@@ -111,11 +111,11 @@ export { icon };
 /* ---------- inside the phone app: no new tabs (they would open Chrome, which can't read the paper) ---------- */
 const base64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
 
-/** A picture full-screen over the app (tap ✕ or Back-swipe the close button); a PDF is saved to Downloads instead. */
+/** A picture full-screen over the app (tap ✕ to close). A PDF can't be shown here: the person is told to use Download. */
 async function viewInApp(path) {
   let blob;
   try { blob = await fetchPaper(path); } catch (e) { alert(e.message); return; }
-  if (!/^image\//.test(blob.type)) { await download(path, tr('hj.papers')); return; }
+  if (!/^image\//.test(blob.type)) { alert(tr('pp.pdfInApp')); return; } // never save a passport to shared storage unasked
   const url = URL.createObjectURL(blob);
   // a <dialog> opened as a modal sits in the top layer, above any window already open (e.g. the staff papers window)
   const box = document.createElement('dialog');
@@ -136,7 +136,7 @@ async function printInApp(path) {
   const app = plugin('FFPrint');
   let blob;
   try { blob = await fetchPaper(path); } catch (e) { alert(e.message); return; }
-  if (!app || !/^image\//.test(blob.type)) { await download(path, tr('hj.papers')); return; }
+  if (!app || !/^image\//.test(blob.type)) { alert(tr('pp.pdfInApp')); return; }
   const url = URL.createObjectURL(blob);
   const box = document.createElement('div');
   box.className = 'paper-print';
