@@ -12,7 +12,25 @@ async function receiptUsedBy(receiptNo) {
   if (h) return `Hajj application ${h.appNo}`;
   const c = await Contract.findOne({ 'payments.receiptNo': no }).select('contractNo').lean();
   if (c) return `contract ${c.contractNo}`;
-  return null;
+  // Free: hold it for a moment, so two payments typed with the same number at once can't both be saved
+  // (every caller saves straight after this check). A hold older than HOLD_MS belongs to a save that failed.
+  return (await holdReceipt(no)) ? null : 'another payment being saved with it right now; try again in a moment';
+}
+
+const HOLD_MS = 30 * 1000;
+async function holdReceipt(no) {
+  const Setting = require('../models/Setting');
+  const key = 'receiptHold:' + no;
+  // expired holds are of no use (their payment was saved or failed): clear them so they don't pile up
+  await Setting.deleteMany({ key: /^receiptHold:/, value: { $lt: Date.now() - HOLD_MS } });
+  try {
+    await Setting.create({ key, value: Date.now() });
+    return true;
+  } catch (e) {
+    if (e.code !== 11000) throw e;
+    // already held: take it over only if that hold is old
+    return !!(await Setting.findOneAndUpdate({ key, value: { $lt: Date.now() - HOLD_MS } }, { $set: { value: Date.now() } }));
+  }
 }
 
 /**

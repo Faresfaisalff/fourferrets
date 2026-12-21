@@ -34,6 +34,15 @@ async function bookableContract(req, contractNo) {
   return { contract: c, perms };
 }
 
+// May this employee change this booking? Only on a contract they may open (the Admin and the Archive: any booking).
+// pendingByApprover: Customer Service ("approve") may also set it while answering a client's request.
+async function canChangeBooking(req, r, { pendingByApprover = false } = {}) {
+  const p = await contractPermsFor(req.user);
+  if (p.admin || p.bookings) return true;
+  if (pendingByApprover && p.approve && r.status === 'pending') return true;
+  return !!(r.contractNo && (await bookableContract(req, r.contractNo)));
+}
+
 /** Installments and trip extras a contract still owes. Amounts only for those who may see money. */
 async function owedFor(contractNo, showAmounts) {
   if (!contractNo) return null;
@@ -304,7 +313,7 @@ router.get('/hotel-names', requireAuth, canSetHotels, wrap(async (req, res) => {
 // A booking in a shared room follows the room's hotels (changed on the room).
 router.patch('/:id/hotels', requireAuth, canSetHotels, wrap(async (req, res) => {
   const r = await Reservation.findById(req.params.id).catch(() => null);
-  if (!r) return res.status(404).json({ error: 'Reservation not found.' });
+  if (!r || !(await canChangeBooking(req, r, { pendingByApprover: true }))) return res.status(404).json({ error: 'Reservation not found.' });
   if (r.room && r.room.roomId) return res.status(409).json({ error: 'This booking is in a shared room. Change the hotels on the room.' });
   const { cleanHotelNames } = require('../lib/bookingCore');
   r.hotelNames = cleanHotelNames(req.body && req.body.hotels) || { makkah: [], madinah: [] };
@@ -397,7 +406,7 @@ router.patch('/:id/decline', requireAuth, requirePower('approve', 'bookings'), w
 // Fill in traveller names later, and tick when the client brings the passport / photo.
 router.patch('/:id/travelers', requireAuth, canReserve, wrap(async (req, res) => {
   const r = await Reservation.findById(req.params.id).catch(() => null);
-  if (!r) return res.status(404).json({ error: 'Reservation not found.' });
+  if (!r || !(await canChangeBooking(req, r))) return res.status(404).json({ error: 'Reservation not found.' });
   const names = Array.isArray(req.body && req.body.names) ? req.body.names : [];
   const brought = Array.isArray(req.body && req.body.brought) ? req.body.brought : [];
   (r.travelers || []).forEach((x, i) => {
@@ -510,6 +519,8 @@ router.patch('/:id/discount-request/:requestId', requirePower('approveDiscount')
   const d = r && (r.discountRequests || []).find((x) => String(x._id) === req.params.requestId);
   if (!d) return res.status(404).json({ error: 'Discount request not found.' });
   if (d.status !== 'pending') return res.status(400).json({ error: 'This request was already ' + d.status + '.' });
+  // two people for a discount: an employee can't decide their own request (the Admin can)
+  if (d.requestedBy === req.user.username && !req.perms.admin) return res.status(403).json({ error: 'Someone else must decide on your own discount request.' });
   const { decision } = req.body || {};
   const note = String((req.body && req.body.note) || '').trim().slice(0, 500);
   if (decision === 'approve') {

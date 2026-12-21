@@ -113,6 +113,8 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
     return { status: 400, body: { error: c.pax && maxTravelers === c.pax ? `Contract ${c.contractNo} covers ${c.pax} person(s) per trip.` : `You can book up to ${maxTravelers} travellers.` } };
   }
   const travelers = cleanTravelers(raw, catalog, c.pax, c.gift);
+  // "brought" means staff received the paper by hand: only staff tick it (a client uploads instead)
+  if (user.role === 'client') travelers.forEach((t) => { t.brought = { passport: false, photo: false }; });
   // Names may be left empty and added later on the booking.
   // A one-person contract booked alone goes into a shared room: men or women.
   const shared = require('./sharedRooms');
