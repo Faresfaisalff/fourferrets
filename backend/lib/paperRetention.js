@@ -28,16 +28,19 @@ async function countDue(now) {
   return { bookings: await Reservation.countDocuments(f.bookings), hajj: await HajjApplication.countDocuments(f.hajj) };
 }
 
-/** Delete the papers that are due: the list on the record first, then the files. Returns how many records. */
+/** Delete the papers that are due: the files first, then the list on the record. Returns how many records. */
 async function removeDuePapers(now) {
   const f = dueFilters(now);
   const done = { bookings: 0, hajj: 0 };
   for (const [Model, filter, area, key] of [[Reservation, f.bookings, 'bookings', 'bookings'], [HajjApplication, f.hajj, 'hajj', 'hajj']]) {
     for (const r of await Model.find(filter).select('_id').lean()) {
+      // still due right now? (e.g. its trip dates were just moved)
+      if (!(await Model.exists({ _id: r._id, ...filter }))) continue;
+      // the files first: if they can't be deleted the record keeps its list, and the next day tries again
+      try { await fs.promises.rm(path.join(ROOT, area, String(r._id)), { recursive: true, force: true }); }
+      catch (e) { console.error(`Paper clean-up: could not delete the files of ${area} record ${r._id}:`, e.code || e.message); continue; }
       const res = await Model.updateOne({ _id: r._id, ...filter }, { $set: { documents: [], papersRemovedAt: new Date() } }, { timestamps: false });
-      if (!res.modifiedCount) continue;
-      await fs.promises.rm(path.join(ROOT, area, String(r._id)), { recursive: true, force: true }).catch(() => {});
-      done[key]++;
+      if (res.modifiedCount) done[key]++;
     }
   }
   return done;

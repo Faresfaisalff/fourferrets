@@ -27,9 +27,8 @@ const withUpload = (req, res, next) => upload.single('image')(req, res, (err) =>
   if (!req.file) return next();
   const ext = imageType(req.file.buffer);
   if (!ext) return res.status(400).json({ error: 'The picture must be a JPG, PNG, WEBP or GIF.' });
-  // published: without the picture's hidden details (place, phone, date). shortcut: GIFs are kept as they are (they rarely carry any)
-  const t = require('../lib/privateDocs').sniff(req.file.buffer);
-  const data = t ? require('../lib/imageMeta').stripImageMeta(req.file.buffer, t.mime) : req.file.buffer;
+  // published: without the picture's hidden details (place, phone, date); a picture that can't be cleaned is refused
+  const data = require('../lib/imageMeta').stripImageMeta(req.file.buffer, ext === '.gif' ? 'image/gif' : require('../lib/privateDocs').sniff(req.file.buffer).mime);
   if (!data) return res.status(400).json({ error: 'Could not read the picture.' });
   const filename = crypto.randomBytes(12).toString('hex') + ext;
   fs.promises.writeFile(path.join(UPLOAD_DIR, filename), data)

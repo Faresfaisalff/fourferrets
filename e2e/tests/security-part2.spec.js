@@ -114,4 +114,20 @@ test('2.4 a published picture loses its hidden details but keeps which way up it
   expect(cw.includes('SECRETPLACE')).toBe(false);
   expect(await width(cw, 'image/webp')).toBe(40);
   expect(stripImageMeta(Buffer.from('not a picture'), 'image/jpeg')).toBeNull();
+  // data a phone adds after the picture (a motion photo's video) and an extra-pictures block (APP2 "MPF") go too
+  const mpf = Buffer.from('MPF\0SECRETPLACE', 'latin1');
+  const withMore = Buffer.concat([dirty.slice(0, 2), Buffer.from([0xff, 0xe2, 0, mpf.length + 2]), mpf, dirty.slice(2), Buffer.from('MOTIONVIDEOSECRETPLACE', 'latin1')]);
+  const cleanMore = stripImageMeta(withMore, 'image/jpeg');
+  expect(cleanMore.includes('SECRETPLACE')).toBe(false);
+  expect(cleanMore.slice(-2).equals(Buffer.from([0xff, 0xd9]))).toBe(true);
+  expect(await width(cleanMore, 'image/jpeg')).toBe(20);
+  // GIF: its comment goes, the picture stays
+  const gif = Buffer.from('47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b', 'hex');
+  const comment = Buffer.concat([Buffer.from([0x21, 0xfe, 11]), Buffer.from('SECRETPLACE', 'latin1'), Buffer.from([0])]);
+  const dgif = Buffer.concat([gif.slice(0, 19), comment, gif.slice(19)]);
+  const cgif = stripImageMeta(dgif, 'image/gif');
+  expect(cgif.includes('SECRETPLACE')).toBe(false);
+  expect(cgif.equals(gif)).toBe(true);
+  expect(await width(cgif, 'image/gif')).toBe(1);
+  expect(stripImageMeta(dgif.slice(0, 30), 'image/gif')).toBeNull();                 // a GIF cut off midway is refused
 });
