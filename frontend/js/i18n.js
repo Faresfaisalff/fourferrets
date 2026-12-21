@@ -1710,12 +1710,20 @@ Object.assign(STRINGS.ar, {
 });
 
 Object.assign(STRINGS.en, {
+  'em.pw': 'Password (to change your email)', 'em.pwHint': 'Needed only when you change your email.',
+  'la.title': 'Log out on all devices', 'la.btn': 'Log out everywhere',
+  'la.hint': 'Ends your login on every phone and browser, this one too, and stops their notifications. Use it if you lost a phone or logged in on someone else’s device.',
+  'la.confirm': 'Log out on every phone and browser now? You will need to log in again here too.',
   'del.title': 'Delete my account', 'del.btn': 'Delete my account',
   'del.hint': 'Your login and website data (chat, notifications, saved trips) are deleted. Your contracts and bookings stay with Four Ferrets as company records.',
   'del.confirm': 'Delete your account for good? This cannot be undone.', 'del.done': 'Your account was deleted',
   'app.offline': 'No internet connection. Check your connection and try again.'
 });
 Object.assign(STRINGS.ar, {
+  'em.pw': 'كلمة المرور (لتغيير البريد)', 'em.pwHint': 'مطلوبة فقط عند تغيير بريدك الإلكتروني.',
+  'la.title': 'تسجيل الخروج من كل الأجهزة', 'la.btn': 'الخروج من كل الأجهزة',
+  'la.hint': 'ينهي دخولك على كل هاتف ومتصفح، ومنها هذا الجهاز، ويوقف إشعاراتها. استخدمه إذا فقدت هاتفك أو دخلت من جهاز شخص آخر.',
+  'la.confirm': 'هل تريد الخروج من كل الهواتف والمتصفحات الآن؟ ستحتاج إلى تسجيل الدخول هنا أيضًا.',
   'del.title': 'حذف حسابي', 'del.btn': 'حذف حسابي',
   'del.hint': 'سيتم حذف تسجيل الدخول وبياناتك على الموقع (المحادثات والإشعارات والرحلات المحفوظة). تبقى عقودك وحجوزاتك لدى فور فيريتس كسجلات للشركة.',
   'del.confirm': 'حذف حسابك نهائيًا؟ لا يمكن التراجع عن ذلك.', 'del.done': 'تم حذف حسابك',
@@ -1732,7 +1740,7 @@ Object.assign(STRINGS.en, {
   'au.none': 'Nothing recorded yet', 'au.when': 'When', 'au.what': 'What happened', 'au.who': 'By', 'au.target': 'Account / item', 'au.detail': 'Details', 'au.ip': 'Network address',
   'au.k.all': 'All', 'au.k.login': 'Logins', 'au.k.password': 'Passwords', 'au.k.staff': 'Employees', 'au.k.data': 'Exports and backups',
   'au.a.login.ok': 'Employee logged in', 'au.a.login.fail': 'Wrong password', 'au.a.login.locked': 'Locked after wrong passwords', 'au.a.login.offHours': 'Login refused: outside working hours',
-  'au.a.password.change': 'Changed own password', 'au.a.password.reset': 'Password reset by email', 'au.a.account.delete': 'Client deleted own account',
+  'au.a.password.change': 'Changed own password', 'au.a.password.reset': 'Password reset by email', 'au.a.account.delete': 'Client deleted own account', 'au.a.account.logoutAll': 'Logged out on all devices',
   'au.a.staff.create': 'Employee account created', 'au.a.staff.delete': 'Employee account removed', 'au.a.staff.access': 'Access changed', 'au.a.staff.stop': 'Account stopped',
   'au.a.staff.activate': 'Account allowed again', 'au.a.staff.password': 'New password set by the Admin', 'au.a.staff.hours': 'Working hours changed', 'au.a.staff.extraTime': 'Extra time given',
   'xt.title': 'Extra working time', 'xt.hint': 'Let an employee keep working after their hours end, starting now (Egypt time).', 'xt.none': 'No employees here.',
@@ -1754,7 +1762,7 @@ Object.assign(STRINGS.ar, {
   'au.none': 'لا يوجد شيء مسجّل بعد', 'au.when': 'الوقت', 'au.what': 'ماذا حدث', 'au.who': 'بواسطة', 'au.target': 'الحساب / العنصر', 'au.detail': 'التفاصيل', 'au.ip': 'عنوان الشبكة',
   'au.k.all': 'الكل', 'au.k.login': 'الدخول', 'au.k.password': 'كلمات المرور', 'au.k.staff': 'الموظفون', 'au.k.data': 'التصدير والنسخ الاحتياطية',
   'au.a.login.ok': 'دخول موظف', 'au.a.login.fail': 'كلمة مرور خاطئة', 'au.a.login.locked': 'إيقاف مؤقت بعد كلمات مرور خاطئة', 'au.a.login.offHours': 'رفض الدخول: خارج مواعيد العمل',
-  'au.a.password.change': 'غيّر كلمة مروره', 'au.a.password.reset': 'استعادة كلمة المرور بالبريد', 'au.a.account.delete': 'عميل حذف حسابه',
+  'au.a.password.change': 'غيّر كلمة مروره', 'au.a.password.reset': 'استعادة كلمة المرور بالبريد', 'au.a.account.delete': 'عميل حذف حسابه', 'au.a.account.logoutAll': 'خروج من كل الأجهزة',
   'au.a.staff.create': 'إنشاء حساب موظف', 'au.a.staff.delete': 'حذف حساب موظف', 'au.a.staff.access': 'تغيير الصلاحيات', 'au.a.staff.stop': 'إيقاف الحساب',
   'au.a.staff.activate': 'إعادة تفعيل الحساب', 'au.a.staff.password': 'كلمة مرور جديدة من المدير', 'au.a.staff.hours': 'تغيير مواعيد العمل', 'au.a.staff.extraTime': 'منح وقت إضافي',
   'xt.title': 'وقت عمل إضافي', 'xt.hint': 'اسمح للموظف بمواصلة العمل بعد انتهاء مواعيده، بدءًا من الآن (بتوقيت مصر).', 'xt.none': 'لا يوجد موظفون هنا.',

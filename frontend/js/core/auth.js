@@ -1,6 +1,7 @@
 // Logging in and out, the staff hand-off, and who may open the account pages
 // (docs/designs/frontend-rebuild.md 7.2 and 7.4).
 import { api, API_BASE } from './api.js';
+import { tr } from './i18n.js';
 import { getUser, getToken, setAuth, clearAuth, isStaff, STAFF_HOME } from './session.js';
 
 /** After a login answer: keep the profile, then go where this person belongs. */
@@ -36,6 +37,16 @@ export async function logout() {
   await fetch(API_BASE + '/auth/logout', { method: 'POST', credentials: 'include', headers }).catch(() => {});
   clearAuth();
   location.hash = '#/';
+}
+
+/** Log out on every device: the server ends all of this account's logins and notifications, then this
+ *  browser is logged out like a normal logout. msg: where to show an error. */
+export async function logoutAll(msg) {
+  if (!confirm(tr('la.confirm'))) return;
+  try { await api('/me/logout-all', { method: 'POST' }); }
+  catch (e) { if (msg) { msg.className = 'form-msg is-error'; msg.textContent = e.message; } return; }
+  await logout(); // this device too: notifications off, cookie gone
+  location.href = '/'; // the home page (also from the staff site)
 }
 
 /** For account pages: true when a client may see it; otherwise sends the person to the right place. */

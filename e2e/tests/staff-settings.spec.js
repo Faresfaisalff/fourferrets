@@ -2,7 +2,7 @@
 // form checks the rules and the current password. Fake staff account only (zz_e2e_*); the password itself is never
 // changed here (the other tests log in with it).
 const { test, expect } = require('@playwright/test');
-const { loginAs } = require('../support/login');
+const { loginAs, run } = require('../support/login');
 const db = require('../support/db');
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -22,6 +22,7 @@ test('an employee updates their details and photo; the password form checks its 
   await expect(page.locator('#sfName')).not.toHaveValue('');                   // filled from the account
   await page.locator('#sfName').fill('ZZ E2E Staff Renamed');
   await page.locator('#sfEmail').fill('zz-e2e-cs@example.com');
+  await page.locator('#sfPw').fill(run().passwords[db.CS]); // a new email needs the password
   await page.locator('#sfPhone').fill('01000000000');
   await page.locator('#sfAddr').fill('');                                      // optional for staff
   await profile.getByRole('button', { name: 'Save' }).click();

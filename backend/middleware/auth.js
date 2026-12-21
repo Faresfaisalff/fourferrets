@@ -12,7 +12,7 @@ async function accountState(username) {
   const hit = activeCache.get(username);
   if (hit && Date.now() - hit.at < ACTIVE_MS) return hit;
   const User = require('../models/User');
-  const u = await User.findOne({ username }).select('role isApproved workHours extraUntil tokenVersion').lean();
+  const u = await User.findOne({ username }).select('role isApproved workHours extraUntil tokenVersion mustChangeLogin createdAt').lean();
   const state = {
     exists: !!u,
     role: u && u.role,
@@ -20,6 +20,9 @@ async function accountState(username) {
     workHours: u && u.workHours && u.workHours.from ? u.workHours : null,
     extraUntil: (u && u.extraUntil) || null,
     tv: (u && u.tokenVersion) || 0,
+    // when the account was made, in whole seconds like a login's "made at" (iat)
+    bornSec: u && u.createdAt ? Math.floor(new Date(u.createdAt).getTime() / 1000) : 0,
+    mustChange: !!(u && u.mustChangeLogin), // a client still on the starting login staff made
     at: Date.now()
   };
   activeCache.set(username, state);
@@ -71,8 +74,13 @@ async function requireAuth(req, res, next) {
     try {
       const state = await accountState(user.username);
       // Removed account, or the password changed since this login was made.
-      if (!state.exists || (user.tv || 0) !== state.tv || (user.role === 'client') !== (state.role === 'client')) {
+      // A login made before this account existed belonged to an earlier, removed account with the same username.
+      if (!state.exists || (user.tv || 0) !== state.tv || (user.role === 'client') !== (state.role === 'client') || (user.iat || 0) < state.bornSec) {
         return res.status(401).json({ error: ENDED });
+      }
+      // A client on the starting login (staff know it) can only choose their own login first.
+      if (user.role === 'client' && state.mustChange && req.originalUrl.split('?')[0] !== '/api/me/first-login') {
+        return res.status(403).json({ error: 'Choose your own username and password first.', mustChangeLogin: true });
       }
       // Employees (anyone not a client) must still have an active account.
       if (user.role !== 'client') {

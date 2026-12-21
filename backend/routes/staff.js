@@ -162,6 +162,7 @@ router.delete('/:username', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
   const gone = await User.findOneAndDelete({ username, ...EMPLOYEE }).select('_id').lean();
   if (gone) await require('./photos').removePhotosOf(gone._id);
+  if (gone) await require('../models/PushSubscription').deleteMany({ username }); // their phones stop getting alerts
   await removeAccess(username);
   forgetEmployee(username);
   if (gone) audit(req, 'staff.delete', { target: username });

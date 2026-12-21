@@ -4,7 +4,7 @@ import { html, render, $, $$ } from '../../../js/core/html.js';
 import { tr, lang } from '../../../js/core/i18n.js';
 import { api } from '../../../js/core/api.js';
 import { getUser, getToken, setAuth } from '../../../js/core/session.js';
-import { strongPassword } from '../../../js/core/auth.js';
+import { strongPassword, logoutAll } from '../../../js/core/auth.js';
 import { photoBox, fillPhotos, pickPhoto, removePhoto } from '../ui/photo.js';
 import { enterSection } from '../motion/staff-motion.js';
 
@@ -47,6 +47,7 @@ export function mount(main) {
               <div class="field"><label for="sfPhone">${tr('portal.phone')}</label><input id="sfPhone" name="phone" type="tel" dir="ltr" value="${p.phone || ''}" maxlength="40" required ${off()}></div>
             </div>
             <div class="field"><label for="sfAddr">${tr('portal.address')} <span class="hint">${tr('sx.optional')}</span></label><input id="sfAddr" name="address" value="${p.address || ''}" maxlength="300" ${off()}></div>
+            <div class="field"><label for="sfPw">${tr('em.pw')}</label><input id="sfPw" name="currentPassword" type="password" autocomplete="current-password" ${off()}><span class="hint">${tr('em.pwHint')}</span></div>
             <button type="submit" class="btn btn--primary" ${off()}>${tr('settings.saveProfile')}</button><p class="form-msg" role="status" data-msg></p>
           </form></section>
         <section class="sx-card sx-set-card"><h2>${tr('pf.title')}</h2><div data-photo-slot>${photoBox(u.username, u.name)}</div><p class="form-msg" role="status" data-photo-msg></p></section>
@@ -57,6 +58,8 @@ export function mount(main) {
             <div class="field"><label for="spNew2">${tr('nx.acc.passwordAgain')}</label><input id="spNew2" name="newPassword2" type="password" autocomplete="new-password" required ${builtIn ? 'disabled' : ''}></div>
             <button type="submit" class="btn btn--primary" ${builtIn ? 'disabled' : ''}>${tr('settings.changePasswordBtn')}</button><p class="form-msg" role="status" data-msg></p>
           </form></section>
+        ${builtIn ? '' : html`<section class="sx-card sx-set-card"><h2>${tr('la.title')}</h2><p class="hint">${tr('la.hint')}</p>
+          <button type="button" class="btn btn--line" data-logout-all>${tr('la.btn')}</button><p class="form-msg" role="status" data-la-msg></p></section>`}
         ${team ? teamCard(team) : ''}
       </div></div>`);
     typed.forEach(([id, v]) => { const i = id && main.querySelector('#' + id); if (i) i.value = v; });
@@ -79,6 +82,8 @@ export function mount(main) {
   const onClick = async (e) => {
     if (e.target.closest('[data-photo-pick]')) {
       try { if (await pickPhoto(u.username)) photoSaved(); } catch (x) { photoMsg(x.message); }
+    } else if (e.target.closest('[data-logout-all]')) {
+      logoutAll($('[data-la-msg]', main));
     } else if (e.target.closest('[data-extra-end]')) {
       giveExtra(e.target.closest('[data-extra]'), 0);
     } else if (e.target.closest('[data-photo-remove]')) {
@@ -96,7 +101,8 @@ export function mount(main) {
         const miss = ['name', 'email', 'phone'].find((k) => !String(v[k] || '').trim());
         if (miss) return say(f, tr('v.required'), false, miss);
         btn.disabled = true;
-        const p = await api('/me/profile', { method: 'PUT', body: { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), address: String(v.address || '').trim() } });
+        const p = await api('/me/profile', { method: 'PUT', body: { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), address: String(v.address || '').trim(), currentPassword: v.currentPassword || undefined } });
+        f.elements.currentPassword.value = '';
         profile = p; setAuth(getToken(), { ...getUser(), name: p.name });
         say(f, tr('settings.profileSuccess'), true); btn.disabled = false;
       } else if (f.matches('[data-password]')) {

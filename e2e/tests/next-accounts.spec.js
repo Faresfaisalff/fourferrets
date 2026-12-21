@@ -50,13 +50,14 @@ test('client: account pages, the contract, saving the profile with the "from our
   await page.getByRole('link', { name: 'Settings' }).click();
   const form = page.locator('[data-profile]');
   await expect(form.getByLabel('Full name')).toHaveValue('ZZ E2E Client');
-  for (const [label, value] of [['Email', 'zz_e2e@example.com'], ['Phone number', '01000000000'], ['Address', 'ZZTEST street']]) await form.getByLabel(label).fill(value);
+  for (const [label, value] of [['Email', 'zz_e2e@example.com'], ['Phone number', '01000000000'], ['Address', 'ZZTEST street']]) await form.getByLabel(label, { exact: true }).fill(value);
+  await form.getByLabel('Password (to change your email)').fill(run().passwords[CLIENT]); // a new email needs the password
   const sent = page.waitForRequest((r) => r.url().endsWith('/api/me/profile') && r.method() === 'PUT');
   await form.getByRole('button', { name: 'Save changes' }).click();
   expect((await sent).headers()['x-ff-request']).toBe('1');
   await expect(form.locator('[data-msg]')).toHaveClass(/is-ok/);
 
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
   await expect(page).toHaveURL(/#\/$/);
   expect(await page.evaluate(() => localStorage.getItem('ff_user'))).toBeNull();
 });

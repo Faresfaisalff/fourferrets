@@ -6,7 +6,7 @@ import { tr, L, lang } from '../core/i18n.js';
 import { num, money, date, hijri, plural, count, daysUntil, sep } from '../core/format.js';
 import { api, FILES_BASE } from '../core/api.js';
 import { getUser, setAuth, getToken, clearAuth, IS_NATIVE, isIOS, installed } from '../core/session.js';
-import { clientOnly, logout, strongPassword } from '../core/auth.js';
+import { clientOnly, logout, logoutAll, strongPassword } from '../core/auth.js';
 import { icon } from '../ui/icons.js';
 import { page, revealBlocks, shake, reduced } from '../motion/motion.js';
 
@@ -288,6 +288,7 @@ function settingsPage() {
           <div class="field"><label for="pfPhone">${tr('portal.phone')}</label><input id="pfPhone" name="phone" type="tel" dir="ltr" value="${p.phone || ''}" maxlength="40" required></div>
         </div>
         <div class="field"><label for="pfAddr">${tr('portal.address')}</label><input id="pfAddr" name="address" value="${p.address || ''}" maxlength="300" required></div>
+        <div class="field"><label for="pfPw">${tr('em.pw')}</label><input id="pfPw" name="currentPassword" type="password" autocomplete="current-password"><span class="hint">${tr('em.pwHint')}</span></div>
         <button type="submit" class="btn btn--primary">${tr('settings.saveProfile')}</button><p class="form-msg" role="status" data-msg></p>
       </form></section>
     <section class="panel span-5"><div class="panel-title"><h2>${tr('nx.acc.photo')}</h2></div>
@@ -302,7 +303,9 @@ function settingsPage() {
         <div class="field"><label for="pwNew2">${tr('nx.acc.passwordAgain')}</label><input id="pwNew2" name="newPassword2" type="password" autocomplete="new-password" required></div>
         <button type="submit" class="btn btn--primary">${tr('settings.changePasswordBtn')}</button><p class="form-msg" role="status" data-msg></p>
       </form></section>
-    <section class="panel span-5 danger-zone"><div class="panel-title"><h2>${tr('del.title')}</h2></div><p class="hint">${tr('del.hint')}</p>
+    <section class="panel span-5"><div class="panel-title"><h2>${tr('la.title')}</h2></div><p class="hint">${tr('la.hint')}</p>
+      <button type="button" class="btn btn--line" data-logout-all>${tr('la.btn')}</button><p class="form-msg" role="status" data-la-msg></p></section>
+    <section class="panel span-12 danger-zone"><div class="panel-title"><h2>${tr('del.title')}</h2></div><p class="hint">${tr('del.hint')}</p>
       <form class="auth-form" data-delete novalidate>
         <div class="field"><label for="delPw">${tr('nx.acc.deletePassword')}</label><input id="delPw" name="password" type="password" autocomplete="current-password" required></div>
         <button type="submit" class="btn btn--danger">${tr('del.btn')}</button><p class="form-msg" role="status" data-msg></p>
@@ -354,7 +357,8 @@ async function onSubmit(e, sub, redraw) {
       const miss = ['name', 'email', 'phone', 'address'].find((k) => !String(v[k] || '').trim());
       if (miss) return say(f, tr('v.required'), false, miss);
       btn.disabled = true;
-      const p = await api('/me/profile', { method: 'PUT', body: { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), address: v.address.trim() } });
+      const p = await api('/me/profile', { method: 'PUT', body: { name: v.name.trim(), email: v.email.trim(), phone: v.phone.trim(), address: v.address.trim(), currentPassword: v.currentPassword || undefined } });
+      f.elements.currentPassword.value = '';
       state.profile = p; setAuth(getToken(), { ...getUser(), name: p.name, email: p.email, phone: p.phone, address: p.address });
       say(f, tr('settings.profileSuccess'), true); btn.disabled = false;
     } else if (f.matches('[data-password]')) {
@@ -436,6 +440,7 @@ export async function mount(main) {
 
   const onClick = async (e) => {
     if (e.target.closest('[data-logout]')) logout();
+    if (e.target.closest('[data-logout-all]')) logoutAll($('[data-la-msg]'));
     const st = e.target.closest('[data-step]');
     if (st) {
       const i = $('#crPersons', main), was = parseInt(i.value, 10) || 0;

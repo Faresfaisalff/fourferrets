@@ -132,6 +132,7 @@ router.post('/first-login', wrap(async (req, res) => {
     throw e;
   }
   await renameClient(old, newName);
+  const { forgetEmployee } = require('../middleware/auth'); forgetEmployee(old); forgetEmployee(newName); // both read fresh
   const { signToken, publicUser } = require('./auth');
   const token = signToken(user);
   require('../lib/security').setSessionCookie(res, token);
@@ -167,6 +168,16 @@ router.put('/profile', wrap(async (req, res) => {
   if (!name || !email || !phone || (!address && req.user.role === 'client')) {
     return res.status(400).json({ error: req.user.role === 'client' ? 'Name, email, phone and address are all required.' : 'Name, email and phone are required.' });
   }
+  // A new email needs the current password: "forgot password" sends its link to this email, so whoever
+  // could change it without the password could take the account for good.
+  const me = await User.findOne({ username: req.user.username });
+  if (!me) return res.status(404).json({ error: 'Account not found.' });
+  if (email.toLowerCase() !== String(me.email || '').trim().toLowerCase()) {
+    const ok = await currentPasswordOk(me, b.currentPassword);
+    if (ok === 'locked') return res.status(429).json(LOCKED);
+    if (!ok) return res.status(400).json({ error: 'To change your email, enter your current password.', field: 'currentPassword' }); // 400, not 401: 401 would log them out
+    require('../lib/audit').audit(req, 'account.email', { target: me.username });
+  }
   const user = await User.findOneAndUpdate(
     { username: req.user.username },
     { name, email, phone, address },
@@ -174,6 +185,19 @@ router.put('/profile', wrap(async (req, res) => {
   ).select('username name email phone address role');
   if (!user) return res.status(404).json({ error: 'Account not found.' });
   res.json(user);
+}));
+
+// POST /api/me/logout-all - end this account's login on every phone and browser (this one too) and stop
+// their notifications. The built-in Admin: change its password in the server settings (that ends every Admin login).
+router.post('/logout-all', wrap(async (req, res) => {
+  if (isBuiltInAdmin(req)) return res.status(400).json({ error: 'This is the built-in Admin account. Change the Admin password in the server settings to end every Admin login.' });
+  const user = await User.findOneAndUpdate({ username: req.user.username }, { $inc: { tokenVersion: 1 } }, { new: true }).select('username');
+  if (!user) return res.status(404).json({ error: 'Account not found.' });
+  require('../middleware/auth').forgetEmployee(user.username);
+  await require('../models/PushSubscription').deleteMany({ username: user.username });
+  require('../lib/audit').audit(req, 'account.logoutAll', { target: user.username });
+  require('../lib/security').clearSessionCookie(res);
+  res.json({ ok: true });
 }));
 
 // PUT /api/me/password - change your own password
