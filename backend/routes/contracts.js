@@ -368,14 +368,17 @@ router.get('/same-client', canCreate, wrap(async (req, res) => {
   const nameOf = Object.fromEntries(users.map((u) => [u.username, u.name]));
   res.json(found.map(({ c, by }) => {
     const sections = visibleSections(req.perms, req.user, c);
+    // Someone who may not open this contract learns only that it exists (no name: a mobile or ID typed in
+    // must not tell them whose it is).
+    const mayOpen = req.perms.read || isOwnContract(req.user, c);
     const cl = c.client || {};
-    const client = { name: cl.name };
+    const client = mayOpen ? { name: cl.name } : {};
     if (sections.includes('client')) Object.assign(client, { spouseName: cl.spouseName, job: cl.job, nationality: cl.nationality, phones: cl.phones, email: cl.email, address: cl.address, area: cl.area });
     if (sections.includes('idNumber')) Object.assign(client, { idType: cl.idType, idNumber: cl.idNumber });
     return {
       contractNo: c.contractNo, ref: c.ref, contractDate: c.contractDate, by, client,
       // the website account (only an account that still exists)
-      account: c.username && nameOf[c.username] !== undefined ? { username: c.username, name: nameOf[c.username] } : null
+      account: c.username && nameOf[c.username] !== undefined ? { username: c.username, ...(mayOpen ? { name: nameOf[c.username] } : {}) } : null
     };
   }));
 }));
@@ -649,33 +652,61 @@ const EDITABLE = {
   isActive: toBool, 'flags.CXL': toBool
 };
 
+// The contract section each quick-edit field belongs to, and the extra power some need to change.
+const EDIT_SECTION = {
+  'client.spouseName': 'client', 'client.job': 'client', 'client.address': 'client', 'client.area': 'client', 'client.email': 'client', 'client.phones': 'client',
+  endOfContract: 'contract', giftsAllowed: 'contract', remarks: 'notes', sheetNotes: 'notes',
+  depositCollected: 'payments', installmentsCollected: 'payments', installmentsPaidCount: 'payments', discounts: 'payments',
+  nights: 'nights', nightsUsed: 'nights', reservedNights: 'nights', umrahStatus: 'nights', hajjType: 'nights',
+  office: 'team', csOffice: 'team', accountOwner: 'team', 'team.collectionSupervisor': 'team', 'team.collector': 'team', 'team.sales': 'team',
+  isActive: 'team', 'flags.CXL': 'team'
+};
+const EDIT_POWER = { depositCollected: 'installments', installmentsCollected: 'installments', installmentsPaidCount: 'installments', discounts: 'installments',
+  'team.collector': 'assignCollector', 'flags.CXL': 'cancelContract' };
+const blank = (v) => v === undefined || v === null || v === '' || v === false || (Array.isArray(v) && !v.length);
+const sameValue = (a, b) => (blank(a) && blank(b)) || JSON.stringify(a) === JSON.stringify(b);
+
 router.put('/:contractNo', wrap(async (req, res) => {
   if (!(req.perms.admin || req.perms.edit === 'all')) {
     return res.status(403).json({ error: 'Your department cannot edit contracts.' });
   }
-  const body = req.body || {};
-  const $set = {};
-  const $unset = {};
-  for (const [path, convert] of Object.entries(EDITABLE)) {
-    if (!(path in body)) continue;
-    const v = convert(body[path]);
-    if (v === undefined) return res.status(400).json({ error: `Invalid value for ${path}.` });
-    if (typeof v === 'number' && !isFinite(v)) return res.status(400).json({ error: `Invalid number for ${path}.` });
-    if (v === '') $unset[path] = 1; else $set[path] = v;
-  }
+  const doc = await Contract.findOne({ contractNo: req.params.contractNo }); // not lean: client details are decrypted on load
+  if (!doc) return res.status(404).json({ error: 'Contract not found.' });
+  const current = doc.toObject();
+  const sections = visibleSections(req.perms, req.user, current);
+  const body = { ...(req.body || {}) };
   if ('client.phones' in body) {
     const list = Array.isArray(body['client.phones']) ? body['client.phones'] : String(body['client.phones']).split(/[,\s]+/);
-    $set['client.phones'] = [...new Set(list.map(normalizePhone).filter(Boolean))];
+    body['client.phones'] = [...new Set(list.map(normalizePhone).filter(Boolean))];
   }
-  if (!Object.keys($set).length && !Object.keys($unset).length) {
-    return res.status(400).json({ error: 'Nothing to update.' });
+  const $set = {}, $unset = {}, changed = [];
+  for (const path of [...Object.keys(EDITABLE), 'client.phones']) {
+    if (!(path in body)) continue;
+    const v = path === 'client.phones' ? body[path] : EDITABLE[path](body[path]);
+    if (v === undefined) return res.status(400).json({ error: `Invalid value for ${path}.` });
+    if (typeof v === 'number' && !isFinite(v)) return res.status(400).json({ error: `Invalid number for ${path}.` });
+    const was = pathValue(current, path);
+    if (sameValue(v, was)) continue;
+    const section = EDIT_SECTION[path];
+    // A hidden section: the form had nothing to show, so what it sends is not a change (never wipes data).
+    if (section && !sections.includes(section)) continue;
+    if (EDIT_POWER[path] && !req.perms.admin && !req.perms[EDIT_POWER[path]]) {
+      return res.status(403).json({ error: 'You can see this field but not change it. Ask someone with that power.', field: path });
+    }
+    if (path === 'team.collector' && v) {
+      const ok = await validCollector(v);
+      if (ok.error) return res.status(400).json({ error: ok.error, field: path });
+    }
+    if (v === '' || (Array.isArray(v) && !v.length)) $unset[path] = 1; else $set[path] = v;
+    // Security log: which fields changed; numbers and dates with old -> new, never client details.
+    changed.push(section === 'client' || path === 'client.name' || section === 'notes' ? path : `${path}: ${was ?? ''} -> ${v}`);
   }
+  if (!changed.length) return res.json(contractReply(req, current)); // nothing changed
   $set.updatedBy = req.user.username;
-  const update = {};
-  if (Object.keys($set).length) update.$set = $set;
+  const update = { $set };
   if (Object.keys($unset).length) update.$unset = $unset;
-  const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, update, { new: true, runValidators: true }).lean();
-  if (!c) return res.status(404).json({ error: 'Contract not found.' });
+  const c = await Contract.findOneAndUpdate({ _id: current._id }, update, { new: true, runValidators: true }).lean();
+  require('../lib/audit').audit(req, 'contract.edit', { target: c.contractNo, detail: changed.join('; ') });
   res.json(contractReply(req, c)); // only the sections this employee may see
 }));
 
@@ -1113,8 +1144,11 @@ router.post('/:contractNo/link', need('link'), wrap(async (req, res) => {
     if (!user) return res.status(404).json({ error: 'Client account not found.' });
   }
   const update = username ? { $set: { username } } : { $unset: { username: 1 } };
-  const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, update, { new: true }).lean();
-  if (!c) return res.status(404).json({ error: 'Contract not found.' });
+  const before = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, update).select('username').lean();
+  if (!before) return res.status(404).json({ error: 'Contract not found.' });
+  const c = await Contract.findOne({ _id: before._id }).lean();
+  // The account gets the contract's bookings and traveller papers: always on the security log.
+  if ((before.username || '') !== username) require('../lib/audit').audit(req, username ? 'contract.link' : 'contract.unlink', { target: c.contractNo, detail: '@' + (username || before.username || '') });
   if (username) notify({ username }, 'linked', { id: c.contractNo, contractNo: c.contractNo });
   res.json(contractReply(req, c));
 }));

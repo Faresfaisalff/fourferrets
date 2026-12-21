@@ -294,6 +294,7 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
   const linked = await Contract.updateOne({ contractNo: c.contractNo, username: { $in: [null, '', u] } }, { $set: { username: u } });
   if (!linked.matchedCount) return res.status(409).json({ error: 'This contract is already linked to another account. Please contact us.' });
   linkTries.delete(u);
+  if (linked.modifiedCount) require('../lib/audit').audit(req, 'contract.link', { target: c.contractNo, detail: 'by the client @' + u });
   res.json({ contractNo: c.contractNo });
 }));
 

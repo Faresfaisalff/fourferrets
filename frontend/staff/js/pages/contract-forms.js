@@ -149,7 +149,7 @@ export async function openContractForm(editing, { onSaved, offices = [] } = {}) 
         <span class="sx-muted">${x.account ? html`<bdi dir="ltr">@${x.account.username}</bdi>` : tr('ns.noAccount')}</span>
         <button type="button" class="btn btn--quiet" data-use-client="${i}">${tr('ns.useDetails')}</button></li>`)}</ul>
       ${accounts.length ? html`<fieldset class="cf-same-link"><legend>${tr('ns.linkQ')}</legend>
-        ${accounts.map((a) => html`<label class="sx-check"><input type="radio" name="sameLink" value="${a.username}" ${same.link === a.username ? html`checked` : ''}> ${tr('ns.linkTo')} <b dir="ltr">@${a.username}</b> <bdi class="sx-muted">(${a.name || ''})</bdi></label>`)}
+        ${accounts.map((a) => html`<label class="sx-check"><input type="radio" name="sameLink" value="${a.username}" ${same.link === a.username ? html`checked` : ''}> ${tr('ns.linkTo')} <b dir="ltr">@${a.username}</b> ${a.name ? html`<bdi class="sx-muted">(${a.name})</bdi>` : ''}</label>`)}
         <label class="sx-check"><input type="radio" name="sameLink" value="" ${!same.link ? html`checked` : ''}> ${tr('ns.noLink')}</label>
         <p class="hint">${tr('ns.linkHint')}</p></fieldset>` : ''}`);
   }

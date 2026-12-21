@@ -106,6 +106,7 @@ router.put('/:username/contract', canLink, wrap(async (req, res) => {
   const isNew = contract.username !== username;
   contract.username = username;
   await contract.save();
+  if (isNew) require('../lib/audit').audit(req, 'contract.link', { target: contractNo, detail: '@' + username }); // the account gets its bookings and papers
   if (isNew) notify({ username }, 'linked', { id: contractNo, contractNo });
   // Only the sections this employee may see (linking alone doesn't open the whole contract).
   const perms = await contractPermsFor(req.user);
@@ -115,7 +116,8 @@ router.put('/:username/contract', canLink, wrap(async (req, res) => {
 // DELETE /api/clients/:username/contract/:contractNo - unlink a contract from this client.
 router.delete('/:username/contract/:contractNo', canLink, wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
-  await Contract.updateOne({ contractNo: req.params.contractNo, username }, { $unset: { username: 1 } });
+  const r = await Contract.updateOne({ contractNo: req.params.contractNo, username }, { $unset: { username: 1 } });
+  if (r.modifiedCount) require('../lib/audit').audit(req, 'contract.unlink', { target: req.params.contractNo, detail: '@' + username });
   res.json({ success: true });
 }));
 

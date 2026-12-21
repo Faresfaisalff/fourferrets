@@ -136,25 +136,26 @@ const RUN = {
     const from = dateParam(q.from), to = dateParam(q.to);
     const groupBy = REPORTS[0].groupBy.includes(q.groupBy) ? q.groupBy : 'status';
     const today = todayStr();
-    const money = can(req, 'payments'), nights = can(req, 'nights');
+    const money = can(req, 'payments'), nights = can(req, 'nights'), contract = can(req, 'contract');
     const keyOf = {
       status: (x) => x.comp.status, flag: (x) => firstFlag(x.c), office: (x) => can(req, 'team') ? x.c.office : '',
       csOffice: (x) => can(req, 'team') ? x.c.csOffice : '', sales: (x) => can(req, 'team') ? x.c.team && x.c.team.sales : '',
       collector: (x) => can(req, 'team') ? x.c.team && x.c.team.collector : '',
-      year: (x) => (x.c.contractDate || '').slice(0, 4), endYear: (x) => (x.c.endOfContract || '').slice(0, 4),
-      hotelsLevel: (x) => x.c.hotelsLevel, clientType: (x) => x.c.clientType, years: (x) => x.c.yearsOfContract,
-      nights: (x) => nights ? x.c.nights : '', pax: (x) => x.c.pax, purchaseType: (x) => money ? x.c.purchaseType : '',
+      // contract details only for those who may see the contract section
+      year: (x) => contract ? (x.c.contractDate || '').slice(0, 4) : '', endYear: (x) => contract ? (x.c.endOfContract || '').slice(0, 4) : '',
+      hotelsLevel: (x) => contract ? x.c.hotelsLevel : '', clientType: (x) => contract ? x.c.clientType : '', years: (x) => contract ? x.c.yearsOfContract : '',
+      nights: (x) => nights ? x.c.nights : '', pax: (x) => contract ? x.c.pax : '', purchaseType: (x) => money ? x.c.purchaseType : '',
       umrahStatus: (x) => nights ? x.c.umrahStatus : ''
     }[groupBy];
     let items = await contractItems();
-    if (from || to) items = items.filter((x) => inRange(x.c.contractDate, from, to));
+    if (contract && (from || to)) items = items.filter((x) => inRange(x.c.contractDate, from, to));
     if (q.status) items = items.filter((x) => x.comp.status === q.status);
     const rows = sortGroups(groupRows(items, keyOf, (o, { c, comp }) => {
-      inc(o, 'contracts', 1); inc(o, 'pax', c.pax);
+      inc(o, 'contracts', 1); if (contract) inc(o, 'pax', c.pax);
       if (nights) { inc(o, 'umrah', c.umrahCount); inc(o, 'nights', c.nights); inc(o, 'nightsUsed', c.nightsUsed); inc(o, 'websiteNights', c.websiteNights); inc(o, 'nightsBalance', comp.nightsBalance); }
       if (money) { inc(o, 'price', c.purchasePrice); inc(o, 'collected', comp.totalPaid); inc(o, 'remaining', comp.installmentsBalance); if (comp.overdueCount) { inc(o, 'overdueContracts', 1); inc(o, 'overdueAmount', comp.overdueAmount); } }
     }));
-    const columns = [col('group'), col('contracts', 'num'), col('pax', 'num'),
+    const columns = [col('group'), col('contracts', 'num'), ...(contract ? [col('pax', 'num')] : []),
       ...(nights ? [col('umrah', 'num'), col('nights', 'num'), col('nightsUsed', 'num'), col('websiteNights', 'num'), col('nightsBalance', 'num')] : []),
       ...(money ? [col('price', 'money'), col('collected', 'money'), col('remaining', 'money'), col('overdueContracts', 'num'), col('overdueAmount', 'money')] : [])];
     rows.forEach((r) => { if (money) r.paidPct = r.price ? Math.round((r.collected / r.price) * 1000) / 10 : 0; });
@@ -608,12 +609,12 @@ const RUN = {
     const rows = guests.map((g) => {
       const bs = bookings.filter((b) => b.contractNo === g.contractNo).sort((a, b) => String(b.start).localeCompare(String(a.start)));
       return {
-        contractNo: g.contractNo, client: g.client && g.client.name, phone: phoneOf(req, g), nationality: (g.client && g.client.nationality) || '',
+        contractNo: g.contractNo, client: g.client && g.client.name, phone: phoneOf(req, g), nationality: can(req, 'client') ? (g.client && g.client.nationality) || '' : '',
         note: g.giftNote || '', createdBy: g.createdBy || '', date: g.contractDate, trips: bs.length, lastTrip: bs[0] ? tripLabel(bs[0]) : '',
         extras: r2(bs.reduce((a, b) => a + (b.extrasTotal || 0) - (b.discountAmount || 0), 0)), paid: r2(bs.reduce((a, b) => a + (b.extrasPaid || 0), 0))
       };
     });
-    const columns = [col('contractNo'), col('client'), ...(can(req, 'client') ? [col('phone')] : []), col('nationality'), col('note'), col('createdBy'),
+    const columns = [col('contractNo'), col('client'), ...(can(req, 'client') ? [col('phone'), col('nationality')] : []), col('note'), col('createdBy'),
       col('date', 'date'), col('trips', 'num'), col('lastTrip'), col('extras', 'money'), col('paid', 'money')];
     return { columns, rows, totals: totalsOf(rows, columns) };
   }
