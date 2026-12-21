@@ -265,7 +265,8 @@ router.get('/public', wrap(async (req, res) => {
 router.get('/mine', requireAuth, requireRole('client'), wrap(async (req, res) => {
   // Their own, plus any that staff registered on a contract linked to their account.
   const myContracts = await Contract.find({ username: req.user.username }).distinct('contractNo');
-  const list = await HajjApplication.find({ $or: [{ username: req.user.username }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])] }).sort({ createdAt: -1 }).lean();
+  // on a contract, only the account the contract is linked to NOW counts (not one it was unlinked from)
+  const list = await HajjApplication.find({ $or: [{ username: req.user.username, contractNo: { $in: [null, ''] } }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])] }).sort({ createdAt: -1 }).lean();
   res.json(list.map((a) => view(a, { staff: false })));
 }));
 
@@ -277,8 +278,9 @@ router.post('/apply', requireAuth, requireRole('client'), wrap(async (req, res) 
 // A client may cancel their own application while nothing has been paid and it isn't decided yet.
 router.patch('/mine/:id/cancel', requireAuth, requireRole('client'), wrap(async (req, res) => {
   if (!isId(req.params.id)) return res.status(404).json({ error: 'Application not found.' });
-  const a = await HajjApplication.findOne({ _id: req.params.id, username: req.user.username });
-  if (!a) return res.status(404).json({ error: 'Application not found.' });
+  const a = await HajjApplication.findById(req.params.id);
+  const mine = a && (a.contractNo ? await Contract.exists({ contractNo: a.contractNo, username: req.user.username }) : a.username === req.user.username);
+  if (!mine) return res.status(404).json({ error: 'Application not found.' });
   if (!['registered', 'booked'].includes(a.status)) return res.status(400).json({ error: 'This application can no longer be cancelled online. Please contact us.' });
   if ((a.paid || 0) > 0) return res.status(400).json({ error: 'Payments were made on this application. Please contact us to cancel.' });
   if (!await cancelApp(a, req.user.username, 'Cancelled by the client.')) return res.status(409).json({ error: 'This application changed just now. Please reload.' });
@@ -287,9 +289,9 @@ router.patch('/mine/:id/cancel', requireAuth, requireRole('client'), wrap(async 
 
 // Phone notification to the client about their Hajj application (never holds up the answer).
 function hajjNotify(a, kind, extra = {}) {
-  if (!a || !a.username) return;
+  if (!a || !(a.username || a.contractNo)) return;
   HajjSeason.findById(a.seasonId).select('name').lean()
-    .then((s) => require('../lib/push').notifyClient({ username: a.username }, kind, { id: a._id, season: s && s.name, ...extra }))
+    .then((s) => require('../lib/push').notifyClient({ username: a.username, contractNo: a.contractNo }, kind, { id: a._id, season: s && s.name, ...extra }))
     .catch(() => {});
 }
 
@@ -608,7 +610,8 @@ async function appForDocs(req, id, mode) {
   const a = await HajjApplication.findById(id);
   if (!a) return null;
   if (req.user.role === 'client') {
-    if (a.username === req.user.username) return a;
+    // on a contract, only the account the contract is linked to NOW counts (not one it was unlinked from)
+    if (!a.contractNo && a.username === req.user.username) return a;
     if (a.contractNo && await Contract.exists({ contractNo: a.contractNo, username: req.user.username })) return a;
     return null;
   }
@@ -659,6 +662,7 @@ router.get('/applications/:id/documents/:docId', requireAuth, wrap(async (req, r
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Content-Security-Policy', 'sandbox'); // opened directly, a crafted PDF or picture can't run anything here
   require('../lib/privateDocs').sendFileDecrypted(res, full);
 }));
 

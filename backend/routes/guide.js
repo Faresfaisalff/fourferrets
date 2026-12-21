@@ -121,9 +121,11 @@ const withPic = (req, res, next) => picUpload.single('file')(req, res, (err) => 
 async function savePic(file) {
   const type = file && sniff(file.buffer);
   if (!type || type.mime === 'application/pdf') return null;
+  const data = require('../lib/imageMeta').stripImageMeta(file.buffer, type.mime); // published: without its hidden details
+  if (!data) return null;
   await fs.promises.mkdir(PIC_DIR, { recursive: true });
   const name = crypto.randomBytes(12).toString('hex') + '.' + type.ext;
-  await fs.promises.writeFile(path.join(PIC_DIR, name), file.buffer);
+  await fs.promises.writeFile(path.join(PIC_DIR, name), data);
   return name;
 }
 const placeOr404 = async (req, res) => {

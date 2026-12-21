@@ -45,6 +45,7 @@ const HajjApplicationSchema = new mongoose.Schema(
     createdBy: String,
 
     // ID papers uploaded for each person (private files in backend/private-uploads/hajj/<application id>/).
+    papersRemovedAt: Date, // deleted 30 days after cancelling / losing the lottery (lib/paperRetention.js)
     documents: {
       type: [{
         person: { type: Number, required: true },  // index in applicants

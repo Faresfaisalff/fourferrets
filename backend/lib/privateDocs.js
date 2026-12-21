@@ -58,6 +58,7 @@ function send(res, area, recordId, doc) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Content-Disposition', 'inline');
+  res.setHeader('Content-Security-Policy', 'sandbox'); // opened directly, a crafted PDF or picture can't run anything here
   sendFileDecrypted(res, full);
 }
 

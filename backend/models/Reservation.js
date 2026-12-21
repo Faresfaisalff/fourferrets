@@ -50,6 +50,7 @@ const ReservationSchema = new mongoose.Schema(
     extraNights: { type: Number, default: 0 },
     // Papers for each traveller: a 4x6 photo with a white background and the passport photo page
     // (private files, lib/privateDocs.js). Required when clients book for themselves.
+    papersRemovedAt: Date, // the papers were deleted 30 days after the trip / cancellation (lib/paperRetention.js)
     documents: {
       type: [{
         person: { type: Number, required: true },

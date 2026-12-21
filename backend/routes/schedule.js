@@ -147,10 +147,11 @@ router.post('/:id/photos', requireAuth, requirePower('schedule'), (req, res, nex
   if (!trip) return res.status(404).json({ error: 'Departure not found.' });
   if ((trip.photos || []).length >= MAX_PHOTOS) return res.status(400).json({ error: `A trip can have up to ${MAX_PHOTOS} photos.` });
   const type = req.file && sniff(req.file.buffer);
-  if (!type || type.mime === 'application/pdf') return res.status(400).json({ error: 'Upload a photo (JPG, PNG or WEBP).' });
+  const data = type && type.mime !== 'application/pdf' && require('../lib/imageMeta').stripImageMeta(req.file.buffer, type.mime); // published: without its hidden details
+  if (!data) return res.status(400).json({ error: 'Upload a photo (JPG, PNG or WEBP).' });
   await fs.promises.mkdir(PHOTO_DIR, { recursive: true });
   const file = crypto.randomBytes(12).toString('hex') + '.' + type.ext;
-  await fs.promises.writeFile(path.join(PHOTO_DIR, file), req.file.buffer);
+  await fs.promises.writeFile(path.join(PHOTO_DIR, file), data);
   const caption = String((req.body && req.body.caption) || '').trim().slice(0, 120) || undefined;
   const updated = await Schedule.findOneAndUpdate(
     { _id: trip._id, $expr: { $lt: [{ $size: { $ifNull: ['$photos', []] } }, MAX_PHOTOS] } },

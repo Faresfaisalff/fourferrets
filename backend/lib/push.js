@@ -137,12 +137,12 @@ const CLIENT_MSG = {
 
 // The client accounts for a booking / contract / Hajj application.
 async function clientsOf({ username, contractNo }) {
-  const users = [username];
+  // on a contract: only the account it is linked to now (never one it was unlinked from)
   if (contractNo) {
     const c = await require('../models/Contract').findOne({ contractNo }).select('username').lean();
-    if (c && c.username) users.push(c.username);
+    return c && c.username ? [c.username] : [];
   }
-  return users.filter(Boolean);
+  return [username].filter(Boolean);
 }
 
 /** Tell one client (by account and/or contract) about something new. Never throws. */

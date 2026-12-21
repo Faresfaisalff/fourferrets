@@ -54,7 +54,7 @@ router.get('/trip-now', requireRole('client'), loginChosen, wrap(async (req, res
   const { statusLabel } = require('../lib/tripUpdates');
   const mine = await Contract.find({ username: req.user.username }).select('contractNo').lean();
   const nos = mine.map((c) => c.contractNo);
-  const bookings = await Reservation.find({ status: 'confirmed', scheduleId: { $ne: null }, $or: [{ username: req.user.username }, ...(nos.length ? [{ contractNo: { $in: nos } }] : [])] })
+  const bookings = await Reservation.find({ status: 'confirmed', scheduleId: { $ne: null }, $or: [{ username: req.user.username, contractNo: { $in: [null, ''] } }, ...(nos.length ? [{ contractNo: { $in: nos } }] : [])] })
     .select('scheduleId').lean();
   const ids = [...new Set(bookings.map((b) => String(b.scheduleId)))];
   if (!ids.length) return res.json([]);
@@ -290,7 +290,8 @@ router.post('/reservations', requireRole('client'), wrap(async (req, res) => {
 router.get('/reservations', requireRole('client'), wrap(async (req, res) => {
   const myContracts = await Contract.find({ username: req.user.username }).distinct('contractNo');
   const reservations = await Reservation.find({
-    $or: [{ username: req.user.username }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])]
+    // on a contract, only the account the contract is linked to NOW counts (not one it was unlinked from)
+    $or: [{ username: req.user.username, contractNo: { $in: [null, ''] } }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])]
   }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -approvedBy -approvedAt -csApprovedBy -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
   // Keep only each extra's name and icon (no prices).
   const namesOnly = (p) => {

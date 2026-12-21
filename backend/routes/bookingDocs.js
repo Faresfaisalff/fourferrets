@@ -26,7 +26,8 @@ async function bookingFor(req, id, mode) {
   const r = await Reservation.findById(id);
   if (!r) return null;
   if (req.user.role === 'client') {
-    if (r.username === req.user.username) return r;
+    // on a contract, only the account the contract is linked to NOW counts (not one it was unlinked from)
+    if (!r.contractNo && r.username === req.user.username) return r;
     if (r.contractNo && await Contract.exists({ contractNo: r.contractNo, username: req.user.username })) return r;
     return null;
   }

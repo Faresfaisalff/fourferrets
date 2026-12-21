@@ -161,6 +161,7 @@ Promise.resolve()
     require('./lib/contractCache').allContracts().catch((e) => console.error('Contract cache:', e.message));
     require('./lib/backup').startAutoBackups();
     require('./lib/tripUpdates').startTripUpdates();
+    require('./lib/paperRetention').startPaperRetention(); // old passports and photos are deleted after 30 days
   })
   .catch((err) => {
     console.error('Failed to start server:', err);
