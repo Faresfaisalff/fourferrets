@@ -113,7 +113,8 @@ async function renameClient(from, to) {
     ChatMessage.updateMany({ clientUsername: from }, { $set: { clientUsername: to } }),
     HajjApplication.updateMany({ username: from }, { $set: { username: to } }),
     HajjApplication.updateMany({ createdBy: from }, { $set: { createdBy: to } }),
-    require('../models/PushSubscription').updateMany({ username: from }, { $set: { username: to } }) // their phones follow the new name
+    require('../models/PushSubscription').updateMany({ username: from }, { $set: { username: to } }), // their phones follow the new name
+    require('../models/ContractRequest').updateMany({ username: from }, { $set: { username: to } })
   ]);
 }
 
@@ -192,8 +193,9 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
   newUsers.forEach((u) => User.encryptPlain(u)); // raw insert skips Mongoose: encrypt here
   for (let i = 0; i < newUsers.length; i += 500) await User.collection.insertMany(newUsers.slice(i, i + 500), { ordered: false });
   for (let i = 0; i < resetOps.length; i += 500) {
-    await User.bulkWrite(resetOps.slice(i, i + 500).map((r) => ({ updateOne: { filter: { username: r.username }, update: { $set: { passwordHash: r.hash, mustChangeLogin: true } } } })));
+    await User.bulkWrite(resetOps.slice(i, i + 500).map((r) => ({ updateOne: { filter: { username: r.username }, update: { $set: { passwordHash: r.hash, mustChangeLogin: true }, $unset: { resetTokenHash: 1, resetExpires: 1 }, $inc: { tokenVersion: 1 } } } })));
   }
+  for (const r of resetOps) await require('../middleware/auth').endOldDevices(r.username); // older logins and alerts end
   for (let i = 0; i < linkOps.length; i += 500) {
     const part = linkOps.slice(i, i + 500);
     await Contract.bulkWrite(part.map((o) => ({ updateMany: { filter: { contractNo: { $in: o.nos } }, update: { $set: { username: o.username } } } })));

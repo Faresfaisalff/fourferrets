@@ -153,6 +153,7 @@ router.patch('/:username', wrap(async (req, res) => {
   if (user.role !== 'staff') user.role = 'staff';
   await user.save();
   forgetEmployee(username); // a stopped account is locked out straight away
+  if (changes.includes('staff.password')) await require('../middleware/auth').endOldDevices(username);
   changes.forEach((c) => { const [action, detail] = c.split(':'); audit(req, action, { target: username, detail: detail || '' }); });
   res.json({ username, name: user.name, active: user.isApproved !== false });
 }));

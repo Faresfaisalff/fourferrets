@@ -288,7 +288,7 @@ router.post('/reset', async (req, res) => {
       { $set: { passwordHash }, $unset: { resetTokenHash: 1, resetExpires: 1 }, $inc: { tokenVersion: 1 } }, // every older login stops working
       { new: true });
     if (!user) return gone();
-    require('../middleware/auth').forgetEmployee(user.username);
+    await require('../middleware/auth').endOldDevices(user.username);
     audit(req, 'password.reset', { by: '', target: user.username, detail: 'by email link' });
     res.json({ ok: true });
   } catch (err) {

@@ -224,7 +224,7 @@ router.put('/password', wrap(async (req, res) => {
   user.passwordHash = await bcrypt.hash(newPassword, 10);
   user.tokenVersion = (user.tokenVersion || 0) + 1; // logs out every other device
   await user.save();
-  require('../middleware/auth').forgetEmployee(user.username);
+  await require('../middleware/auth').endOldDevices(user.username);
   // This device stays logged in with a fresh login.
   const { signToken } = require('./auth');
   const token = signToken(user);

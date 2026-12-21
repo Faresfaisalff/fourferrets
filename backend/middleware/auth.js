@@ -107,4 +107,11 @@ function requireRole(...roles) {
   };
 }
 
-module.exports = { requireAuth, requireRole, forgetEmployee, adminVersion };
+/** After a password change or reset: read the account fresh and stop the older devices' alerts
+ *  (the browser can switch alerts on again). */
+async function endOldDevices(username) {
+  forgetEmployee(username);
+  await require('../models/PushSubscription').deleteMany({ username: String(username || '').toLowerCase() });
+}
+
+module.exports = { requireAuth, requireRole, forgetEmployee, adminVersion, endOldDevices };
