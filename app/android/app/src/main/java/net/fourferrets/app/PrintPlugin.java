@@ -68,9 +68,14 @@ public class PrintPlugin extends Plugin {
     @PluginMethod
     public void save(PluginCall call) {
         String name = call.getString("name", "file").replaceAll("[\\\\/:*?\"<>|]+", " ").trim();
-        String mime = call.getString("mime", "application/octet-stream");
+        String mime = call.getString("mime", "");
         String data = call.getString("data");
-        if (data == null || name.isEmpty()) { call.reject("No file"); return; }
+        // only the paper types the site accepts; the extension comes from the type, never from the caller
+        String ext = "image/jpeg".equals(mime) ? "jpg" : "image/png".equals(mime) ? "png"
+                : "image/webp".equals(mime) ? "webp" : "application/pdf".equals(mime) ? "pdf" : null;
+        name = name.replaceAll("\\.[A-Za-z0-9]{1,5}$", "").replaceAll("^[.\\s]+", "").trim();
+        if (data == null || ext == null || name.isEmpty()) { call.reject("Not a paper file"); return; }
+        name = name + "." + ext;
         try {
             byte[] bytes = Base64.decode(data, Base64.DEFAULT);
             String where;
