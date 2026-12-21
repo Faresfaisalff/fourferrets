@@ -1,5 +1,5 @@
 // Security check part 3 (login and accounts): the four fixes, checked through the real server's API.
-// Fake client accounts only (zz_e2e_p3a..d, one per test: the server remembers an account for 15 s), made here and removed after.
+// Fake client accounts only (zz_e2e_p3a..g, one per test: the server remembers an account for 15 s), made here and removed after.
 const path = require('path');
 const { test, expect } = require('@playwright/test');
 const db = require('../support/db');
@@ -8,7 +8,7 @@ const BE = path.join(__dirname, '..', '..', 'backend');
 const need = (m) => require(path.join(BE, 'node_modules', m));
 const User = () => require(path.join(BE, 'models', 'User'));
 const API = 'http://localhost:5000/api';
-const NAMES = ['zz_e2e_p3a', 'zz_e2e_p3b', 'zz_e2e_p3c', 'zz_e2e_p3d'];
+const NAMES = ['zz_e2e_p3a', 'zz_e2e_p3b', 'zz_e2e_p3c', 'zz_e2e_p3d', 'zz_e2e_p3e', 'zz_e2e_p3f', 'zz_e2e_p3g'];
 let NAME = NAMES[0];
 const PW = 'Zz!e2e-' + Math.random().toString(36).slice(2, 10) + 'A1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -74,4 +74,25 @@ test('3.4 a client on the starting login can only choose their own login', async
   expect(hajj.body.mustChangeLogin).toBe(true);
   const first = await call('POST', '/me/first-login', t, { username: 'x', password: 'weak' }); // reaches the route: its own answer
   expect(first.status).toBe(400);
+});
+
+test('3.1 choosing as your login the username of a removed account does not revive its old logins', async () => {
+  await makeUser(NAMES[4], { tokenVersion: 1 }); // same password version the other account has after choosing its login
+  const old = await login();                                   // the removed account's login
+  await db.connect(); await User().deleteOne({ username: NAMES[4] });
+  await makeUser(NAMES[5], { mustChangeLogin: true, fromContract: true }); // an older account on its starting login...
+  await User().updateOne({ username: NAMES[5] }, { $set: { createdAt: new Date(Date.now() - 864e5) } }, { timestamps: false });
+  await wait(1100);
+  const first = await call('POST', '/me/first-login', await login(), { username: NAMES[4], password: PW + 'x' }); // ...takes that username
+  expect(first.status).toBe(200);
+  expect((await call('GET', '/me/profile', old)).status).toBe(401);
+  expect((await call('GET', '/me/profile', first.body.token)).status).toBe(200);
+});
+
+test('wrong current passwords sent all at once still stop after 5', async () => {
+  await makeUser(NAMES[6]);
+  const t = await login();
+  const tries = await Promise.all(Array.from({ length: 12 }, () => call('PUT', '/me/password', t, { currentPassword: 'Wrong!pass1', newPassword: 'New!pass123' })));
+  expect(tries.filter((r) => r.status === 400).length).toBeLessThanOrEqual(5);
+  expect(tries.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(7);
 });

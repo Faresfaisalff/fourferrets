@@ -97,6 +97,7 @@ async function resetLogin(contractNo, byUsername) {
   user.tokenVersion = (user.tokenVersion || 0) + 1; // the client's older logins stop working
   await user.save();
   require('../middleware/auth').forgetEmployee(user.username);
+  await require('../models/PushSubscription').deleteMany({ username: user.username }); // older devices stop getting alerts
   console.log(`[login] @${byUsername} gave a new password to @${user.username}`);
   require('./audit').audit(null, 'client.newPassword', { by: byUsername, target: user.username, detail: 'contract ' + contractNo });
   return { status: 200, body: { username: user.username, password, phone: user.phone || ((c.client && c.client.phones) || [])[0] || '' } };
@@ -111,7 +112,8 @@ async function renameClient(from, to) {
     Trip.updateMany({ username: from }, { $set: { username: to } }),
     ChatMessage.updateMany({ clientUsername: from }, { $set: { clientUsername: to } }),
     HajjApplication.updateMany({ username: from }, { $set: { username: to } }),
-    HajjApplication.updateMany({ createdBy: from }, { $set: { createdBy: to } })
+    HajjApplication.updateMany({ createdBy: from }, { $set: { createdBy: to } }),
+    require('../models/PushSubscription').updateMany({ username: from }, { $set: { username: to } }) // their phones follow the new name
   ]);
 }
 

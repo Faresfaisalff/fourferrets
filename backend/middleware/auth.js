@@ -12,7 +12,7 @@ async function accountState(username) {
   const hit = activeCache.get(username);
   if (hit && Date.now() - hit.at < ACTIVE_MS) return hit;
   const User = require('../models/User');
-  const u = await User.findOne({ username }).select('role isApproved workHours extraUntil tokenVersion mustChangeLogin createdAt').lean();
+  const u = await User.findOne({ username }).select('role isApproved workHours extraUntil tokenVersion mustChangeLogin createdAt loginsFrom').lean();
   const state = {
     exists: !!u,
     role: u && u.role,
@@ -20,8 +20,8 @@ async function accountState(username) {
     workHours: u && u.workHours && u.workHours.from ? u.workHours : null,
     extraUntil: (u && u.extraUntil) || null,
     tv: (u && u.tokenVersion) || 0,
-    // when the account was made, in whole seconds like a login's "made at" (iat)
-    bornSec: u && u.createdAt ? Math.floor(new Date(u.createdAt).getTime() / 1000) : 0,
+    // when the account was made or got this username, in whole seconds like a login's "made at" (iat)
+    bornSec: u ? Math.floor(Math.max(new Date(u.createdAt || 0).getTime(), new Date(u.loginsFrom || 0).getTime()) / 1000) : 0,
     mustChange: !!(u && u.mustChangeLogin), // a client still on the starting login staff made
     at: Date.now()
   };

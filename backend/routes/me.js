@@ -25,10 +25,11 @@ const pwFails = new Map(); // username → { n, until }
 async function currentPasswordOk(user, typed) {
   const f = pwFails.get(user.username) || { n: 0, until: 0 };
   if (f.until > Date.now()) return 'locked';
-  if (await bcrypt.compare(String(typed || ''), user.passwordHash)) { pwFails.delete(user.username); return true; }
+  // counted before the (slow) check, so many tries sent at once can't get past the limit
   f.n += 1;
   if (f.n >= 5) { f.n = 0; f.until = Date.now() + 15 * 60 * 1000; }
   pwFails.set(user.username, f);
+  if (await bcrypt.compare(String(typed || ''), user.passwordHash)) { pwFails.delete(user.username); return true; }
   return false;
 }
 const LOCKED = { error: 'Too many wrong passwords. Please wait 15 minutes and try again.' };
@@ -125,6 +126,7 @@ router.post('/first-login', wrap(async (req, res) => {
   user.username = newName;
   user.passwordHash = await bcrypt.hash(password, 10);
   user.mustChangeLogin = false;
+  user.loginsFrom = new Date(); // a removed account that once had this username: its logins don't count
   user.tokenVersion = (user.tokenVersion || 0) + 1;
   try { await user.save(); } catch (e) {
     // Someone took the same username a moment ago.

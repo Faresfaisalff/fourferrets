@@ -27,6 +27,7 @@ const UserSchema = new mongoose.Schema(
     // Goes up by one when the password changes or is reset: every login made before stops working
     // (the number is inside each login token; middleware/auth.js compares them).
     tokenVersion: { type: Number, default: 0 },
+    loginsFrom: Date, // set when the username changes: logins made before it (an earlier account with that name) don't count
     // Employees: the hours (Egypt time) and days they may use the system. Empty = any time (lib/workHours.js).
     workHours: { from: String, to: String, days: { type: [Number], default: undefined } },
     // Extra time past those hours, given by an owner or the employee's manager (routes/staff.js /team).
