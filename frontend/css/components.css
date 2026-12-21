@@ -293,3 +293,16 @@ html.intro-wait body{visibility:hidden;}
 .gallery-nav .is-back{transform:scaleX(-1);}
 html[dir="rtl"] .gallery-nav .ico{transform:scaleX(-1);} html[dir="rtl"] .gallery-nav .is-back{transform:none;}
 
+
+/* a private paper inside the phone app: full-screen picture (papers.js viewInApp) */
+.paper-view{position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; border:0; background:rgba(15,10,10,.92); place-items:center; padding:calc(env(safe-area-inset-top) + 56px) 12px calc(env(safe-area-inset-bottom) + 16px); box-sizing:border-box;}
+.paper-view[open]{display:grid;}
+.paper-view::backdrop{background:transparent;}
+.paper-view img{max-width:100%; max-height:100%; object-fit:contain; background:#fff;}
+.paper-view-x{position:absolute; top:calc(env(safe-area-inset-top) + 8px); inset-inline-end:12px; width:44px; height:44px; border-radius:50%; border:0; background:#fff; color:#111; font-size:20px;}
+/* printing a paper inside the app: Android prints the whole page, so only the picture shows (papers.js printInApp) */
+html.is-paper-printing body > *:not(.paper-print){display:none !important;}
+html.is-paper-printing body{background:#fff !important;}
+.paper-print{display:none;}
+html.is-paper-printing .paper-print{display:block; padding:0; margin:0;}
+html.is-paper-printing .paper-print img{display:block; max-width:100%; max-height:95vh; margin:0 auto;}

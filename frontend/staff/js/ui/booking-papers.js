@@ -4,6 +4,7 @@
 // seeing them needs the "ID number" section (or the Admin); uploading needs "book trips".
 import { html, render, $ } from '../../../js/core/html.js';
 import { api } from '../../../js/core/api.js';
+import { IS_NATIVE } from '../../../js/core/session.js';
 import { tr } from '../../../js/core/i18n.js';
 import { icon } from '../../../js/ui/icons.js';
 import { upload, fetchPaper, view, download, printPaper, okSize, ACCEPT } from '../../../js/ui/papers.js';
@@ -25,12 +26,12 @@ export async function papersDialog(r) {
   const box = $('[data-papers]', d.el);
   const seeing = canSeePapers(), adding = canAddPapers() && r.status !== 'rejected';
   const fileName = (i, k) => `${r.contractNo || 'booking'} - ${(r.travelers[i] || {}).name || i + 1} - ${tr('hj.doc.' + k)}`;
-  const draw = () => render(box, html`<p class="hint">${tr(seeing ? 'bk.papersHint' : 'bk.papersNoView')}</p>
+  const draw = () => render(box, html`<p class="hint">${tr(seeing ? (IS_NATIVE ? 'bk.papersHintApp' : 'bk.papersHint') : 'bk.papersNoView')}</p>
     ${(r.travelers || []).map((x, i) => html`<section class="bk-papers"><h3><bdi>${x.name || tr('bk.noName')}</bdi></h3><div class="bk-papers-row">
       ${KINDS.map((k) => { const doc = list.documents.find((p) => p.person === i && p.kind === k);
         const src = doc && thumbs.get(doc._id);
         return html`<figure class="bk-paper ${doc ? 'is-done' : 'is-missing'}">
-          ${src ? html`<img src="${src}" alt="${tr('hj.doc.' + k)}: ${x.name || ''}" draggable="true" title="${tr('bk.dragOut')}">`
+          ${src ? html`<img src="${src}" alt="${tr('hj.doc.' + k)}: ${x.name || ''}" draggable="true" title="${IS_NATIVE ? '' : tr('bk.dragOut')}">`
             : html`<span class="bk-paper-ph">${icon(doc ? 'note' : 'idcard')}</span>`}
           <figcaption><b>${doc ? '✓ ' : ''}${tr('hj.doc.' + k)}</b>${doc ? '' : html` <small class="sx-neg">${tr('bk.paperMissing')}</small>`}</figcaption>
           <span class="sx-actions is-start">

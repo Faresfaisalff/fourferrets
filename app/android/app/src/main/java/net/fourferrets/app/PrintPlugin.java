@@ -1,6 +1,17 @@
 package net.fourferrets.app;
 
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
@@ -47,6 +58,44 @@ public class PrintPlugin extends Plugin {
                 call.reject("Could not open printing", e);
             }
         });
+    }
+
+    /**
+     * Save a file (a booking's passport page or photo) to the phone's Downloads/Four Ferrets folder: the app's browser
+     * cannot save a download by itself. data = the file in base64. Android 10 and newer: the shared Downloads folder
+     * (no permission needed); older phones: the app's own Downloads folder.
+     */
+    @PluginMethod
+    public void save(PluginCall call) {
+        String name = call.getString("name", "file").replaceAll("[\\\\/:*?\"<>|]+", " ").trim();
+        String mime = call.getString("mime", "application/octet-stream");
+        String data = call.getString("data");
+        if (data == null || name.isEmpty()) { call.reject("No file"); return; }
+        try {
+            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+            String where;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                ContentResolver resolver = getContext().getContentResolver();
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                v.put(MediaStore.Downloads.MIME_TYPE, mime);
+                v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Four Ferrets");
+                Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) throw new Exception("Could not make the file");
+                try (OutputStream out = resolver.openOutputStream(uri)) { out.write(bytes); }
+                where = "Downloads/Four Ferrets";
+            } else {
+                File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Four Ferrets");
+                if (!dir.exists() && !dir.mkdirs()) throw new Exception("Could not make the folder");
+                try (OutputStream out = new FileOutputStream(new File(dir, name))) { out.write(bytes); }
+                where = dir.getAbsolutePath();
+            }
+            JSObject res = new JSObject();
+            res.put("where", where);
+            call.resolve(res);
+        } catch (Exception e) {
+            call.reject("Could not save the file", e);
+        }
     }
 
     private void restoreBackground() {

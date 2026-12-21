@@ -3,7 +3,7 @@
 import { html } from '../core/html.js';
 import { tr } from '../core/i18n.js';
 import { api, API_BASE } from '../core/api.js';
-import { getToken } from '../core/session.js';
+import { getToken, IS_NATIVE, plugin } from '../core/session.js';
 import { icon } from './icons.js';
 
 export const ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf';
@@ -55,6 +55,13 @@ export async function download(path, name) {
   try {
     const blob = await fetchPaper(path);
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[blob.type] || 'bin';
+    // the phone app's browser can't save downloads: the app saves it to Downloads/Four Ferrets (PrintPlugin.java)
+    const app = plugin('FFPrint');
+    if (app) {
+      const { where } = await app.save({ name: `${String(name).trim() || 'paper'}.${ext}`, mime: blob.type, data: await base64(blob) });
+      alert(tr('pp.saved').replace('{where}', where));
+      return;
+    }
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = `${String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'paper'}.${ext}`;
     document.body.appendChild(a); a.click(); a.remove();
@@ -64,6 +71,7 @@ export async function download(path, name) {
 
 /** Print a private paper: a picture alone on the page; a PDF opens in the browser's viewer (its Print button). */
 export async function printPaper(path) {
+  if (IS_NATIVE) return printInApp(path);
   const win = window.open('', '_blank');
   try {
     const blob = await fetchPaper(path);
@@ -83,6 +91,7 @@ export async function printPaper(path) {
 
 /** Open a private paper in a new tab (fetched with the login, shown from memory). */
 export async function view(path) {
+  if (IS_NATIVE) return viewInApp(path);
   const win = window.open('', '_blank');
   try {
     const url = URL.createObjectURL(await fetchPaper(path));
@@ -98,3 +107,45 @@ export function okSize(file) {
 }
 
 export { icon };
+
+/* ---------- inside the phone app: no new tabs (they would open Chrome, which can't read the paper) ---------- */
+const base64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+
+/** A picture full-screen over the app (tap ✕ or Back-swipe the close button); a PDF is saved to Downloads instead. */
+async function viewInApp(path) {
+  let blob;
+  try { blob = await fetchPaper(path); } catch (e) { alert(e.message); return; }
+  if (!/^image\//.test(blob.type)) { await download(path, tr('hj.papers')); return; }
+  const url = URL.createObjectURL(blob);
+  // a <dialog> opened as a modal sits in the top layer, above any window already open (e.g. the staff papers window)
+  const box = document.createElement('dialog');
+  box.className = 'paper-view';
+  box.setAttribute('aria-label', tr('hj.papers'));
+  box.innerHTML = `<button type="button" class="paper-view-x" aria-label="${tr('nx.close')}">✕</button><img alt="">`;
+  box.querySelector('img').src = url;
+  const close = () => { if (box.open) box.close(); };
+  box.addEventListener('close', () => { box.remove(); URL.revokeObjectURL(url); });
+  box.querySelector('button').addEventListener('click', close);
+  document.body.appendChild(box);
+  box.showModal();
+  box.querySelector('button').focus();
+}
+
+/** Print a picture with Android's print screen (the app prints its whole page, so only the picture is shown). */
+async function printInApp(path) {
+  const app = plugin('FFPrint');
+  let blob;
+  try { blob = await fetchPaper(path); } catch (e) { alert(e.message); return; }
+  if (!app || !/^image\//.test(blob.type)) { await download(path, tr('hj.papers')); return; }
+  const url = URL.createObjectURL(blob);
+  const box = document.createElement('div');
+  box.className = 'paper-print';
+  const img = document.createElement('img');
+  img.src = url; box.appendChild(img);
+  document.body.appendChild(box);
+  document.documentElement.classList.add('is-paper-printing');
+  try {
+    await new Promise((ok) => { if (img.complete) ok(); else { img.onload = img.onerror = ok; } });
+    await app.print({ name: 'Four Ferrets' });
+  } catch (e) { alert(e.message); } finally { document.documentElement.classList.remove('is-paper-printing'); box.remove(); URL.revokeObjectURL(url); }
+}
