@@ -794,6 +794,7 @@ router.delete('/:contractNo/payments/:paymentId', need('deletePayments'), wrap(a
   c.payments = c.payments.filter((x) => String(x._id) !== req.params.paymentId);
   await dropFromSheets([p._id]);
   await c.save();
+  require('../lib/audit').audit(req, 'payment.remove', { target: c.contractNo, detail: `${p.kind || 'payment'} ${p.amount}${p.receiptNo ? ' receipt ' + p.receiptNo : ''} (${p.date || ''})` });
   res.json(contractReply(req, c));
 }));
 
@@ -914,6 +915,7 @@ router.delete('/:contractNo/extend', need('deletePayments'), wrap(async (req, re
   if (last.paymentId) await dropFromSheets([last.paymentId]);
   c.endOfContract = last.fromEnd || undefined;
   await c.save();
+  require('../lib/audit').audit(req, 'contract.extendUndo', { target: c.contractNo, detail: `${last.toEnd || ''} -> ${last.fromEnd || ''}, fee ${last.fee || 0}` });
   res.json(contractReply(req, c));
 }));
 

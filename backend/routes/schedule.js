@@ -22,8 +22,12 @@ const publicView = (s) => {
   return { ...o, makkah: city(o.makkah), madinah: city(o.madinah) };
 };
 // ?staff=1 (full trips) and ?all=1 (also departed trips) are for logged-in employees only.
+// Only for those whose work uses trips (bookings, trips, follow-up, reports): prices, flights and programs are office-only.
+const TRIP_POWERS = ['reserve', 'discount', 'payment', 'bookings', 'approve', 'schedule', 'tripUpdates', 'reports'];
 const staffList = (req, res, next) => (req.query.all === '1' || req.query.staff === '1'
-  ? requireAuth(req, res, () => (req.user.role === 'client' ? res.status(403).json({ error: 'You do not have permission to perform this action.' }) : next()))
+  ? requireAuth(req, res, () => (req.user.role === 'client' ? res.status(403).json({ error: 'You do not have permission to perform this action.' })
+    : require('../lib/permissions').contractPermsFor(req.user).then((p) => (p.admin || TRIP_POWERS.some((k) => p[k])
+      ? next() : res.status(403).json({ error: 'Your account does not work with trips.' }))).catch(next)))
   : next());
 
 // GET /api/schedule - public, upcoming departures only (start date today or later).

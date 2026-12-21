@@ -30,6 +30,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const isId = (v) => mongoose.isValidObjectId(v);
 const MAX_PERSONS = 10;
+const MAX_CLIENT_APPS = 3; // open applications per client account and season
 const RELATIONS = ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'];
 const { validPayMethod } = require('../lib/dropdowns');
 const dueOf = HajjApplication.dueOf;
@@ -184,6 +185,12 @@ async function createApplication({ body, user, source, allowClosed, perms = {} }
   if (source === 'client' && season.terms && (season.terms.en || season.terms.ar) && !b.agree) {
     return { status: 400, body: { error: 'Please read and accept the conditions.', field: 'agree' } };
   }
+  // One client account: at most 3 open applications a season (a family goes on one application), so nobody can
+  // fill the season with other people's ID numbers.
+  // shortcut: two sends at the very same moment can both pass; fine for a cap of 3, use a counter if it must be exact.
+  if (source === 'client' && await HajjApplication.countDocuments({ seasonId: season._id, username: user.username, status: { $nin: ['cancelled', 'lost'] } }) >= MAX_CLIENT_APPS) {
+    return { status: 400, body: { error: `You already have ${MAX_CLIENT_APPS} applications this season. Add family members to one of them, or contact us.` } };
+  }
   // The same person can only be on one application per season.
   const ids = applicants.map((a) => a.idNumber);
   const idFps = ids.map((x) => HajjApplication.fingerprintOf(x, 'digits')).filter(Boolean);
@@ -272,6 +279,7 @@ router.get('/mine', requireAuth, requireRole('client'), wrap(async (req, res) =>
 
 router.post('/apply', requireAuth, requireRole('client'), wrap(async (req, res) => {
   const out = await createApplication({ body: req.body, user: req.user, source: 'client' });
+  if (out.status === 201) require('../lib/audit').audit(req, 'hajj.apply', { target: out.body.appNo, detail: `${out.body.persons} person(s), ${out.body.type}` }); // never the ID numbers
   res.status(out.status).json(out.status === 201 ? view(out.body, { staff: false }) : out.body);
 }));
 
@@ -588,6 +596,7 @@ router.delete('/applications/:id/payments/:pid', requireAuth, requirePower('dele
   const updated = await HajjApplication.findOneAndUpdate({ _id: a._id, 'payments._id': p._id }, { $pull: { payments: { _id: p._id } }, $inc: { paid: -p.amount } }, { new: true }).lean();
   if (!updated) return res.status(409).json({ error: 'This payment was already removed.' }); // removed by someone else meanwhile
   if (updated.paid < 0.005) { await HajjApplication.updateOne({ _id: a._id }, { $set: { paid: 0 } }); updated.paid = 0; }
+  require('../lib/audit').audit(req, 'hajj.paymentRemove', { target: a.appNo, detail: `${p.amount}${p.receiptNo ? ' receipt ' + p.receiptNo : ''} (${p.date || ''})` });
   res.json(view(updated, { showIds: showIdsFor(req), showPhones: showPhonesFor(req) }));
 }));
 
@@ -621,6 +630,10 @@ async function appForDocs(req, id, mode) {
   return (p.hajj || p.payment) && p.sections.includes('idNumber') ? a : null;
 }
 
+// After winning, a confirmed booking or a payment, the papers were checked: only staff change them then.
+const papersLocked = (req, a) => req.user.role === 'client' && (['won', 'booked'].includes(a.status) || (a.paid || 0) > 0);
+const LOCKED_PAPERS = 'Your papers were already checked. To change them, please contact us.';
+
 // POST /api/hajj/applications/:id/documents  (multipart: file, person, kind)
 router.post('/applications/:id/documents', requireAuth, (req, res, next) => {
   docUpload.single('file')(req, res, (err) => {
@@ -631,6 +644,7 @@ router.post('/applications/:id/documents', requireAuth, (req, res, next) => {
   const a = await appForDocs(req, req.params.id, 'edit');
   if (!a) return res.status(404).json({ error: 'Application not found.' });
   if (a.status === 'cancelled') return res.status(400).json({ error: 'This application is cancelled.' });
+  if (papersLocked(req, a)) return res.status(403).json({ error: LOCKED_PAPERS });
   const person = parseInt(req.body.person, 10);
   const kind = req.body.kind;
   if (!(person >= 0 && person < a.applicants.length)) return res.status(400).json({ error: 'Choose the person.' });
@@ -671,6 +685,7 @@ router.delete('/applications/:id/documents/:docId', requireAuth, wrap(async (req
   const a = await appForDocs(req, req.params.id, 'edit');
   const d = a && a.documents.find((x) => String(x._id) === req.params.docId);
   if (!d) return res.status(404).json({ error: 'File not found.' });
+  if (papersLocked(req, a)) return res.status(403).json({ error: LOCKED_PAPERS });
   a.documents = a.documents.filter((x) => String(x._id) !== req.params.docId);
   await a.save();
   fs.promises.unlink(path.join(DOC_DIR, String(a._id), path.basename(d.file))).catch(() => {});
