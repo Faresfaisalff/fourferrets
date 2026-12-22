@@ -66,11 +66,22 @@ sudo certbot --nginx -d fourferrets.net -d www.fourferrets.net --redirect
 
 ## 8. Off-site backups
 The server makes an encrypted database backup every day (keeps 30). Copy them away every night:
-create a private S3 bucket (`fourferrets-backups`, versioning on), an AWS key that can only write to it, then
+create a private S3 bucket (`fourferrets-backups`, versioning on) and an AWS key for it only, with the
+rights in `deploy/s3-backup-key-policy.json` (list, upload and delete; it can't read files back or erase
+old versions). Then
 ```bash
 sudo -u fourferrets aws configure
 sudo -u fourferrets crontab -e      # add:  30 3 * * * /opt/four-ferrets/deploy/offsite-backup.sh >> /tmp/ff-offsite.log 2>&1
 ```
+The copy mirrors the server: passports and photos the site deleted (30 days after the trip or Hajj) are
+deleted in the bucket too. Versioning keeps a deleted file 30 more days (to undo a mistake or a wiped
+server), then it is gone for good. Set that rule once, with your own (admin) AWS login, not the key above:
+```bash
+aws s3api put-bucket-lifecycle-configuration --bucket fourferrets-backups --lifecycle-configuration file:///opt/four-ferrets/deploy/s3-lifecycle.json
+aws s3api get-bucket-lifecycle-configuration --bucket fourferrets-backups     # check it is there
+```
+Copies kept anywhere else (a downloaded backup, a copy of the server folder) also keep papers the site
+deleted: delete them once they are older than 30 days.
 
 ## 9. Watch it
 - Free uptime alert (e.g. UptimeRobot) on `https://fourferrets.net/api/health`.
