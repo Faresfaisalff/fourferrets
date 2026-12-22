@@ -348,6 +348,8 @@ function seasonFields(b, old) {
   b = b || {};
   const year = text(b.year, 40);
   if (!year) return { error: 'Enter the Hajj year, e.g. 1448 / 2027.' };
+  // the Hijri year sets when the papers are deleted (30 days after Hajj of that year, lib/paperRetention.js)
+  if (!require('../lib/paperRetention').hijriYearOf(year)) return { error: 'Write the Hijri year too, e.g. 1448 / 2027. Passports and photos are deleted 30 days after Hajj of that year.' };
   const date = (v) => (DATE.test(v || '') ? v : undefined);
   const lottery = {
     enabled: !!(b.lottery && b.lottery.enabled),
