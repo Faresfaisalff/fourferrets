@@ -47,6 +47,7 @@ test('13 Dhul-Hijjah is worked out from the Hijri year', () => {
   expect(hijriYearOf('1448 / 2027')).toBe(1448);
   expect(hijriYearOf('حج ١٤٤٩ هـ')).toBe(1449);
   expect(hijriYearOf('2027')).toBe(null);                       // a Gregorian year alone is not enough
+  expect(hijriYearOf('1447 / 1448')).toBe(null);                // two Hijri years: unclear, refused
   expect(hajjEndDay(1447)).toBe('2026-05-30');                   // Eid al-Adha 1447 was 27 May 2026
   expect(hajjEndDay(1448)).toBe('2027-05-19');
 });
@@ -84,4 +85,22 @@ test('a season can only be saved with its Hijri year', async () => {
   expect((await bad.json()).error).toMatch(/Hijri year/);
   const good = await save('1448 / 2027 ZZTEST');
   expect(good.status).toBe(201);
+  const season = await good.json();
+
+  // its year can't be changed to one whose Hajj is long over while it holds papers (they'd be deleted at once)
+  const a = await model('HajjApplication').create({ appNo: 'ZZTEST-HJ-99', seasonId: season._id, type: 'lottery', status: 'won', applicants: [{ name: 'ZZ E2E Hajj Person' }],
+    documents: [{ person: 0, kind: 'photo', file: 'zz-not-a-file.png', mime: 'image/png', uploadedBy: 'e2e' }] });
+  const edit = (year) => fetch(API + '/hajj/seasons/' + season._id, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ year, title: { en: 'ZZTEST', ar: 'ZZTEST' }, active: false }) });
+  const back = await edit('1440 / 2019 ZZTEST');
+  expect(back.status).toBe(400);
+  expect((await back.json()).error).toMatch(/delete this season/);
+  expect((await edit('1447 / 1448 ZZTEST')).status).toBe(400);                 // two Hijri years
+  expect((await edit('1449 / 2028 ZZTEST')).status).toBe(200);                 // a later Hajj is fine
+  await new Promise((r) => setTimeout(r, 500));
+  const log = await model('AuditLog').findOne({ action: 'hajj.seasonYear', target: String(season._id) }).lean();
+  expect(log.by).toBe(EDITOR);
+  expect(log.detail).toBe('1448 / 2027 ZZTEST -> 1449 / 2028 ZZTEST');
+  expect((await model('HajjApplication').findById(a._id).lean()).documents).toHaveLength(1);
+  await model('HajjSeason').updateOne({ _id: season._id }, { $set: { year: '1448 / 2027 ZZTEST' } });  // for the clean-up
+  await model('AuditLog').deleteMany({ by: EDITOR });
 });

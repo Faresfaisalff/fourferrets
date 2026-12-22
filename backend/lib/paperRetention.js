@@ -13,11 +13,12 @@ const { ROOT } = require('./privateDocs');
 
 const KEEP_DAYS = 30;
 
-/** The Hijri year in a season's year text ("1448 / 2027", "١٤٤٨ هـ"): a number 1400-1599, else null. */
+/** The Hijri year in a season's year text ("1448 / 2027", "١٤٤٨ هـ"): a number 1400-1599, else null
+ *  (also null when two different ones are written: which one sets the deletion date would be unclear). */
 function hijriYearOf(text) {
   const w = String(text || '').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  const m = w.match(/(?<!\d)1[45]\d\d(?!\d)/);
-  return m ? Number(m[0]) : null;
+  const all = [...new Set(w.match(/(?<!\d)1[45]\d\d(?!\d)/g) || [])];
+  return all.length === 1 ? Number(all[0]) : null;
 }
 
 /** The day ("YYYY-MM-DD") of 13 Dhul-Hijjah, the last day of Hajj, of a Hijri year (Umm al-Qura calendar). */
@@ -33,12 +34,16 @@ function hajjEndDay(hy) {
   return null;
 }
 
+/** Is the Hajj of this season year over by more than 30 days (its papers are due)? */
+function seasonPapersDue(yearText, now = new Date()) {
+  const cutDay = new Date(now.getTime() - KEEP_DAYS * 86400000).toLocaleDateString('en-CA');
+  const hy = hijriYearOf(yearText), end = hy && hajjEndDay(hy);
+  return !!(end && end < cutDay);
+}
+
 /** The seasons whose Hajj ended more than 30 days ago. */
 async function seasonsDone(now = new Date()) {
-  const cutDay = new Date(now.getTime() - KEEP_DAYS * 86400000).toLocaleDateString('en-CA');
-  return (await HajjSeason.find({}).select('year').lean())
-    .filter((s) => { const hy = hijriYearOf(s.year), end = hy && hajjEndDay(hy); return end && end < cutDay; })
-    .map((s) => s._id);
+  return (await HajjSeason.find({}).select('year').lean()).filter((s) => seasonPapersDue(s.year, now)).map((s) => s._id);
 }
 
 function dueFilters(now = new Date(), doneSeasons = []) {
@@ -89,4 +94,4 @@ function startPaperRetention() {
   setInterval(tick, 24 * 60 * 60 * 1000).unref();
 }
 
-module.exports = { KEEP_DAYS, hijriYearOf, hajjEndDay, seasonsDone, dueFilters, countDue, removeDuePapers, startPaperRetention };
+module.exports = { KEEP_DAYS, hijriYearOf, hajjEndDay, seasonPapersDue, seasonsDone, dueFilters, countDue, removeDuePapers, startPaperRetention };

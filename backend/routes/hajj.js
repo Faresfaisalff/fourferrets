@@ -349,7 +349,7 @@ function seasonFields(b, old) {
   const year = text(b.year, 40);
   if (!year) return { error: 'Enter the Hajj year, e.g. 1448 / 2027.' };
   // the Hijri year sets when the papers are deleted (30 days after Hajj of that year, lib/paperRetention.js)
-  if (!require('../lib/paperRetention').hijriYearOf(year)) return { error: 'Write the Hijri year too, e.g. 1448 / 2027. Passports and photos are deleted 30 days after Hajj of that year.' };
+  if (!require('../lib/paperRetention').hijriYearOf(year)) return { error: 'Write the Hijri year once, e.g. 1448 / 2027. Passports and photos are deleted 30 days after Hajj of that year.' };
   const date = (v) => (DATE.test(v || '') ? v : undefined);
   const lottery = {
     enabled: !!(b.lottery && b.lottery.enabled),
@@ -397,7 +397,16 @@ router.put('/seasons/:id', requireAuth, requirePower('hajjSeasons'), wrap(async 
   if (removed.length && await HajjApplication.exists({ seasonId: old._id, packageId: { $in: removed } })) {
     return res.status(400).json({ error: 'A package with applications can\'t be removed. Turn it off instead.' });
   }
-  res.json(await HajjSeason.findByIdAndUpdate(old._id, { $set: { ...fields, updatedBy: req.user.username } }, { new: true }));
+  // The year sets when the papers are deleted: a change that would delete this season's papers at once is refused
+  // (a typing mistake would be irreversible), and every year change is on the security log.
+  const pr = require('../lib/paperRetention');
+  const yearChanged = pr.hijriYearOf(old.year) !== pr.hijriYearOf(fields.year);
+  if (yearChanged && !pr.seasonPapersDue(old.year) && pr.seasonPapersDue(fields.year) && await HajjApplication.exists({ seasonId: old._id, 'documents.0': { $exists: true } })) {
+    return res.status(400).json({ error: 'Hajj of that year ended more than 30 days ago: saving it would delete this season\'s passports and photos at once. Check the year.' });
+  }
+  const saved = await HajjSeason.findByIdAndUpdate(old._id, { $set: { ...fields, updatedBy: req.user.username } }, { new: true });
+  if (old.year !== fields.year) require('../lib/audit').audit(req, 'hajj.seasonYear', { target: String(old._id), detail: `${old.year} -> ${fields.year}` });
+  res.json(saved);
 }));
 
 router.delete('/seasons/:id', requireAuth, requirePower('hajjSeasons'), wrap(async (req, res) => {
