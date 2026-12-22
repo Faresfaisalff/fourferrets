@@ -10,7 +10,9 @@ module.exports = {
   // Test builds run the app itself over http too: an https app page may not show http pictures (offer photos
   // from the test server were blocked as "mixed content"). Store builds stay https.
   server: { androidScheme: testServer ? 'http' : 'https', ...(testServer ? { cleartext: true } : {}) },
-  android: { backgroundColor: '#f3eee1', ...(testServer ? { allowMixedContent: true } : {}) },
+  // Android 15+ draws apps under the status and navigation bars (Android 16 apps can't opt out): keep the page
+  // between them, as before.
+  android: { backgroundColor: '#f3eee1', adjustMarginsForEdgeToEdge: 'auto', ...(testServer ? { allowMixedContent: true } : {}) },
   ios: { backgroundColor: '#f3eee1', contentInset: 'never' },
   plugins: {
     SplashScreen: { launchShowDuration: 3000, launchAutoHide: true, backgroundColor: '#f3eee1', showSpinner: false, androidScaleType: 'CENTER_INSIDE' },
