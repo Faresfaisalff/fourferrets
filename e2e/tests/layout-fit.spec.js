@@ -85,6 +85,7 @@ test('Admin sections fit the screen (made-up data)', async ({ page }) => {
 
 // The Admin's side menu (all 13 sections): all of it fits the window's height, folded or not, with no scroll bar.
 test('Admin side menu fits the height without a scroll bar (made-up data)', async ({ page }) => {
+  test.setTimeout(180000); // 8 page loads; the page also loads Google's fonts, which are sometimes slow
   await page.route('**/api/**', (r) => { const p = new URL(r.request().url()).pathname; r.fulfill({ json: p === '/api/permissions/me' ? { contracts: { admin: true } } : {} }); });
   await page.addInitScript(() => { localStorage.setItem('ff_user', JSON.stringify({ username: 'zz_demo', role: 'admin', name: 'Demo Admin' })); localStorage.setItem('ff_cookie_ok', '1'); });
   const problems = [];

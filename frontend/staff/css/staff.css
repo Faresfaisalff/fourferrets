@@ -29,7 +29,7 @@
 .sx-side-nav{position:relative; flex:1; min-height:0; display:flex; flex-direction:column; gap:2px; overflow-y:auto; overflow-x:hidden; padding-block:var(--s2); scrollbar-width:none;}
 .sx-side-nav::-webkit-scrollbar{display:none;}
 .sx-side-nav .sx-side-link{flex:0 1 40px; min-height:30px;}
-@media (max-height:720px){ .sx-side{padding-block:var(--s2); gap:var(--s1);} .sx-fold{min-height:34px;} }
+@media (max-height:720px){ .sx-side{padding-block:var(--s2); gap:var(--s1);} .sx-fold{min-height:34px;} .sx-side-nav .sx-side-link{min-height:28px;} } /* 14 sections still fit at 560px high (28px stays above the 24px touch minimum) */
 .sx-side-link{
   position:relative; display:flex; align-items:center; gap:var(--s3); min-height:40px; padding:0 var(--s3);
   border-radius:var(--r-sm); text-decoration:none; color:var(--text-2); font-size:var(--fs-sm); font-weight:500;

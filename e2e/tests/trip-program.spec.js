@@ -56,7 +56,9 @@ test('the program is saved on the trip, kept off the public list, and printed fo
   await expect(sheet).toContainText('ZZ Madinah Hotel');
   await expect(sheet).toContainText('21/01/2027');                                          // 16/01 + 5 nights
   await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText('21/01/2027');            // Madinah starts when Makkah ends
-  await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText('25/01/2027');            // no Madinah nights: its last day is the return day
+  // no Madinah nights: its last day is the return day (the test trip ends 39 days after the run day)
+  const tripEnd = (await require(path.join(__dirname, '..', '..', 'backend', 'models', 'Schedule')).findById(tripId).lean()).end;
+  await expect(sheet.locator('.tp-rows tr').nth(2)).toContainText(tripEnd.split('-').reverse().join('/'));
   await expect(sheet).not.toContainText('عدد الليالي');                                  // nights only give the end date
   await expect(sheet).toContainText('ZZ Airline');
   await expect(sheet).toContainText('الصالة ( 3 ) قبل السفر');
