@@ -358,7 +358,12 @@ async function linkOldTrips() {
     const found = await Reservation.find({ username: t.username, destination: t.destination, start: t.start, end: t.end, status: 'confirmed', _id: { $nin: used } })
       .sort({ createdAt: 1 }).select('_id contractNo travelers');
     let r = null, set;
-    if (!BOOKING_NOTE.test(t.notes || '')) set = { contractNo: '' };        // not written by a booking: added by staff, takes no booking
+    // not written by a booking: added by staff, takes no booking; but if a booking has the same place and dates
+    // (a note that couldn't be read, say), it's unclear: hidden until checked
+    if (!BOOKING_NOTE.test(t.notes || '')) {
+      set = found.length ? { contractNo: '', linkPending: true } : { contractNo: '' };
+      if (found.length) console.warn('Trip ' + t._id + ': note not from a booking, but a booking matches; hidden until checked');
+    }
     else {
       // the bookings whose travellers are exactly those in the note (a note without travellers: any of them)
       const names = travellersInNote(t.notes);
