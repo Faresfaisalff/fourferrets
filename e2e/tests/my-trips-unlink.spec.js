@@ -66,7 +66,12 @@ test('an older trip (before trips noted their booking) is matched once at start-
   const T = model('Trip');
   await T.updateOne({ _id: bookingTrip._id }, { $unset: { reservationId: 1, contractNo: 1 } });
   await T.updateOne({ _id: manualTrip._id }, { $unset: { contractNo: 1 } });
+  // an earlier booking with the same account, place and dates but other travellers: must not take this trip
+  const src = (await model('Reservation').findById(reservation._id)).toObject();
+  delete src._id; delete src.activeKey; delete src.id;
+  const decoy = await model('Reservation').create({ ...src, travelers: [{ name: 'ZZ Someone Else', age: 'adult' }], createdAt: new Date(Date.now() - 864e5) });
   await require(path.join(BE, 'lib', 'bookingCore')).linkOldTrips();
+  await model('Reservation').deleteOne({ _id: decoy._id });
   const b = await T.findById(bookingTrip._id).lean(), m = await T.findById(manualTrip._id).lean();
   expect(String(b.reservationId)).toBe(String(reservation._id));
   expect(b.contractNo).toBe(db.CONTRACT);
@@ -97,4 +102,15 @@ test('cancelling the booking removes exactly its trip', async () => {
   expect(await cancelBooking(r, 'e2e', 'test')).toBe(true);
   expect(await model('Trip').exists({ _id: bookingTrip._id })).toBeFalsy();
   expect(await model('Trip').exists({ _id: manualTrip._id })).toBeTruthy();
+});
+
+test('deleting an account removes its trips, not the trip of a contract now linked to someone else', async () => {
+  const T = model('Trip');
+  const theirs = await T.create({ username: OTHER, destination: 'ZZ old booking trip', start: '2027-05-01', end: '2027-05-03', contractNo: db.CONTRACT }); // contract linked to the test client
+  const own = await T.create({ username: OTHER, destination: 'ZZ own trip', start: '2027-06-01', end: '2027-06-03', contractNo: '' });
+  const r = await fetch(API + '/me', { method: 'DELETE', headers: { Authorization: 'Bearer ' + tokens.other, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: PW }) });
+  expect(r.status).toBe(200);
+  expect(await T.exists({ _id: own._id })).toBeFalsy();
+  expect(await T.exists({ _id: theirs._id })).toBeTruthy();
+  await T.deleteOne({ _id: theirs._id });
 });

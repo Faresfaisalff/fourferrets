@@ -344,11 +344,15 @@ async function syncBookingData() {
  * place and dates, and note its booking and contract. A trip with no such booking was added by staff: noted as none.
  */
 async function linkOldTrips() {
-  const old = await Trip.find({ contractNo: { $exists: false } }).select('username destination start end').sort({ createdAt: 1 }).lean();
+  const old = await Trip.find({ contractNo: { $exists: false } }).select('username destination start end notes').sort({ createdAt: 1 }); // not lean: notes decrypted
   const used = await Trip.distinct('reservationId', { reservationId: { $exists: true } }); // one booking, one trip
   for (const t of old) {
-    const r = await Reservation.findOne({ username: t.username, destination: t.destination, start: t.start, end: t.end, status: 'confirmed', _id: { $nin: used } })
-      .sort({ createdAt: 1 }).select('_id contractNo').lean();
+    const found = await Reservation.find({ username: t.username, destination: t.destination, start: t.start, end: t.end, status: 'confirmed', _id: { $nin: used } })
+      .sort({ createdAt: 1 }).select('_id contractNo travelers');
+    // several bookings with the same place and dates: the one whose travellers are named in the trip's note
+    const named = (x) => (x.travelers || []).length && x.travelers.every((v) => v.name && (t.notes || '').includes(v.name));
+    const r = found.length > 1 ? found.find(named) : found[0];
+    if (found.length > 1 && !r) { console.warn('Trip ' + t._id + ': several bookings match, none by travellers; left with its account'); continue; }
     if (r) used.push(r._id);
     await Trip.updateOne({ _id: t._id, contractNo: { $exists: false } }, { $set: r ? { reservationId: r._id, contractNo: r.contractNo || '' } : { contractNo: '' } }, { timestamps: false });
   }

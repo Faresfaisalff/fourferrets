@@ -87,12 +87,14 @@ router.delete('/', requireRole('client'), loginChosen, wrap(async (req, res) => 
   if (pw === 'locked') return res.status(429).json(LOCKED);
   if (!pw) return res.status(400).json({ error: 'The password is not correct.', field: 'password' });   // 400, not 401: 401 would log them out
   const u = user.username;
+  // only the trips this account sees (before its contracts are unlinked): a trip of a contract now linked to someone else stays theirs
+  const myTrips = await Trip.visibleFilter(u);
   await Promise.all([
     Contract.updateMany({ username: u }, { $unset: { username: 1 } }),
     Reservation.updateMany({ username: u }, { $unset: { username: 1 } }),
     require('../models/HajjApplication').updateMany({ username: u }, { $unset: { username: 1 } }),
     ChatMessage.deleteMany({ clientUsername: u }),
-    Trip.deleteMany({ username: u }),
+    Trip.deleteMany(myTrips),
     require('../models/ContractRequest').deleteMany({ username: u }),
     require('../models/PushSubscription').deleteMany({ username: u })
   ]);
