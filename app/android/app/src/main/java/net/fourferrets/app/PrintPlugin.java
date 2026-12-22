@@ -1,12 +1,8 @@
 package net.fourferrets.app;
 
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
-import android.os.Environment;
-import android.provider.MediaStore;
 import android.util.Base64;
 
 import java.io.File;
@@ -20,6 +16,8 @@ import android.print.PrintDocumentAdapter;
 import android.print.PrintJob;
 import android.print.PrintManager;
 import android.webkit.WebView;
+
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -61,12 +59,13 @@ public class PrintPlugin extends Plugin {
     }
 
     /**
-     * Save a file (a booking's passport page or photo) to the phone's Downloads/Four Ferrets folder: the app's browser
-     * cannot save a download by itself. data = the file in base64. Android 10 and newer: the shared Downloads folder
-     * (no permission needed); older phones: the app's own Downloads folder.
+     * Open a file (a booking's passport page or photo) in another app on the phone (a viewer, from where staff can
+     * print or send it). data = the file in base64. It is written only to the app's own temporary folder, never to
+     * Downloads: no copy stays on the phone after the server deletes the paper. Older copies there are removed
+     * each time, and all of them when the app starts (MainActivity).
      */
     @PluginMethod
-    public void save(PluginCall call) {
+    public void open(PluginCall call) {
         String name = call.getString("name", "file").replaceAll("[\\\\/:*?\"<>|]+", " ").trim();
         String mime = call.getString("mime", "");
         String data = call.getString("data");
@@ -77,30 +76,29 @@ public class PrintPlugin extends Plugin {
         if (data == null || ext == null || name.isEmpty()) { call.reject("Not a paper file"); return; }
         name = name + "." + ext;
         try {
-            byte[] bytes = Base64.decode(data, Base64.DEFAULT);
-            String where;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ContentResolver resolver = getContext().getContentResolver();
-                ContentValues v = new ContentValues();
-                v.put(MediaStore.Downloads.DISPLAY_NAME, name);
-                v.put(MediaStore.Downloads.MIME_TYPE, mime);
-                v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Four Ferrets");
-                Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-                if (uri == null) throw new Exception("Could not make the file");
-                try (OutputStream out = resolver.openOutputStream(uri)) { out.write(bytes); }
-                where = "Downloads/Four Ferrets";
-            } else {
-                File dir = new File(getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Four Ferrets");
-                if (!dir.exists() && !dir.mkdirs()) throw new Exception("Could not make the folder");
-                try (OutputStream out = new FileOutputStream(new File(dir, name))) { out.write(bytes); }
-                where = dir.getAbsolutePath();
-            }
-            JSObject res = new JSObject();
-            res.put("where", where);
-            call.resolve(res);
+            File dir = papersDir(getContext());
+            clearPapers(getContext(), 60 * 60 * 1000L);   // older than an hour: no longer open in a viewer
+            if (!dir.exists() && !dir.mkdirs()) throw new Exception("Could not make the folder");
+            File file = new File(dir, name);
+            try (OutputStream out = new FileOutputStream(file)) { out.write(Base64.decode(data, Base64.DEFAULT)); }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            // the phone's chooser lists the apps that can open it (and says so when none can)
+            getActivity().startActivity(Intent.createChooser(view, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            call.resolve();
         } catch (Exception e) {
-            call.reject("Could not save the file", e);
+            call.reject("Could not open the file", e);
         }
+    }
+
+    static File papersDir(Context context) { return new File(context.getCacheDir(), "papers"); }
+
+    /** Delete the temporary paper copies older than maxAgeMs (0: all of them). */
+    static void clearPapers(Context context, long maxAgeMs) {
+        File[] files = papersDir(context).listFiles();
+        if (files == null) return;
+        long now = System.currentTimeMillis();
+        for (File f : files) if (maxAgeMs == 0 || now - f.lastModified() > maxAgeMs) f.delete();
     }
 
     private void restoreBackground() {

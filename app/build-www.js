@@ -23,17 +23,22 @@ try { fs.rmSync(OUT, { recursive: true, force: true, maxRetries: 5, retryDelay: 
   }
 })(SRC, OUT);
 
-// Tell the site and the staff dashboard where the server is: both read it from js/app-config.js
-// (an older copy without that file gets it as an inline script before i18n.js).
+// Tell the site and the staff dashboard where the server is: both read it from js/app-config.js.
 const config = `window.FF_APP_SERVER = ${JSON.stringify(SERVER)};\n`;
+// The app shows its pages from files inside the app, so the server's security rule (CSP) never reaches them:
+// each page gets the same rule as a meta tag, with the server added for data and pictures. frame-ancestors only
+// works as a header (the app's pages can't be framed anyway).
+const { PAGE_CSP } = require('../backend/lib/security');
+const csp = PAGE_CSP.split(/;\s*/).filter((d) => d && !/^frame-ancestors\b/.test(d))
+  .map((d) => (/^(connect-src|img-src|media-src|default-src)\b/.test(d) ? `${d} ${SERVER}` : d)).join('; ');
 for (const dir of [OUT, path.join(OUT, 'staff')]) {
   const indexFile = path.join(dir, 'index.html');
-  if (!fs.existsSync(indexFile)) continue;
   const cfg = path.join(dir, 'js', 'app-config.js');
-  if (fs.existsSync(cfg)) { fs.writeFileSync(cfg, config); continue; }
+  if (!fs.existsSync(indexFile) || !fs.existsSync(cfg)) throw new Error(`${path.relative(OUT, dir) || 'the site'}: index.html or js/app-config.js is missing`);
+  fs.writeFileSync(cfg, config);
   let html = fs.readFileSync(indexFile, 'utf8');
-  if (!html.includes('<script src="js/i18n.js"></script>')) throw new Error(`${path.relative(OUT, indexFile) || 'index.html'} changed: could not add the server address`);
-  html = html.replace('<script src="js/i18n.js"></script>', `<script>${config.trim()}</script>\n<script src="js/i18n.js"></script>`);
+  if (/http-equiv="Content-Security-Policy"/i.test(html) || !/<meta charset="[^"]*">/i.test(html)) throw new Error(`${path.relative(OUT, indexFile)}: could not add the security rule`);
+  html = html.replace(/(<meta charset="[^"]*">)/i, `$1\n  <meta http-equiv="Content-Security-Policy" content="${csp}">`);
   fs.writeFileSync(indexFile, html);
 }
 console.log(`App files ready in app/www (server: ${SERVER})`);

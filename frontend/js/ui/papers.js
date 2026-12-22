@@ -55,13 +55,10 @@ export async function download(path, name) {
   try {
     const blob = await fetchPaper(path);
     const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[blob.type] || 'bin';
-    // the phone app's browser can't save downloads: the app saves it to Downloads/Four Ferrets (PrintPlugin.java)
+    // the phone app opens it in another app (viewer, print, send) from its own temporary folder: no copy is kept
+    // on the phone (PrintPlugin.java)
     const app = plugin('FFPrint');
-    if (app) {
-      const { where } = await app.save({ name: `${String(name).trim() || 'paper'}.${ext}`, mime: blob.type, data: await base64(blob) });
-      alert(tr('pp.saved').replace('{where}', where));
-      return;
-    }
+    if (app) { await app.open({ name: `${String(name).trim() || 'paper'}.${ext}`, mime: blob.type, data: await base64(blob) }); return; }
     const url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = `${String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'paper'}.${ext}`;
     document.body.appendChild(a); a.click(); a.remove();

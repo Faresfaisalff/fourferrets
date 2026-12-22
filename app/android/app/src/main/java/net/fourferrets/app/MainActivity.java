@@ -9,5 +9,6 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PrintPlugin.class); // printing from the dashboard (receipts, contracts, login slips)
         super.onCreate(savedInstanceState);
+        PrintPlugin.clearPapers(this, 0); // temporary copies of papers opened last time (PrintPlugin.open)
     }
 }

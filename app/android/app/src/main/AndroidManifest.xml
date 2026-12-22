@@ -32,7 +32,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- "Nearest to me" in the Makkah & Madinah guide -->
+    <!-- "Nearest to me" in the Makkah & Madinah guide: approximate location is enough. Android 11 and older have no
+         "approximate" choice and the app's browser needs this one there; from Android 12 it is never asked for. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
 </manifest>

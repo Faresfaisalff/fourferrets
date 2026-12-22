@@ -36,7 +36,7 @@ export async function papersDialog(r) {
           <figcaption><b>${doc ? '✓ ' : ''}${tr('hj.doc.' + k)}</b>${doc ? '' : html` <small class="sx-neg">${tr('bk.paperMissing')}</small>`}</figcaption>
           <span class="sx-actions is-start">
             ${doc && seeing ? html`<button type="button" class="btn btn--quiet" data-p-open="${doc._id}">${tr('hj.view')}</button>
-              <button type="button" class="btn btn--quiet" data-p-save="${doc._id}|${i}|${k}">${tr('bk.download')}</button>
+              <button type="button" class="btn btn--quiet" data-p-save="${doc._id}|${i}|${k}">${tr(IS_NATIVE ? 'bk.openIn' : 'bk.download')}</button>
               <button type="button" class="btn btn--quiet" data-p-print="${doc._id}">${tr('bk.print')}</button>` : ''}
             ${adding ? html`<label class="btn btn--quiet">${tr(doc ? 'hj.replace' : 'hj.upload')}<input type="file" class="sr-only" accept="${ACCEPT}" data-p-up="${i}|${k}"></label>` : ''}
           </span></figure>`; })}</div></section>`)}`);

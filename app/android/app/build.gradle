@@ -44,6 +44,23 @@ dependencies {
 
 apply from: 'capacitor.build.gradle'
 
+// The store version must never carry a test build's settings (npm run android:test): http allowed, or a server
+// that isn't https. Release builds stop here until the app is rebuilt for the live server (npm run android).
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    doFirst {
+        def assets = file('src/main/assets')
+        def bad = []
+        def cfg = new File(assets, 'capacitor.config.json')
+        if (!cfg.exists()) bad << 'the app files are missing'
+        else if (cfg.text =~ /"cleartext"\s*:\s*true|"allowMixedContent"\s*:\s*true|"androidScheme"\s*:\s*"http"/) bad << 'its settings allow http'
+        ['public/js/app-config.js', 'public/staff/js/app-config.js'].each { f ->
+            def c = new File(assets, f)
+            if (!c.exists() || !(c.text =~ /FF_APP_SERVER = "https:\/\//)) bad << (f + ' is not set to an https server')
+        }
+        if (bad) throw new GradleException('This is a TEST build, not for the store: ' + bad.join('; ') + '. Run "npm run android" in the app folder, then build again.')
+    }
+}
+
 try {
     def servicesJSON = file('google-services.json')
     if (servicesJSON.text) {

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Files the app may hand to another app (the camera, for "take a photo" when uploading a paper): only the app's own
+     Pictures folder (where the camera's photo is saved) and its temporary folder, never the rest of the phone's storage. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
+    <external-files-path name="my_images" path="Pictures/" />
     <cache-path name="my_cache_images" path="." />
 </paths>
