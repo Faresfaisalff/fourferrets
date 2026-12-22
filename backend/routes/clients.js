@@ -67,7 +67,8 @@ router.get('/:username', wrap(async (req, res) => {
   // Contracts are Admin / Customer Service only, so Managers get the client and trips without them.
   const perms = await contractPermsFor(req.user);
   if (!perms.link) {
-    const trips = await Trip.visibleTo(username);
+    // without the contract: no contract number or booking on the trips either
+    const trips = await Trip.find(await Trip.visibleFilter(username)).select('-contractNo -reservationId').sort({ start: 1 });
     return res.json({ user, trips });
   }
 

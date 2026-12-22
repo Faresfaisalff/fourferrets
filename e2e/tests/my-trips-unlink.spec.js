@@ -73,6 +73,14 @@ test('an older trip (before trips noted their booking) is matched once at start-
   expect(m.contractNo).toBe('');                                                                 // no booking: noted as none
 });
 
+test('staff without contract access see the client\'s trips without contract numbers', async () => {
+  const cs = await login(db.CS, run().passwords[db.CS]);              // client access, not "link"
+  const page = await (await fetch(`${API}/clients/${db.CLIENT}`, { headers: { Authorization: 'Bearer ' + cs } })).json();
+  expect(page.contracts).toBeUndefined();
+  expect(page.trips.length).toBeGreaterThan(0);
+  for (const t of page.trips) { expect(t).not.toHaveProperty('contractNo'); expect(t).not.toHaveProperty('reservationId'); }
+});
+
 test('staff delete a trip only from the page of the client who sees it', async () => {
   const cs = await login(db.CS, run().passwords[db.CS]);
   const del = (client, id) => fetch(`${API}/clients/${client}/trips/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + cs } });
