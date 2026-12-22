@@ -1097,7 +1097,7 @@ const loginJobs = new Map(); // id → { by, total, done, finished, error, file,
 // GET /api/contracts/logins/guessable → { checking, count }: unused logins still on the old "@ + contract number" password
 router.get('/logins/guessable', requireRole('admin'), (req, res) => {
   const { guessable } = require('../lib/clientLogin');
-  res.json({ checking: guessable.checking || !guessable.at, count: guessable.contractNos.length });
+  res.json({ checking: guessable.checking || !guessable.at, count: guessable.usernames.length });
 });
 // POST /api/contracts/logins/bulk { resetUnused, contractNos? } → { jobId }
 //   { guessable: true }: new passwords only for the unused logins still on the old password (checked again now)
@@ -1106,12 +1106,13 @@ router.post('/logins/bulk', requireRole('admin'), wrap(async (req, res) => {
   const id = require('crypto').randomBytes(12).toString('hex');
   const job = { by: req.user.username, total: 0, done: 0, finished: false, at: Date.now() };
   loginJobs.set(id, job);
-  const { bulkCreate, bulkExcel, findGuessableLogins, checkGuessable } = require('../lib/clientLogin');
+  const { bulkCreate, bulkExcel, resetGuessable, checkGuessable } = require('../lib/clientLogin');
   const onlyGuessable = !!(req.body && req.body.guessable);
   const nos = Array.isArray(req.body && req.body.contractNos) ? req.body.contractNos.map(String) : undefined;
-  (onlyGuessable ? findGuessableLogins() : Promise.resolve(nos))
-    .then((list) => bulkCreate({ resetUnused: onlyGuessable || !!(req.body && req.body.resetUnused), contractNos: list, onProgress: (d, t) => { job.done = d; job.total = t; } }))
-    .finally(() => { checkGuessable().catch(() => {}); }) // the Admin's notice shows the new count (not waited for)
+  // guessable: exactly the accounts found on the old password, reset by username (checked again now; no contracts relinked)
+  (onlyGuessable ? resetGuessable().then((r) => ({ ...r, created: 0 }), (e) => { checkGuessable().catch(() => {}); throw e; })
+    : bulkCreate({ resetUnused: !!(req.body && req.body.resetUnused), contractNos: nos, onProgress: (d, t) => { job.done = d; job.total = t; } })
+      .finally(() => { checkGuessable().catch(() => {}); })) // the Admin's notice shows the new count (not waited for)
     .then((out) => {
       job.file = bulkExcel(out.rows); job.created = out.created; job.reset = out.reset; job.accounts = out.rows.length;
       console.log(`[login] @${job.by} created ${out.created} client logins (${out.reset} new passwords)`); // no names or passwords in logs

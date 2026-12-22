@@ -309,7 +309,7 @@ function wireMain() {
     if (t.closest('[data-new]')) { (await import('./contract-forms.js')).openContractForm(null, { offices: s.offices, onSaved: (no) => { s.q = { ...s.q, q: '', status: '', office: '', purchaseType: '', umrahStatus: '', overdue: false, page: 1 }; frame(false); load(); location.hash = '#/contracts/' + encodeURIComponent(no); } }); return; }
     if (t.closest('[data-import]')) { if (menu) menu.hidden = true; (await import('./contract-tools.js')).openImport(() => load()); return; }
     if (t.closest('[data-export]')) { if (menu) menu.hidden = true; busy(t.closest('[data-export]'), () => import('./contract-tools.js').then((m) => m.exportContracts())).catch((x) => toast(errorText(x), 'error')); return; }
-    if (t.closest('[data-old-logins-go]')) { (await import('./contract-tools.js')).openBulkLogins({ guessable: true, onDone: () => { s.oldLogins = 0; drawOldLogins(); } }); return; }
+    if (t.closest('[data-old-logins-go]')) { (await import('./contract-tools.js')).openBulkLogins({ guessable: true, onDone: () => api('/contracts/logins/guessable').then((r) => { if (s && s.alive) { s.oldLogins = r.count; drawOldLogins(); } }).catch(() => {}) }); return; }
     if (t.closest('[data-logins]')) { if (menu) menu.hidden = true; (await import('./contract-tools.js')).openBulkLogins(); return; }
     // collector bar
     if (t.closest('[data-sel-all]')) {

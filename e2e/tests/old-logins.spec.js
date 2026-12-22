@@ -9,7 +9,7 @@ const BE = path.join(__dirname, '..', '..', 'backend');
 const need = (m) => require(path.join(BE, 'node_modules', m));
 const model = (name) => require(path.join(BE, 'models', name));
 const OLD = 'ZZTEST-E2E-OLD1', NEW = 'ZZTEST-E2E-OLD2';
-const OLD_U = OLD.toLowerCase(), NEW_U = NEW.toLowerCase();
+const OLD_U = OLD.toLowerCase(), NEW_U = NEW.toLowerCase(), LONE_U = 'zztest-e2e-old3-2'; // LONE: no contract linked
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(240000);
@@ -22,32 +22,43 @@ test.beforeAll(async () => {
     await model('User').create({ username: u, role: 'client', name: 'ZZ E2E Old Login', passwordHash: await bcrypt.hash(pw, 6), mustChangeLogin: true, fromContract: true });
     await model('Contract').create({ contractNo: no, ref: 'ZZTEST', username: u, pax: 1, nights: 7, purchaseType: 'cash', purchasePrice: 100, contractDate: '2026-01-01', endOfContract: '2027-12-31', client: { name: 'ZZ E2E Old Login', phones: ['01000000007'] } });
   }
+  await model('User').deleteOne({ username: LONE_U });
+  await model('User').create({ username: LONE_U, role: 'client', name: 'ZZ E2E Lone Login', passwordHash: await bcrypt.hash('@zztest-e2e-old3', 6), mustChangeLogin: true, fromContract: true });
 });
 test.afterAll(async () => {
   await db.connect();
-  await model('User').deleteMany({ username: { $in: [OLD_U, NEW_U] } });
+  await model('User').deleteMany({ username: { $in: [OLD_U, NEW_U, LONE_U] } });
   await model('Contract').deleteMany({ contractNo: { $in: [OLD, NEW] } });
   await db.disconnect();
 });
 
 test('the server finds only the logins on the old password, and new passwords end them', async () => {
-  const { findGuessableLogins, bulkCreate } = require(path.join(BE, 'lib', 'clientLogin'));
+  const { findGuessableLogins, resetGuessable } = require(path.join(BE, 'lib', 'clientLogin'));
   const found = await findGuessableLogins();
-  expect(found).toContain(OLD);
-  expect(found).not.toContain(NEW);                                   // a random starting password is left alone
+  expect(found).toContain(OLD_U);
+  expect(found).toContain(LONE_U);                                    // also an account with no contract linked
+  expect(found).not.toContain(NEW_U);                                 // a random starting password is left alone
   // New passwords for the fake ones only (never real accounts in this database).
-  const out = await bulkCreate({ resetUnused: true, contractNos: found.filter((n) => n.startsWith('ZZTEST-E2E-')) });
-  expect(out.reset).toBe(1);
-  expect(out.rows[0].password).toBeTruthy();
-  const u = await model('User').findOne({ username: OLD_U }).lean();
-  expect(await need('bcryptjs').compare('@' + OLD, u.passwordHash)).toBe(false);
-  expect(await findGuessableLogins()).not.toContain(OLD);
+  const out = await resetGuessable({ usernames: found.filter((u) => u.startsWith('zztest-e2e-')) });
+  expect(out.reset).toBe(2);
+  const row = out.rows.find((r) => r.username === OLD_U);
+  expect(row.contracts).toBe(OLD);
+  expect(row.phone).toBe('01000000007');
+  expect(row.password).toBeTruthy();
+  for (const [u, pw] of [[OLD_U, '@' + OLD], [LONE_U, '@zztest-e2e-old3']]) {
+    const user = await model('User').findOne({ username: u }).lean();
+    expect(await need('bcryptjs').compare(pw, user.passwordHash)).toBe(false);
+    expect(user.tokenVersion).toBe(1);                                // older logins end
+  }
+  const again = await findGuessableLogins();
+  expect(again).not.toContain(OLD_U);
+  expect(again).not.toContain(LONE_U);
 });
 
 test('the Admin sees the notice on Contracts and fixes it in one click', async ({ page }) => {
   const errs = []; page.on('pageerror', (e) => errs.push(e.message));
   const sent = [];
-  let finished = false;
+  let finished = false, arabic = false;
   await page.route('**/api/**', async (r) => {
     const u = new URL(r.request().url()), m = r.request().method();
     if (m !== 'GET') sent.push({ key: m + ' ' + u.pathname, body: r.request().postData() });
@@ -55,7 +66,7 @@ test('the Admin sees the notice on Contracts and fixes it in one click', async (
       '/api/permissions/me': { contracts: { admin: true } },
       '/api/contracts': { rows: [], total: 0, page: 1, pages: 1, offices: [], trips: [] },
       '/api/contracts/collectors': [],
-      '/api/contracts/logins/guessable': { checking: false, count: 12 },
+      '/api/contracts/logins/guessable': () => ({ checking: false, count: finished && !arabic ? 0 : 12 }),
       'POST /api/contracts/logins/bulk': { jobId: 'zzjob' },
       '/api/contracts/logins/bulk/zzjob': () => { finished = true; return { total: 12, done: 12, finished: true, created: 0, reset: 12, accounts: 12, ready: true }; }
     };
@@ -76,8 +87,9 @@ test('the Admin sees the notice on Contracts and fixes it in one click', async (
   await expect(dlg).toContainText('12 new passwords');
   expect(sent.find((x) => x.key === 'POST /api/contracts/logins/bulk').body).toBe(JSON.stringify({ guessable: true }));
   expect(finished).toBe(true);
-  await expect(note).toBeEmpty();                                      // the notice is gone
+  await expect(note).toBeEmpty();                                      // the notice is gone (the server says 0 now)
   // In Arabic (the made-up server still answers 12)
+  arabic = true;
   await page.evaluate(() => localStorage.setItem('ff_lang', 'ar'));
   await page.reload();
   await expect(note).toContainText('ما زالت بكلمة المرور القديمة');

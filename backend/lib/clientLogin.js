@@ -192,19 +192,25 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
   // Save: accounts first, then link the contracts (and their earlier bookings) to them.
   newUsers.forEach((u) => User.encryptPlain(u)); // raw insert skips Mongoose: encrypt here
   for (let i = 0; i < newUsers.length; i += 500) await User.collection.insertMany(newUsers.slice(i, i + 500), { ordered: false });
-  for (let i = 0; i < resetOps.length; i += 500) {
-    await User.bulkWrite(resetOps.slice(i, i + 500).map((r) => ({ updateOne: { filter: { username: r.username }, update: { $set: { passwordHash: r.hash, mustChangeLogin: true }, $unset: { resetTokenHash: 1, resetExpires: 1 }, $inc: { tokenVersion: 1 } } } })));
-  }
-  // older logins and alerts end (one delete for all, not one per account)
-  const resetNames = resetOps.map((r) => r.username);
-  resetNames.forEach(require('../middleware/auth').forgetEmployee);
-  for (let i = 0; i < resetNames.length; i += 500) await require('../models/PushSubscription').deleteMany({ username: { $in: resetNames.slice(i, i + 500) } });
+  await saveResets(resetOps);
   for (let i = 0; i < linkOps.length; i += 500) {
     const part = linkOps.slice(i, i + 500);
     await Contract.bulkWrite(part.map((o) => ({ updateMany: { filter: { contractNo: { $in: o.nos } }, update: { $set: { username: o.username } } } })));
     await Reservation.bulkWrite(part.map((o) => ({ updateMany: { filter: { contractNo: { $in: o.nos }, $or: [{ username: null }, { username: '' }] }, update: { $set: { username: o.username } } } })));
   }
   return { rows, created: newUsers.length, reset: resetOps.length };
+}
+
+/** New temporary passwords [{ username, hash, oldHash? }]: saved in batches, and the older logins and alerts end. */
+async function saveResets(resetOps) {
+  for (let i = 0; i < resetOps.length; i += 500) {
+    // oldHash: change it only if the password is still the one that was checked (not changed in the meantime)
+    await User.bulkWrite(resetOps.slice(i, i + 500).map((r) => ({ updateOne: { filter: { username: r.username, ...(r.oldHash ? { passwordHash: r.oldHash } : {}) }, update: { $set: { passwordHash: r.hash, mustChangeLogin: true }, $unset: { resetTokenHash: 1, resetExpires: 1 }, $inc: { tokenVersion: 1 } } } })));
+  }
+  // older logins and alerts end (one delete for all, not one per account)
+  const resetNames = resetOps.map((r) => r.username);
+  resetNames.forEach(require('../middleware/auth').forgetEmployee);
+  for (let i = 0; i < resetNames.length; i += 500) await require('../models/PushSubscription').deleteMany({ username: { $in: resetNames.slice(i, i + 500) } });
 }
 
 /** The Excel file for the list (one row per client account). */
@@ -225,7 +231,8 @@ function bulkExcel(rows) {
 
 /**
  * Logins never used that still have the OLD starting password ("@" + the contract number, given before
- * 2026-12-15): anyone who knows the contract number could log in. Returns the contract numbers linked to them.
+ * 2026-12-15): anyone who knows the contract number could log in. Every unused client account is tried,
+ * linked to a contract or not. Returns their usernames.
  * Slow on purpose (passwords are checked the slow, safe way), so it runs in the background.
  */
 async function findGuessableLogins() {
@@ -235,23 +242,52 @@ async function findGuessableLogins() {
   contracts.forEach((c) => nosOf.set(c.username, [...(nosOf.get(c.username) || []), String(c.contractNo)]));
   const found = [];
   for (const u of users) {
-    // shortcut: an unused login with no linked contract is skipped (the list can't reach it); give it a new password on its contract if one is linked later.
-    const nos = nosOf.get(u.username);
-    if (!nos || !u.passwordHash) continue;
+    if (!u.passwordHash) continue;
     // The old password came from the contract the username was made from (35473, or 35473-2 for a second account).
-    const tries = [...new Set([u.username, u.username.replace(/-\d+$/, ''), ...nos].map((x) => '@' + String(x).trim()))];
-    for (const p of tries) if (await bcrypt.compare(p, u.passwordHash)) { found.push(nos[0]); break; }
+    const tries = [...new Set([u.username, u.username.replace(/-\d+$/, ''), ...(nosOf.get(u.username) || [])].map((x) => '@' + String(x).trim()))];
+    for (const p of tries) if (await bcrypt.compare(p, u.passwordHash)) { found.push(u.username); break; }
   }
   return found;
 }
-// The last check, for the Admin's notice: { checking, contractNos, at }.
-const guessable = { checking: false, contractNos: [], at: 0 };
+
+/**
+ * New random temporary passwords for exactly these accounts (default: all found by findGuessableLogins),
+ * by username. Returns { rows, reset } for the Excel list.
+ */
+async function resetGuessable({ usernames } = {}) {
+  const names = usernames || await findGuessableLogins();
+  // not .lean(): names and phones are saved encrypted and are read back in plain text
+  const users = await User.find({ username: { $in: names }, role: 'client', mustChangeLogin: true }).select('username name phone passwordHash');
+  const contracts = await Contract.find({ username: { $in: names } }).select('contractNo username client.name client.phones flags.CXL cancellation');
+  const rows = [], resetOps = [];
+  for (const u of users) {
+    const list = contracts.filter((c) => c.username === u.username)
+      .sort((a, b) => String(a.contractNo).localeCompare(String(b.contractNo), 'en', { numeric: true }));
+    const withPhone = list.find((c) => ((c.client && c.client.phones) || []).length);
+    const password = startPassword();
+    rows.push({
+      contracts: list.map((c) => c.contractNo).join(', '), name: u.name || (list[0] && list[0].client && list[0].client.name) || '',
+      phone: u.phone || (withPhone ? withPhone.client.phones[0] : ''), username: u.username, password, note: 'new',
+      cancelled: list.length > 0 && list.every((c) => (c.flags && c.flags.CXL) || (c.cancellation && Object.keys(c.cancellation.toObject ? c.cancellation.toObject() : c.cancellation).length))
+    });
+    resetOps.push({ username: u.username, hash: await bcrypt.hash(password, BULK_COST), oldHash: u.passwordHash });
+  }
+  await saveResets(resetOps);
+  // the list holds only the accounts really changed (one changed in the meantime is left as it is)
+  const now = new Map((await User.find({ username: { $in: resetOps.map((r) => r.username) } }).select('username passwordHash').lean()).map((u) => [u.username, u.passwordHash]));
+  const done = new Set(resetOps.filter((r) => now.get(r.username) === r.hash).map((r) => r.username));
+  if (!usernames) { guessable.usernames = []; guessable.at = Date.now(); } // a full check just ran: none are left
+  return { rows: rows.filter((r) => done.has(r.username)), reset: done.size };
+}
+
+// The last check, for the Admin's notice: { checking, usernames, at }.
+const guessable = { checking: false, usernames: [], at: 0 };
 async function checkGuessable() {
   if (guessable.checking) return guessable;
   guessable.checking = true;
-  try { guessable.contractNos = await findGuessableLogins(); guessable.at = Date.now(); }
+  try { guessable.usernames = await findGuessableLogins(); guessable.at = Date.now(); }
   finally { guessable.checking = false; }
   return guessable;
 }
 
-module.exports = { USERNAME_RE, tempPassword, startPassword, createLogin, resetLogin, renameClient, bulkCreate, bulkExcel, findGuessableLogins, checkGuessable, guessable };
+module.exports = { USERNAME_RE, tempPassword, startPassword, createLogin, resetLogin, renameClient, bulkCreate, bulkExcel, findGuessableLogins, resetGuessable, checkGuessable, guessable };
