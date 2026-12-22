@@ -10,7 +10,8 @@ const TripSchema = new mongoose.Schema(
     end: { type: String, required: true },
     // A trip from a confirmed booking: which booking and contract (none = added by staff to this account).
     reservationId: { type: mongoose.Schema.Types.ObjectId, index: true },
-    contractNo: { type: String, trim: true, index: true }
+    contractNo: { type: String, trim: true, index: true },
+    linkPending: Boolean // an older trip whose booking couldn't be told apart: hidden until staff check it
   },
   { timestamps: true }
 );
@@ -22,7 +23,7 @@ TripSchema.plugin(encryptPlugin, { fields: ['notes'] });
  *  a contract's trips are never seen by an account it was unlinked from (same rule as its bookings). */
 TripSchema.statics.visibleFilter = async function visibleFilter(username) {
   const myContracts = await mongoose.model('Contract').find({ username }).distinct('contractNo');
-  return { $or: [{ username, contractNo: { $in: [null, ''] } }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])] };
+  return { $or: [{ username, contractNo: { $in: [null, ''] }, linkPending: { $ne: true } }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])] };
 };
 TripSchema.statics.visibleTo = async function visibleTo(username) {
   return this.find(await this.visibleFilter(username)).sort({ start: 1 });

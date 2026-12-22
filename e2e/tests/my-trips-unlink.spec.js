@@ -76,6 +76,15 @@ test('an older trip (before trips noted their booking) is matched once at start-
   expect(String(b.reservationId)).toBe(String(reservation._id));
   expect(b.contractNo).toBe(db.CONTRACT);
   expect(m.contractNo).toBe('');                                                                 // no booking: noted as none
+
+  // two bookings with the same travellers on different contracts: can't tell which, so hidden from everyone
+  await T.updateOne({ _id: bookingTrip._id }, { $unset: { reservationId: 1, contractNo: 1 } });
+  const twin = await model('Reservation').create({ ...src, contractNo: 'ZZTEST-E2E-TWIN', createdAt: new Date(Date.now() - 864e5) });
+  await require(path.join(BE, 'lib', 'bookingCore')).linkOldTrips();
+  await model('Reservation').deleteOne({ _id: twin._id });
+  expect((await T.findById(bookingTrip._id).lean()).linkPending).toBe(true);
+  expect(ids(await myTrips(tokens.client))).not.toContain(String(bookingTrip._id));
+  await T.updateOne({ _id: bookingTrip._id }, { $set: { reservationId: reservation._id, contractNo: db.CONTRACT }, $unset: { linkPending: 1 } });
 });
 
 test('staff without contract access see the client\'s trips without contract numbers', async () => {
@@ -108,9 +117,11 @@ test('deleting an account removes its trips, not the trip of a contract now link
   const T = model('Trip');
   const theirs = await T.create({ username: OTHER, destination: 'ZZ old booking trip', start: '2027-05-01', end: '2027-05-03', contractNo: db.CONTRACT }); // contract linked to the test client
   const own = await T.create({ username: OTHER, destination: 'ZZ own trip', start: '2027-06-01', end: '2027-06-03', contractNo: '' });
+  const loose = await T.create({ username: OTHER, destination: 'ZZ unlinked trip', start: '2027-07-01', end: '2027-07-03', contractNo: 'ZZTEST-E2E-NOBODY' });
   const r = await fetch(API + '/me', { method: 'DELETE', headers: { Authorization: 'Bearer ' + tokens.other, 'Content-Type': 'application/json' }, body: JSON.stringify({ password: PW }) });
   expect(r.status).toBe(200);
   expect(await T.exists({ _id: own._id })).toBeFalsy();
-  expect(await T.exists({ _id: theirs._id })).toBeTruthy();
+  expect(await T.exists({ _id: loose._id })).toBeFalsy();                                        // contract linked to no one: deleted too
+  expect((await T.findById(theirs._id).lean()).username).toBe(db.CLIENT);                        // now the contract owner's
   await T.deleteOne({ _id: theirs._id });
 });
