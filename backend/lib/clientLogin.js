@@ -240,11 +240,20 @@ async function findGuessableLogins() {
   const contracts = await Contract.find({ username: { $in: users.map((u) => u.username) } }).select('contractNo username').lean();
   const nosOf = new Map();
   contracts.forEach((c) => nosOf.set(c.username, [...(nosOf.get(c.username) || []), String(c.contractNo)]));
+  // Every contract number by the username it makes (same rule as freeUsername): a username is a cleaned,
+  // lower-case copy of the number, while the old password used the number as written (also for unlinked accounts).
+  const byName = new Map();
+  for (const c of await Contract.find({}).select('contractNo').lean()) {
+    const no = String(c.contractNo), key = no.toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 26);
+    byName.set(key, [...(byName.get(key) || []), no]);
+  }
   const found = [];
   for (const u of users) {
     if (!u.passwordHash) continue;
     // The old password came from the contract the username was made from (35473, or 35473-2 for a second account).
-    const tries = [...new Set([u.username, u.username.replace(/-\d+$/, ''), ...(nosOf.get(u.username) || [])].map((x) => '@' + String(x).trim()))];
+    const base = u.username.replace(/-\d+$/, '');
+    const tries = [...new Set([u.username, base, u.username.toUpperCase(), base.toUpperCase(), ...(nosOf.get(u.username) || []),
+      ...(byName.get(u.username) || []), ...(byName.get(base) || [])].map((x) => '@' + String(x).trim()))];
     for (const p of tries) if (await bcrypt.compare(p, u.passwordHash)) { found.push(u.username); break; }
   }
   return found;

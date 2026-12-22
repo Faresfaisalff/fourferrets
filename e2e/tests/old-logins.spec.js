@@ -8,7 +8,7 @@ const db = require('../support/db');
 const BE = path.join(__dirname, '..', '..', 'backend');
 const need = (m) => require(path.join(BE, 'node_modules', m));
 const model = (name) => require(path.join(BE, 'models', name));
-const OLD = 'ZZTEST-E2E-OLD1', NEW = 'ZZTEST-E2E-OLD2';
+const OLD = 'ZZTEST-E2E-OLD1', NEW = 'ZZTEST-E2E-OLD2', LONE = 'ZZTEST-E2E-Old3'; // LONE: mixed case, not linked to its login
 const OLD_U = OLD.toLowerCase(), NEW_U = NEW.toLowerCase(), LONE_U = 'zztest-e2e-old3-2'; // LONE: no contract linked
 
 test.describe.configure({ mode: 'serial' });
@@ -23,12 +23,14 @@ test.beforeAll(async () => {
     await model('Contract').create({ contractNo: no, ref: 'ZZTEST', username: u, pax: 1, nights: 7, purchaseType: 'cash', purchasePrice: 100, contractDate: '2026-01-01', endOfContract: '2027-12-31', client: { name: 'ZZ E2E Old Login', phones: ['01000000007'] } });
   }
   await model('User').deleteOne({ username: LONE_U });
-  await model('User').create({ username: LONE_U, role: 'client', name: 'ZZ E2E Lone Login', passwordHash: await bcrypt.hash('@zztest-e2e-old3', 6), mustChangeLogin: true, fromContract: true });
+  await model('User').create({ username: LONE_U, role: 'client', name: 'ZZ E2E Lone Login', passwordHash: await bcrypt.hash('@' + LONE, 6), mustChangeLogin: true, fromContract: true });
+  await model('Contract').deleteOne({ contractNo: LONE });
+  await model('Contract').create({ contractNo: LONE, ref: 'ZZTEST', pax: 1, nights: 7, purchaseType: 'cash', purchasePrice: 100, contractDate: '2026-01-01', endOfContract: '2027-12-31', client: { name: 'ZZ E2E Lone Login' } });
 });
 test.afterAll(async () => {
   await db.connect();
   await model('User').deleteMany({ username: { $in: [OLD_U, NEW_U, LONE_U] } });
-  await model('Contract').deleteMany({ contractNo: { $in: [OLD, NEW] } });
+  await model('Contract').deleteMany({ contractNo: { $in: [OLD, NEW, LONE] } });
   await db.disconnect();
 });
 
@@ -36,7 +38,7 @@ test('the server finds only the logins on the old password, and new passwords en
   const { findGuessableLogins, resetGuessable } = require(path.join(BE, 'lib', 'clientLogin'));
   const found = await findGuessableLogins();
   expect(found).toContain(OLD_U);
-  expect(found).toContain(LONE_U);                                    // also an account with no contract linked
+  expect(found).toContain(LONE_U);                                    // also an account with no contract linked, its password from the number as written
   expect(found).not.toContain(NEW_U);                                 // a random starting password is left alone
   // New passwords for the fake ones only (never real accounts in this database).
   const out = await resetGuessable({ usernames: found.filter((u) => u.startsWith('zztest-e2e-')) });
@@ -45,7 +47,7 @@ test('the server finds only the logins on the old password, and new passwords en
   expect(row.contracts).toBe(OLD);
   expect(row.phone).toBe('01000000007');
   expect(row.password).toBeTruthy();
-  for (const [u, pw] of [[OLD_U, '@' + OLD], [LONE_U, '@zztest-e2e-old3']]) {
+  for (const [u, pw] of [[OLD_U, '@' + OLD], [LONE_U, '@' + LONE]]) {
     const user = await model('User').findOne({ username: u }).lean();
     expect(await need('bcryptjs').compare(pw, user.passwordHash)).toBe(false);
     expect(user.tokenVersion).toBe(1);                                // older logins end
