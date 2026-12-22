@@ -85,6 +85,18 @@ test('an older trip (before trips noted their booking) is matched once at start-
   expect((await T.findById(bookingTrip._id).lean()).linkPending).toBe(true);
   expect(ids(await myTrips(tokens.client))).not.toContain(String(bookingTrip._id));
   await T.updateOne({ _id: bookingTrip._id }, { $set: { reservationId: reservation._id, contractNo: db.CONTRACT }, $unset: { linkPending: 1 } });
+
+  // one booking, but the note names other travellers: hidden; a staff trip with the same place and dates takes no booking
+  const wrong = await T.create({ ...bookingTrip, _id: undefined, notes: 'Booked by our team for you. Travellers: ZZ Nobody.' });
+  const staffSame = await T.create({ username: db.CLIENT, destination: bookingTrip.destination, start: bookingTrip.start, end: bookingTrip.end, notes: 'ZZ added by staff' });
+  await T.updateMany({ _id: { $in: [wrong._id, staffSame._id] } }, { $unset: { reservationId: 1, contractNo: 1 } });
+  await T.updateOne({ _id: bookingTrip._id }, { $unset: { reservationId: 1 } });        // the booking is free to take
+  await require(path.join(BE, 'lib', 'bookingCore')).linkOldTrips();
+  expect((await T.findById(wrong._id).lean()).linkPending).toBe(true);
+  const st = await T.findById(staffSame._id).lean();
+  expect(st.contractNo).toBe(''); expect(st.reservationId).toBeUndefined();
+  await T.deleteMany({ _id: { $in: [wrong._id, staffSame._id] } });
+  await T.updateOne({ _id: bookingTrip._id }, { $set: { reservationId: reservation._id } });
 });
 
 test('staff without contract access see the client\'s trips without contract numbers', async () => {

@@ -348,6 +348,7 @@ function travellersInNote(notes) {
   const m = /Travellers: (.*)\.$/.exec(notes || '');
   return m ? m[1].split('; ').map((x) => x.replace(/ \(.*\)$/, '').replace(/ \[[^\]]*\]$/, '')) : null;
 }
+const BOOKING_NOTE = /^(Booked by you and approved\.|Booked by our team for you\.|Confirmed from a client website reservation\.)/; // the notes confirmReservation writes
 const sameNames = (a, b) => !!a && a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n');
 
 async function linkOldTrips() {
@@ -356,18 +357,20 @@ async function linkOldTrips() {
   for (const t of old) {
     const found = await Reservation.find({ username: t.username, destination: t.destination, start: t.start, end: t.end, status: 'confirmed', _id: { $nin: used } })
       .sort({ createdAt: 1 }).select('_id contractNo travelers');
-    let r = found[0], set;
-    if (found.length > 1) {
-      // several bookings with the same place and dates: the only one whose travellers are exactly those in the note
-      const exact = found.filter((x) => sameNames(travellersInNote(t.notes), (x.travelers || []).map((v) => v.name)));
-      r = exact.length === 1 ? exact[0] : null;
-      const nos = [...new Set(found.map((x) => x.contractNo || ''))];
+    let r = null, set;
+    if (!BOOKING_NOTE.test(t.notes || '')) set = { contractNo: '' };        // not written by a booking: added by staff, takes no booking
+    else {
+      // the bookings whose travellers are exactly those in the note (a note without travellers: any of them)
+      const names = travellersInNote(t.notes);
+      const exact = names ? found.filter((x) => sameNames(names, (x.travelers || []).map((v) => v.name))) : found;
+      const nos = [...new Set(exact.map((x) => x.contractNo || ''))];
+      if (exact.length === 1) r = exact[0];
       // unsure: all on one contract -> that contract; otherwise hidden (never shown to a possibly wrong account)
-      if (!r) set = nos.length === 1 ? { contractNo: nos[0] } : { contractNo: '', linkPending: true };
-      if (!r) console.warn('Trip ' + t._id + ': several bookings match; ' + (set.linkPending ? 'hidden until checked' : 'given their contract'));
+      else set = exact.length && nos.length === 1 ? { contractNo: nos[0] } : { contractNo: '', linkPending: true };
+      if (set) console.warn('Trip ' + t._id + ': no single booking matches; ' + (set.linkPending ? 'hidden until checked' : 'given its contract'));
     }
     if (r) used.push(r._id);
-    await Trip.updateOne({ _id: t._id, contractNo: { $exists: false } }, { $set: set || (r ? { reservationId: r._id, contractNo: r.contractNo || '' } : { contractNo: '' }) }, { timestamps: false });
+    await Trip.updateOne({ _id: t._id, contractNo: { $exists: false } }, { $set: set || { reservationId: r._id, contractNo: r.contractNo || '' } }, { timestamps: false });
   }
   return old.length;
 }
