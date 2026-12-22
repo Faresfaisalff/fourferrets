@@ -124,6 +124,7 @@ function checkSettings() {
   if (!process.env.CORS_ORIGIN || process.env.CORS_ORIGIN.includes('*')) {
     console.warn('Note: CORS_ORIGIN is not set to the site address. On the live server only this server’s own pages and the phone app can use the API.');
   }
+  if (/change[_-]?me/i.test(process.env.MONGODB_URI || '')) problems.push('MONGODB_URI still has the example password (CHANGE_ME). Put in the real database password.');
   if (secret.length < 32 || /change[_-]?me/i.test(secret)) problems.push('JWT_SECRET must be a long random value (32+ characters). Make one with: openssl rand -hex 48');
   if (adminPw && (/change[_-]?me/i.test(adminPw) || adminPw === 'FourFerrets#2026' || !require('./routes/auth').isStrongPassword(adminPw) || adminPw.length < 12)) {
     problems.push('BOOTSTRAP_ADMIN_PASSWORD must be a new strong password (12+ characters, upper and lower case, a number and a symbol).');

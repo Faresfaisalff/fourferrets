@@ -285,7 +285,8 @@ export function printLoginSlip(r, name) {
     <div class="box"><div class="row"><span>الموقع</span><span dir="ltr">${esc(location.origin)}</span></div>
     <div class="row"><span>اسم المستخدم</span><code dir="ltr">${esc(r.username)}</code></div>
     <div class="row"><span>كلمة المرور المؤقتة</span><code dir="ltr">${esc(r.password)}</code></div></div>
-    <p>عند أول دخول سيُطلب منك اختيار اسم مستخدم وكلمة مرور جديدين.</p>
-    <script>window.onload=function(){window.print()}<\/script></body></html>`);
+    <p>عند أول دخول سيُطلب منك اختيار اسم مستخدم وكلمة مرور جديدين.</p></body></html>`);
   w.document.close();
+  // Printed from here, not by a script inside the slip: the site's rules don't let in-page scripts run.
+  if (w.document.readyState === 'complete') w.print(); else w.addEventListener('load', () => w.print(), { once: true });
 }

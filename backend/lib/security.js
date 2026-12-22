@@ -37,7 +37,7 @@ function csrfOk(req) {
 /* ---------------- security headers ---------------- */
 
 // What the website page may load: only this site, plus Google Fonts. Same as deploy/nginx-headers.inc.
-const PAGE_CSP = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+const PAGE_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
   "font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; " +
   "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
@@ -106,4 +106,4 @@ function noOperatorKeys(req, res, next) {
   next();
 }
 
-module.exports = { COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys };
+module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys };
