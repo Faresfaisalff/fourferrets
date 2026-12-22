@@ -152,6 +152,7 @@ Promise.resolve()
   .then(() => Contract.ensureIndexesUpToDate())
   .then(() => require('./models/CollectionSheet').ensureIndexesUpToDate())
   .then(() => require('./lib/bookingCore').syncBookingData())
+  .then(() => require('./lib/bookingCore').linkOldTrips()) // older My Trips entries get their contract (once)
   .then(() => require('./routes/staff').migrateOldRoles())
   .then(() => require('./lib/guideSeed').seedGuideIfEmpty())
   // DEMO_SEED=1: fill an empty DEMO database with made-up examples (never a database without "demo" in its name).

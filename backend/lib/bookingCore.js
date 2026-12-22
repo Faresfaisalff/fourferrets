@@ -264,7 +264,9 @@ async function confirmReservation(reservation) {
       ? (reservation.createdBy === reservation.username ? 'Booked by you and approved.' : 'Booked by our team for you.') + travelersText
       : 'Confirmed from a client website reservation.',
     start: reservation.start,
-    end: reservation.end
+    end: reservation.end,
+    reservationId: reservation._id,
+    contractNo: reservation.contractNo || ''
   }).catch(async (err) => {
     await Reservation.updateOne({ _id: reservation._id, status: 'confirmed' }, { $set: { status: 'pending' } });
     throw err;
@@ -296,7 +298,8 @@ async function cancelBooking(reservation, byUsername, reason, { onlyPending = fa
     await Contract.updateOne({ contractNo: reservation.contractNo }, { $inc: { websiteNights: -reservation.nightsCharged } });
   }
   if (before.status === 'confirmed' && reservation.username) {
-    await Trip.deleteOne({ username: reservation.username, destination: reservation.destination, start: reservation.start, end: reservation.end });
+    // this booking's trip (older trips got their booking noted at start-up, linkOldTrips)
+    await Trip.deleteMany({ reservationId: reservation._id });
   }
   reservation.status = 'rejected';
   reservation.activeKey = undefined;
@@ -336,4 +339,20 @@ async function syncBookingData() {
   for (const [no, n] of want) await Contract.updateOne({ contractNo: no, websiteNights: { $ne: n } }, { $set: { websiteNights: n } });
 }
 
-module.exports = { NO_CONTRACT_MAX, GIFT_EXTRAS, clientNameOf, cleanTravelers, maxTravelersFor, cleanHotelNames, nightsForRooms, roomsIn, bookOnContract, confirmReservation, cancelBooking, syncBookingData };
+/**
+ * Older trips (made before trips noted their booking): find their confirmed booking once, by the same account,
+ * place and dates, and note its booking and contract. A trip with no such booking was added by staff: noted as none.
+ */
+async function linkOldTrips() {
+  const old = await Trip.find({ contractNo: { $exists: false } }).select('username destination start end').sort({ createdAt: 1 }).lean();
+  const used = await Trip.distinct('reservationId', { reservationId: { $exists: true } }); // one booking, one trip
+  for (const t of old) {
+    const r = await Reservation.findOne({ username: t.username, destination: t.destination, start: t.start, end: t.end, status: 'confirmed', _id: { $nin: used } })
+      .sort({ createdAt: 1 }).select('_id contractNo').lean();
+    if (r) used.push(r._id);
+    await Trip.updateOne({ _id: t._id, contractNo: { $exists: false } }, { $set: r ? { reservationId: r._id, contractNo: r.contractNo || '' } : { contractNo: '' } }, { timestamps: false });
+  }
+  return old.length;
+}
+
+module.exports = { linkOldTrips, NO_CONTRACT_MAX, GIFT_EXTRAS, clientNameOf, cleanTravelers, maxTravelersFor, cleanHotelNames, nightsForRooms, roomsIn, bookOnContract, confirmReservation, cancelBooking, syncBookingData };

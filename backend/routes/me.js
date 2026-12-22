@@ -242,7 +242,7 @@ router.get('/contract', requireRole('client'), wrap(async (req, res) => {
 
 // GET /api/me/trips - clients only
 router.get('/trips', requireRole('client'), wrap(async (req, res) => {
-  const trips = await Trip.find({ username: req.user.username }).sort({ start: 1 });
+  const trips = await Trip.visibleTo(req.user.username); // a contract's trips only while it is linked to this account
   res.json(trips);
 }));
 

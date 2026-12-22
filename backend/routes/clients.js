@@ -67,7 +67,7 @@ router.get('/:username', wrap(async (req, res) => {
   // Contracts are Admin / Customer Service only, so Managers get the client and trips without them.
   const perms = await contractPermsFor(req.user);
   if (!perms.link) {
-    const trips = await Trip.find({ username }).sort({ start: 1 });
+    const trips = await Trip.visibleTo(username);
     return res.json({ user, trips });
   }
 
@@ -75,7 +75,7 @@ router.get('/:username', wrap(async (req, res) => {
   const [linked, suggested, trips] = await Promise.all([
     Contract.find({ username }).sort({ contractDate: -1 }).lean(),
     phone ? Contract.find({ $or: [{ 'client.phones': phone }, ...(Contract.fingerprintOf(phone, 'digits') ? [{ 'client.phonesFp': Contract.fingerprintOf(phone, 'digits') }] : [])], username: { $in: [null, ''] } }).lean() : [],
-    Trip.find({ username }).sort({ start: 1 })
+    Trip.visibleTo(username)
   ]);
 
   res.json({
@@ -138,7 +138,7 @@ router.post('/:username/trips', wrap(async (req, res) => {
     return res.status(400).json({ error: 'Enter the start and end dates (the end on or after the start).' });
   }
 
-  const trip = await Trip.create({ username, destination, notes, start, end });
+  const trip = await Trip.create({ username, destination, notes, start, end, contractNo: '' }); // added by staff: no contract
   notify({ username }, 'tripAdded', { id: trip._id, destination, start });
   res.status(201).json(trip);
 }));
@@ -146,7 +146,9 @@ router.post('/:username/trips', wrap(async (req, res) => {
 // DELETE /api/clients/:username/trips/:tripId
 router.delete('/:username/trips/:tripId', wrap(async (req, res) => {
   const username = req.params.username.toLowerCase();
-  await Trip.deleteOne({ _id: req.params.tripId, username });
+  // any trip this client's page shows (also one of a contract linked to them since it was booked)
+  if (!require('mongoose').isValidObjectId(req.params.tripId)) return res.status(404).json({ error: 'Trip not found.' });
+  await Trip.deleteOne({ _id: req.params.tripId, ...(await Trip.visibleFilter(username)) });
   res.json({ success: true });
 }));
 

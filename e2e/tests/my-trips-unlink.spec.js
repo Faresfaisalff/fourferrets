@@ -1,0 +1,92 @@
+// "My Trips" follows the contract: a trip from a booking is seen only by the account its contract is linked to NOW
+// (not one it was unlinked from); trips staff added to an account stay with it. Fake data only: the seeded
+// ZZTEST contract, client and trip, plus zz_e2e_p7other; the contract is linked back to the test client after.
+const path = require('path');
+const { test, expect } = require('@playwright/test');
+const db = require('../support/db');
+const { run } = require('../support/login');
+
+const BE = path.join(__dirname, '..', '..', 'backend');
+const need = (m) => require(path.join(BE, 'node_modules', m));
+const model = (name) => require(path.join(BE, 'models', name));
+const API = 'http://localhost:5000/api';
+const OTHER = 'zz_e2e_p7other';
+const PW = 'Zz!e2e-' + Math.random().toString(36).slice(2, 10) + 'A1';
+const login = async (username, password) => (await (await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) })).json()).token;
+const myTrips = async (token) => (await (await fetch(API + '/me/trips', { headers: { Authorization: 'Bearer ' + token } })).json());
+const ids = (list) => list.map((t) => String(t._id));
+
+test.describe.configure({ mode: 'serial' });
+test.setTimeout(90000);
+let tokens = {}, bookingTrip, manualTrip, reservation;
+test.beforeAll(async () => {
+  await db.connect();
+  await db.resetBookings();
+  await model('Trip').deleteMany({ username: { $in: [db.CLIENT, OTHER] } });
+  await model('User').deleteOne({ username: OTHER });
+  await model('User').create({ username: OTHER, role: 'client', name: 'ZZ E2E Other Client', passwordHash: await need('bcryptjs').hash(PW, 10), fromContract: true });
+  await db.makeBooking(run().tripId);
+  reservation = await model('Reservation').findOne({ contractNo: db.CONTRACT });
+  expect(await require(path.join(BE, 'lib', 'bookingCore')).confirmReservation(reservation)).toBe(true);
+  bookingTrip = await model('Trip').findOne({ reservationId: reservation._id }).lean();
+  manualTrip = await model('Trip').create({ username: db.CLIENT, destination: 'ZZ staff-added trip', start: '2027-03-01', end: '2027-03-05', contractNo: '' });
+  tokens = { client: await login(db.CLIENT, run().passwords[db.CLIENT]), other: await login(OTHER, PW) };
+});
+test.afterAll(async () => {
+  await db.connect();
+  await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { username: db.CLIENT } });
+  await model('Trip').deleteMany({ username: { $in: [db.CLIENT, OTHER] } });
+  await db.resetBookings();
+  await model('User').deleteOne({ username: OTHER });
+  await db.disconnect();
+});
+
+test('a confirmed booking\'s trip notes its booking and contract', () => {
+  expect(bookingTrip).toBeTruthy();
+  expect(bookingTrip.contractNo).toBe(db.CONTRACT);
+  expect(bookingTrip.username).toBe(db.CLIENT);
+});
+
+test('unlinked: the old account no longer sees the contract\'s trip, keeps its own; the new account sees it', async () => {
+  expect(ids(await myTrips(tokens.client))).toEqual(expect.arrayContaining([String(bookingTrip._id), String(manualTrip._id)]));
+  expect(ids(await myTrips(tokens.other))).not.toContain(String(bookingTrip._id));
+
+  await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $unset: { username: 1 } });   // unlinked
+  const after = ids(await myTrips(tokens.client));
+  expect(after).not.toContain(String(bookingTrip._id));                                          // the travellers' names go with it
+  expect(after).toContain(String(manualTrip._id));                                               // added by staff: stays
+
+  await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { username: OTHER } });  // linked to the right person
+  expect(ids(await myTrips(tokens.other))).toContain(String(bookingTrip._id));
+  expect(ids(await myTrips(tokens.client))).not.toContain(String(bookingTrip._id));
+  await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { username: db.CLIENT } });
+});
+
+test('an older trip (before trips noted their booking) is matched once at start-up', async () => {
+  const T = model('Trip');
+  await T.updateOne({ _id: bookingTrip._id }, { $unset: { reservationId: 1, contractNo: 1 } });
+  await T.updateOne({ _id: manualTrip._id }, { $unset: { contractNo: 1 } });
+  await require(path.join(BE, 'lib', 'bookingCore')).linkOldTrips();
+  const b = await T.findById(bookingTrip._id).lean(), m = await T.findById(manualTrip._id).lean();
+  expect(String(b.reservationId)).toBe(String(reservation._id));
+  expect(b.contractNo).toBe(db.CONTRACT);
+  expect(m.contractNo).toBe('');                                                                 // no booking: noted as none
+});
+
+test('staff delete a trip only from the page of the client who sees it', async () => {
+  const cs = await login(db.CS, run().passwords[db.CS]);
+  const del = (client, id) => fetch(`${API}/clients/${client}/trips/${id}`, { method: 'DELETE', headers: { Authorization: 'Bearer ' + cs } });
+  const spare = await model('Trip').create({ username: db.CLIENT, destination: 'ZZ spare trip', start: '2027-04-01', end: '2027-04-03', contractNo: '' });
+  expect((await del(OTHER, spare._id)).status).toBe(200);
+  expect(await model('Trip').exists({ _id: spare._id })).toBeTruthy();       // under another client's page: nothing happens
+  expect((await del(db.CLIENT, spare._id)).status).toBe(200);
+  expect(await model('Trip').exists({ _id: spare._id })).toBeFalsy();
+});
+
+test('cancelling the booking removes exactly its trip', async () => {
+  const { cancelBooking } = require(path.join(BE, 'lib', 'bookingCore'));
+  const r = await model('Reservation').findById(reservation._id);
+  expect(await cancelBooking(r, 'e2e', 'test')).toBe(true);
+  expect(await model('Trip').exists({ _id: bookingTrip._id })).toBeFalsy();
+  expect(await model('Trip').exists({ _id: manualTrip._id })).toBeTruthy();
+});
