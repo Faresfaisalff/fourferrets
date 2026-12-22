@@ -40,6 +40,8 @@ export async function mount(el, { params, query }) {
   wireMain();
   if (canReadPart('team')) loadCollectors().then(() => { if (s && s.alive) drawCollectorBits(); });
   loadLists();
+  // Unused client logins still on the old guessable password: the Admin gets a notice with a one-click fix.
+  if (isAdmin()) api('/contracts/logins/guessable').then((r) => { if (s && s.alive) { s.oldLogins = r.count; drawOldLogins(); } }).catch(() => {});
   await load();
   if (params.no) openWindow(params.no, null, { pay: query.pay });
   const onLang = () => { frame(false); drawRows(); if (dlg.open) openWindow(dlg.no, dlg.matches, { redraw: true }); };
@@ -66,6 +68,13 @@ export function update({ params, query = {} }) {
 function openWindow(no, matches, opts = {}) {
   dlg.no = no; dlg.matches = matches || null;
   openContractWindow(dlg, no, { matches: dlg.matches, query: s.q.q, ...opts });
+}
+
+function drawOldLogins() {
+  const box = $('[data-old-logins]', main);
+  if (!box) return;
+  render(box, s.oldLogins > 0 ? html`<div class="cw-alert is-gold" role="status">${icon('alert')} <span>${tr('bl.old').replace('{n}', num(s.oldLogins))}</span>
+    <button type="button" class="btn btn--primary" data-old-logins-go>${tr('bl.oldBtn')}</button></div>` : '');
 }
 
 /* ---------- loading ---------- */
@@ -108,6 +117,7 @@ function frame(first) {
       <div class="sx-head-actions">${actions}
         ${tools.length ? html`<div class="sx-more"><button type="button" class="btn btn--line" data-tools aria-expanded="false" aria-haspopup="true">${tr('sx.ct.tools')} ${icon('chevron', { cls: 'sx-down' })}</button>
           <div class="sx-more-menu" data-tools-menu hidden>${tools}</div></div>` : ''}</div></header>
+    ${isAdmin() ? html`<div data-old-logins></div>` : ''}
     <div class="sx-toolbar" data-enter>
       <div class="sx-search" role="search">
         <div class="sx-seg" role="group" aria-label="${tr('sx.ct.searchIn')}" data-fields></div>
@@ -125,6 +135,7 @@ function frame(first) {
   drawFields();
   drawFilters();
   drawCollectorBits();
+  drawOldLogins();
   if (first) enterSection(main);
   wireSearch();
 }
@@ -298,6 +309,7 @@ function wireMain() {
     if (t.closest('[data-new]')) { (await import('./contract-forms.js')).openContractForm(null, { offices: s.offices, onSaved: (no) => { s.q = { ...s.q, q: '', status: '', office: '', purchaseType: '', umrahStatus: '', overdue: false, page: 1 }; frame(false); load(); location.hash = '#/contracts/' + encodeURIComponent(no); } }); return; }
     if (t.closest('[data-import]')) { if (menu) menu.hidden = true; (await import('./contract-tools.js')).openImport(() => load()); return; }
     if (t.closest('[data-export]')) { if (menu) menu.hidden = true; busy(t.closest('[data-export]'), () => import('./contract-tools.js').then((m) => m.exportContracts())).catch((x) => toast(errorText(x), 'error')); return; }
+    if (t.closest('[data-old-logins-go]')) { (await import('./contract-tools.js')).openBulkLogins({ guessable: true, onDone: () => { s.oldLogins = 0; drawOldLogins(); } }); return; }
     if (t.closest('[data-logins]')) { if (menu) menu.hidden = true; (await import('./contract-tools.js')).openBulkLogins(); return; }
     // collector bar
     if (t.closest('[data-sel-all]')) {

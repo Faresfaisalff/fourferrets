@@ -77,21 +77,24 @@ function report(r, preview) {
 }
 
 /* ---------- client logins for everyone (Admin) ---------- */
-export function openBulkLogins() {
+// guessable: only new passwords for unused logins still on the old "@ + contract number" password.
+export function openBulkLogins({ guessable = false, onDone } = {}) {
   let running = false;
-  const d = openDialog({ title: tr('bl.title'), body: html`<div class="ct-bulk">
-    <p class="hint">${tr('bl.hint')}</p><ul><li>${tr('bl.p1')}</li><li>${tr('bl.p2')}</li><li>${tr('bl.p3')}</li></ul>
-    <label class="sx-check"><input type="checkbox" data-reset> ${tr('bl.reset')}</label>
+  const title = tr(guessable ? 'bl.oldTitle' : 'bl.title'), startText = tr(guessable ? 'bl.oldStart' : 'bl.start');
+  const d = openDialog({ title, body: html`<div class="ct-bulk">
+    ${guessable ? html`<p class="hint">${tr('bl.oldHint')}</p>`
+      : html`<p class="hint">${tr('bl.hint')}</p><ul><li>${tr('bl.p1')}</li><li>${tr('bl.p2')}</li><li>${tr('bl.p3')}</li></ul>
+    <label class="sx-check"><input type="checkbox" data-reset> ${tr('bl.reset')}</label>`}
     <div class="cw-alert is-gold">${icon('alert')} ${tr('bl.warn')}</div>
-    <div class="sx-actions"><button type="button" class="btn btn--line" data-dlg-close>${tr('ct.cancelEdit')}</button><button type="button" class="btn btn--primary" data-start>${tr('bl.start')}</button></div>
+    <div class="sx-actions"><button type="button" class="btn btn--line" data-dlg-close>${tr('ct.cancelEdit')}</button><button type="button" class="btn btn--primary" data-start>${startText}</button></div>
     <div data-progress aria-live="polite"></div></div>`,
-  beforeClose: () => !running || confirmBox({ title: tr('bl.title'), text: tr('sx.ct.bulkRunning'), ok: tr('sx.ok') }) });
+  beforeClose: () => !running || confirmBox({ title, text: tr('sx.ct.bulkRunning'), ok: tr('sx.ok') }) });
   const box = $('[data-progress]', d.el), start = $('[data-start]', d.el);
   start.addEventListener('click', async () => {
-    if (!(await confirmBox({ title: tr('bl.title'), text: tr('bl.confirm'), ok: tr('bl.start') }))) return;
+    if (!(await confirmBox({ title, text: tr(guessable ? 'bl.oldConfirm' : 'bl.confirm'), ok: startText }))) return;
     start.disabled = true;
     let job;
-    try { job = await api('/contracts/logins/bulk', { method: 'POST', body: { resetUnused: $('[data-reset]', d.el).checked } }); }
+    try { job = await api('/contracts/logins/bulk', { method: 'POST', body: guessable ? { guessable: true } : { resetUnused: $('[data-reset]', d.el).checked } }); }
     catch (x) { render(box, html`<p class="form-msg is-error" role="alert">${errorText(x)}</p>`); start.disabled = false; return; }
     running = true;
     const tick = async () => {
@@ -102,6 +105,7 @@ export function openBulkLogins() {
       if (!s.finished) { render(box, html`<p>${tr('bl.working')} ${num(s.done)} / ${s.total ? num(s.total) : '…'}</p><span class="sx-bar"><i style="width:${pct}%"></i></span>`); setTimeout(tick, 1000); return; }
       running = false;
       if (s.error) { render(box, html`<p class="form-msg is-error">${s.error}</p>`); return; }
+      if (onDone) onDone();
       render(box, html`<div class="cw-alert is-green">${icon('check')} <b>${tr('bl.done').replace('{a}', num(s.accounts)).replace('{n}', num(s.created)).replace('{r}', num(s.reset))}</b></div>
         <div class="sx-actions is-start"><button type="button" class="btn btn--primary" data-file>${tr('bl.download')}</button></div><p class="hint">${tr('bl.keep')}</p>`);
       enterItems(box.children);

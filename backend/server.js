@@ -163,6 +163,8 @@ Promise.resolve()
     require('./lib/backup').startAutoBackups();
     require('./lib/tripUpdates').startTripUpdates();
     require('./lib/paperRetention').startPaperRetention(); // old passports and photos are deleted after 30 days
+    // unused client logins still on the old guessable password, for the Admin's notice on the Contracts page
+    require('./lib/clientLogin').checkGuessable().catch((e) => console.error('Old logins check:', e.message));
   })
   .catch((err) => {
     console.error('Failed to start server:', err);

@@ -1194,7 +1194,11 @@ Object.assign(STRINGS.en, {
   'bl.warn': 'The Excel file holds every client\u2019s temporary password. Keep it safe, and delete it after sending. It can be downloaded for one hour only.',
   'bl.start': 'Create logins and download Excel', 'bl.confirm': 'Create logins for all clients now?',
   'bl.working': 'Creating logins…', 'bl.done': 'Done: {a} clients in the list, {n} new logins, {r} new passwords',
-  'bl.download': 'Download the Excel again', 'bl.keep': 'If the download did not start, click the button. The file is kept for one hour.'
+  'bl.download': 'Download the Excel again', 'bl.keep': 'If the download did not start, click the button. The file is kept for one hour.',
+  'bl.old': '{n} client logins were never used and still have the old starting password (@ + the contract number). Anyone who knows the contract number could log in to them.',
+  'bl.oldBtn': 'Give them new passwords', 'bl.oldTitle': 'New passwords for old starting logins',
+  'bl.oldHint': 'Gives a new random temporary password to every login that was never used and still has the old password, and downloads an Excel list to send to those clients. Logins already in use are not touched.',
+  'bl.oldConfirm': 'Give these logins new passwords now? The old passwords stop working at once.', 'bl.oldStart': 'Make new passwords and download Excel'
 });
 Object.assign(STRINGS.ar, {
   'bl.btn': 'حسابات العملاء', 'bl.title': 'حسابات دخول لكل العملاء',
@@ -1206,7 +1210,11 @@ Object.assign(STRINGS.ar, {
   'bl.warn': 'ملف Excel يحتوي على كلمات المرور المؤقتة لكل العملاء. احفظه بأمان واحذفه بعد الإرسال. يمكن تحميله لمدة ساعة فقط.',
   'bl.start': 'إنشاء الحسابات وتحميل Excel', 'bl.confirm': 'إنشاء حسابات دخول لكل العملاء الآن؟',
   'bl.working': 'جارٍ إنشاء الحسابات…', 'bl.done': 'تم: {a} عميل في الملف، {n} حساب جديد، {r} كلمة مرور جديدة',
-  'bl.download': 'تحميل ملف Excel مرة أخرى', 'bl.keep': 'إذا لم يبدأ التحميل اضغط الزر. الملف متاح لمدة ساعة.'
+  'bl.download': 'تحميل ملف Excel مرة أخرى', 'bl.keep': 'إذا لم يبدأ التحميل اضغط الزر. الملف متاح لمدة ساعة.',
+  'bl.old': '{n} من حسابات العملاء لم تُستخدم بعد وما زالت بكلمة المرور القديمة (@ + رقم العقد). أي شخص يعرف رقم العقد يمكنه الدخول إليها.',
+  'bl.oldBtn': 'إعطاؤها كلمات مرور جديدة', 'bl.oldTitle': 'كلمات مرور جديدة لحسابات الدخول القديمة',
+  'bl.oldHint': 'يعطي كلمة مرور مؤقتة عشوائية جديدة لكل حساب لم يُستخدم وما زال بكلمة المرور القديمة، ويحمّل ملف Excel لإرساله لهؤلاء العملاء. الحسابات المستخدمة لا تتغير.',
+  'bl.oldConfirm': 'إعطاء هذه الحسابات كلمات مرور جديدة الآن؟ تتوقف كلمات المرور القديمة فورًا.', 'bl.oldStart': 'إنشاء كلمات المرور وتحميل Excel'
 });
 
 

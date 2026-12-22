@@ -223,4 +223,35 @@ function bulkExcel(rows) {
   return XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
 }
 
-module.exports = { USERNAME_RE, tempPassword, startPassword, createLogin, resetLogin, renameClient, bulkCreate, bulkExcel };
+/**
+ * Logins never used that still have the OLD starting password ("@" + the contract number, given before
+ * 2026-12-15): anyone who knows the contract number could log in. Returns the contract numbers linked to them.
+ * Slow on purpose (passwords are checked the slow, safe way), so it runs in the background.
+ */
+async function findGuessableLogins() {
+  const users = await User.find({ role: 'client', mustChangeLogin: true }).select('username passwordHash').lean();
+  const contracts = await Contract.find({ username: { $in: users.map((u) => u.username) } }).select('contractNo username').lean();
+  const nosOf = new Map();
+  contracts.forEach((c) => nosOf.set(c.username, [...(nosOf.get(c.username) || []), String(c.contractNo)]));
+  const found = [];
+  for (const u of users) {
+    // shortcut: an unused login with no linked contract is skipped (the list can't reach it); give it a new password on its contract if one is linked later.
+    const nos = nosOf.get(u.username);
+    if (!nos || !u.passwordHash) continue;
+    // The old password came from the contract the username was made from (35473, or 35473-2 for a second account).
+    const tries = [...new Set([u.username, u.username.replace(/-\d+$/, ''), ...nos].map((x) => '@' + String(x).trim()))];
+    for (const p of tries) if (await bcrypt.compare(p, u.passwordHash)) { found.push(nos[0]); break; }
+  }
+  return found;
+}
+// The last check, for the Admin's notice: { checking, contractNos, at }.
+const guessable = { checking: false, contractNos: [], at: 0 };
+async function checkGuessable() {
+  if (guessable.checking) return guessable;
+  guessable.checking = true;
+  try { guessable.contractNos = await findGuessableLogins(); guessable.at = Date.now(); }
+  finally { guessable.checking = false; }
+  return guessable;
+}
+
+module.exports = { USERNAME_RE, tempPassword, startPassword, createLogin, resetLogin, renameClient, bulkCreate, bulkExcel, findGuessableLogins, checkGuessable, guessable };
