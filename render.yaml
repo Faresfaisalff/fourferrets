@@ -22,6 +22,8 @@ services:
         value: "1"
       - key: DEMO_SEED
         value: "1"
+      - key: DEMO_PASSWORD   # the demo logins' password (12+ characters), typed in the Render dashboard
+        sync: false
       - key: BACKUP_EVERY_HOURS
         value: "100000"
       - key: JWT_SECRET

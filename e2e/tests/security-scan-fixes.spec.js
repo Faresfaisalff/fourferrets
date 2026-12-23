@@ -11,8 +11,9 @@ const need = (m) => require(path.join(BE, 'node_modules', m));
 const model = (name) => require(path.join(BE, 'models', name));
 const API = 'http://localhost:5000/api';
 const STAFF = 'zz_e2e_sfstaff', PAYDEL = 'zz_e2e_sfpaydel', CA = 'zz_e2e_sfclienta', CB = 'zz_e2e_sfclientb', CC = 'zz_e2e_sfclientc';
-const MINE = [STAFF, PAYDEL, CA, CB, CC];
-const CLIENTS = [CA, CB, CC];
+const SALES = 'zz_e2e_sfsales', LOCKME = 'zz_e2e_sflock';
+const MINE = [STAFF, PAYDEL, CA, CB, CC, SALES, LOCKME];
+const CLIENTS = [CA, CB, CC, LOCKME];
 const PW = 'Zz!e2e-' + Math.random().toString(36).slice(2, 10) + 'A1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA');
@@ -36,6 +37,8 @@ test.beforeAll(async () => {
   // reports + trips, every section but the client one
   await db.setAccess(STAFF, { read: true, reports: true, reserve: true, bookings: true, sections: ['contract', 'payments', 'nights', 'team', 'notes', 'account', 'idNumber'] });
   await db.setAccess(PAYDEL, { read: true, deletePayments: true, bookings: true, sections: ['payments'] });
+  await db.setAccess(SALES, { add: true, edit: 'own', sections: ['client', 'contract', 'payments', 'team'] }); // no installments / collector power
+  await model('Contract').deleteMany({ contractNo: 'ZZTEST-SF-1' });
   await model('HajjSeason').deleteMany({ year: 'ZZTEST' });
   season = await model('HajjSeason').create({ title: { en: 'ZZTEST season', ar: 'ZZTEST season' }, year: 'ZZTEST', active: true,
     lottery: { enabled: true, opensAt: day(-1), closesAt: day(30), fee: 0 }, direct: { enabled: false },
@@ -49,6 +52,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await db.connect();
   if (season) { await model('HajjApplication').deleteMany({ seasonId: season._id }); await model('HajjSeason').deleteOne({ _id: season._id }); }
+  await model('Contract').deleteMany({ contractNo: 'ZZTEST-SF-1' });
   await db.resetBookings();
   await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { username: db.CLIENT } });
   await model('AuditLog').deleteMany({ by: { $in: MINE } });
@@ -127,4 +131,45 @@ test('F17 a client is told at most 3 times that an ID number is on someone else\
   expect(after.status).toBe(409);
   expect(after.body.field).toBeUndefined();
   expect(await model('AuditLog').countDocuments({ action: 'hajj.idElsewhere', by: CC })).toBe(3);
+});
+
+test('F6 many wrong logins sent at once still lock after 5', async () => {
+  const outs = await Promise.all(Array.from({ length: 12 }, () => call('POST', '/auth/login', null, { username: LOCKME, password: 'Wrong!pass9A' })));
+  expect(outs.filter((o) => o.status === 401).length).toBe(5);
+  expect(outs.filter((o) => o.status === 429).length).toBe(7);
+  expect((await call('POST', '/auth/login', null, { username: LOCKME, password: PW })).status).toBe(429); // locked, even with the right one
+});
+
+test('F2 an over-long username is refused and the counters stay small', async () => {
+  const r = await call('POST', '/auth/login', null, { username: 'z'.repeat(5000), password: 'x' });
+  expect(r.status).toBe(401);
+  const { keepSmall } = require(path.join(BE, 'lib', 'security'));
+  const m = keepSmall(new Map(), () => false, 3);
+  for (let i = 0; i < 10; i++) m.set('k' + i, i);
+  expect(m.size).toBe(3);
+  expect([...m.keys()]).toEqual(['k7', 'k8', 'k9']);
+});
+
+test('F3 link-contract tries sent at once: at most 5 are checked', async () => {
+  const outs = await Promise.all(Array.from({ length: 12 }, (_, i) => call('POST', '/me/link-contract', t[CB], { contractNo: 'ZZTEST-NOPE-' + i, ownerName: 'ZZ Nobody Here', phone: '01000000009' })));
+  expect(outs.filter((o) => o.status === 400).length).toBe(5);
+  expect(outs.filter((o) => o.status === 429).length).toBe(7);
+});
+
+test('F4 full edit keeps money and collector for staff without those powers, and is logged', async () => {
+  const form = { contractNo: 'ZZTEST-SF-1', contractDate: day(-30), yearsOfContract: 3, nights: 30, purchaseType: 'cash', purchasePrice: 1000,
+    depositCollected: 0, office: 'Nasr City', client: { name: 'ZZ E2E Full Edit', phones: ['01000000007'] } };
+  const made = await call('POST', '/contracts', t[SALES], form);
+  expect(made.status).toBe(201);
+  const before = await model('Contract').findOne({ contractNo: 'ZZTEST-SF-1' }).lean();
+  const edit = await call('PUT', '/contracts/ZZTEST-SF-1/full', t[SALES], { ...form, depositCollected: 1000, nightsUsed: 0, team: { collector: 'zz-anyone' }, endOfContract: day(5000), office: 'Heliopolis' });
+  expect(edit.status).toBe(200);
+  const after = await model('Contract').findOne({ contractNo: 'ZZTEST-SF-1' }).lean();
+  expect(after.depositCollected || 0).toBe(before.depositCollected || 0);     // no installments power: kept
+  expect((after.team && after.team.collector) || '').toBe((before.team && before.team.collector) || '');
+  expect(after.endOfContract).toBe(before.endOfContract);                   // own-contract editor can't extend it
+  expect(after.office).toBe('Heliopolis');                                  // an ordinary field still changes
+  await wait(500);
+  const log = await model('AuditLog').findOne({ action: 'contract.edit', by: SALES, target: 'ZZTEST-SF-1' }).lean();
+  expect(log && log.detail).toContain('office');
 });

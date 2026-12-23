@@ -62,10 +62,21 @@ function securityHeaders(req, res, next) {
 // While developing on this computer, requests from the computer itself aren't limited (tests).
 const isLocal = (ip) => !isProd() && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(String(ip || ''));
 
+/**
+ * Keep an in-memory counter small, whatever names or addresses strangers send: every 10 minutes the entries
+ * `isOld` says are done are dropped, and it never holds more than `max` (the oldest go first).
+ * shortcut: per server process; use a shared store (Redis) if the site ever runs on several servers.
+ */
+function keepSmall(map, isOld, max = 100000) {
+  setInterval(() => { for (const [k, v] of map) if (isOld(v)) map.delete(k); }, 10 * 60 * 1000).unref();
+  const set = map.set.bind(map);
+  map.set = (k, v) => { if (!map.has(k) && map.size >= max) map.delete(map.keys().next().value); return set(k, v); };
+  return map;
+}
+
 /** At most `max` requests per `windowMs` from one address; then "429 try again later". */
 function rateLimit({ windowMs, max, message }) {
-  const hits = new Map(); // ip → { n, reset }
-  setInterval(() => { const now = Date.now(); for (const [k, v] of hits) if (v.reset < now) hits.delete(k); }, windowMs).unref();
+  const hits = keepSmall(new Map(), (v) => v.reset < Date.now()); // ip → { n, reset }
   return (req, res, next) => {
     if (isLocal(req.ip)) return next();
     const now = Date.now();
@@ -106,4 +117,4 @@ function noOperatorKeys(req, res, next) {
   next();
 }
 
-module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys };
+module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys, keepSmall };

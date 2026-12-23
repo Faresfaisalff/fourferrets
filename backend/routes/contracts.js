@@ -452,12 +452,25 @@ router.put('/:contractNo/full', wrap(async (req, res) => {
   }
   // The contract number can't change; keep the original owner as the default account owner.
   const body = { ...(req.body || {}), contractNo: existing.contractNo };
-  // "Nights & trips" is no longer on the form: keep what the contract already has.
-  ['nightsUsed', 'reservedNights', 'umrahStatus', 'umrahFees', 'hajj'].forEach((k) => {
-    if (body[k] === undefined && existing[k] !== undefined) body[k] = existing[k];
-  });
+  // "Nights & trips" is no longer on the form: always keep what the contract already has.
+  ['nightsUsed', 'reservedNights', 'umrahStatus', 'umrahFees', 'hajj'].forEach((k) => { body[k] = existing[k]; });
   const { doc, errors } = buildManualContract(body, existing.createdBy || req.user.username);
   if (errors) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
+  // The same powers as the quick edit: money received, the collector and cancelling stay as they are for
+  // someone without that power (the form always sends every field, so this keeps, never refuses).
+  const keep = (p) => {
+    const v = pathValue(existing, p), [a, b] = p.split('.');
+    if (b) doc[a] = { ...(doc[a] || {}), [b]: v }; else doc[a] = v;
+  };
+  Object.keys(EDIT_POWER).forEach((p) => { if (!req.perms.admin && !req.perms[EDIT_POWER[p]]) keep(p); });
+  // Someone editing only their own contracts can't move its end later (that is a paid extension).
+  const editAll = req.perms.admin || req.perms.edit === 'all';
+  if (!editAll && existing.endOfContract && doc.endOfContract && doc.endOfContract > existing.endOfContract) doc.endOfContract = existing.endOfContract;
+  const newCollector = doc.team && doc.team.collector;
+  if (newCollector && newCollector !== pathValue(existing, 'team.collector')) {
+    const ok = await validCollector(newCollector);
+    if (ok.error) return res.status(400).json({ error: ok.error, field: 'team.collector' });
+  }
 
   // Replace what the form manages; keep the link, who added it, status flags and sheet-only fields.
   const KEEP = new Set(['contractNo', 'source', 'createdBy', 'isActive']);
@@ -470,6 +483,11 @@ router.put('/:contractNo/full', wrap(async (req, res) => {
   const update = { $set };
   if (Object.keys($unset).length) update.$unset = $unset;
   const c = await Contract.findOneAndUpdate({ _id: existing._id }, update, { new: true, runValidators: true }).lean();
+  // Security log, as for the quick edit: which fields changed; money, nights and dates with old -> new.
+  const PRIVATE = /^(client|remarks|sheetNotes|comments)/;
+  const changed = [...Object.keys($set), ...Object.keys($unset)].filter((k) => k !== 'updatedBy' && !sameValue(existing[k], c[k]))
+    .map((k) => (PRIVATE.test(k) || (c[k] && typeof c[k] === 'object') ? k : `${k}: ${existing[k] ?? ''} -> ${c[k] ?? ''}`));
+  if (changed.length) require('../lib/audit').audit(req, 'contract.edit', { target: c.contractNo, detail: 'full edit: ' + changed.join('; ') });
   const sections = visibleSections(req.perms, req.user, c);
   res.json({ ...redactContract(toStaffView(c), sections), visibleSections: sections, permissions: permissionsFor(req.user, c, req.perms) });
 }));

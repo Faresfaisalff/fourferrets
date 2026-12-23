@@ -44,8 +44,9 @@ function publicUser(user) {
 }
 
 // Too many wrong passwords for one username: locked for 15 minutes (stops guessing).
-const loginFails = new Map(); // username → { n, until }
 const LOCK_AFTER = 5, LOCK_MS = 15 * 60 * 1000;
+const { keepSmall } = require('../lib/security');
+const loginFails = keepSmall(new Map(), (f) => (f.until ? f.until < Date.now() : Date.now() - (f.at || 0) > LOCK_MS)); // username|network → { n, until, at }
 function lockedFor(uname) {
   const f = loginFails.get(uname);
   if (f && f.until && f.until > Date.now()) return Math.ceil((f.until - Date.now()) / 60000);
@@ -61,8 +62,8 @@ function sameText(a, b) {
 // networks together. After that, every network that made wrong tries on it is locked until the day
 // is over (stops slow guessing from many places), while the real person on a network with no wrong
 // tries can still log in (so a stranger can't lock someone out just by knowing their username).
-const dayFails = new Map(); // username → { n, since, ips: Set of networks with wrong tries }
 const DAY_MS = 24 * 60 * 60 * 1000, DAY_MAX = 50;
+const dayFails = keepSmall(new Map(), (f) => Date.now() - f.since > DAY_MS); // username → { n, since, ips: Set of networks with wrong tries }
 function dayLocked(uname, ip) {
   const f = dayFails.get(uname);
   if (f && Date.now() - f.since > DAY_MS) { dayFails.delete(uname); return false; }
@@ -80,7 +81,7 @@ const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-' + Date.now(), 10);
 
 function noteFail(uname) {
   const f = loginFails.get(uname) || { n: 0 };
-  f.n += 1;
+  f.n += 1; f.at = Date.now();
   if (f.n >= LOCK_AFTER) { f.until = Date.now() + LOCK_MS; f.n = 0; }
   loginFails.set(uname, f);
 }
@@ -149,6 +150,8 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ error: 'Username and password are required.' });
     }
     const uname = String(username).trim().toLowerCase();
+    // no username is longer than this (USERNAME_RE: 30): a longer one is never looked up or kept in memory
+    if (uname.length > 60 || password.length > 200) return res.status(401).json({ error: 'Incorrect username or password.' });
     // 5 wrong tries lock this username only for the network they come from, so a stranger guessing
     // can't lock a real employee or client out (they log in from their own network as usual).
     const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
@@ -157,10 +160,17 @@ router.post('/login', async (req, res) => {
     const wait = lockedFor(lockKey);
     if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
     if (!isBootstrap && dayLocked(uname, req.ip)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
+    // The try is counted now, before the slow password check, so many tries sent at once can't get past the
+    // limits; a right password takes it back.
+    noteFail(lockKey); if (!isBootstrap) noteDayFail(uname, req.ip);
+    const untry = () => {
+      loginFails.delete(lockKey);
+      const d = !isBootstrap && dayFails.get(uname);
+      if (d && d.n > 0) d.n -= 1;
+    };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).
     const fail = (exists) => {
-      noteFail(lockKey); if (!isBootstrap) noteDayFail(uname, req.ip);
       const locked = lockedFor(lockKey) > 0;
       audit(req, locked ? 'login.locked' : 'login.fail', { by: '', target: exists ? uname : '(unknown username)' });
     };
@@ -168,7 +178,7 @@ router.post('/login', async (req, res) => {
     // The one Admin login comes from .env. With no BOOTSTRAP_ADMIN_PASSWORD set, Admin login is off.
     const bootstrapPassword = process.env.BOOTSTRAP_ADMIN_PASSWORD || '';
     if (bootstrapPassword && uname === bootstrapUsername && sameText(password, bootstrapPassword)) {
-      loginFails.delete(lockKey);
+      untry();
       const token = jwt.sign(
         { username: bootstrapUsername, role: 'admin', name: 'Admin', av: require('../middleware/auth').adminVersion() },
         process.env.JWT_SECRET,
@@ -190,7 +200,7 @@ router.post('/login', async (req, res) => {
       fail(true);
       return res.status(401).json({ error: 'Incorrect username or password.' });
     }
-    loginFails.delete(lockKey);
+    untry();
 
     if (user.role !== 'client' && user.isApproved === false) {
       return res.status(403).json({ error: 'Your account has been stopped. Please contact the Admin.' });
@@ -237,13 +247,13 @@ const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex'
 const { escapeRegex } = require('../lib/http');
 const RESET_MS = 60 * 60 * 1000;
 // At most 3 emails per address per hour (stops someone flooding a mailbox).
-const resetAsks = new Map();
+const resetAsks = keepSmall(new Map(), (asked) => !asked.some((t) => Date.now() - t < RESET_MS));
 
 // POST /api/auth/forgot { email } → always the same answer, so it doesn't reveal who has an account.
 router.post('/forgot', async (req, res) => {
   try {
     const email = String((req.body && req.body.email) || '').trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter your email address.' });
+    if (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter your email address.' });
     if (!isConfigured()) return res.status(503).json({ error: "Email isn't set up yet. Please contact us to reset your password." });
     const asked = (resetAsks.get(email) || []).filter((t) => Date.now() - t < RESET_MS);
     if (asked.length < 3) {

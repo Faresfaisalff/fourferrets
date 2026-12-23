@@ -21,12 +21,13 @@ const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule
 
 // The current-password check (password change, account delete): 5 wrong tries per account,
 // then 15 minutes' wait, so a stolen login can't be used to guess the password.
-const pwFails = new Map(); // username → { n, until }
+const { keepSmall } = require('../lib/security');
+const pwFails = keepSmall(new Map(), (f) => f.until < Date.now() && Date.now() - (f.at || 0) > 15 * 60 * 1000); // username → { n, until, at }
 async function currentPasswordOk(user, typed) {
   const f = pwFails.get(user.username) || { n: 0, until: 0 };
   if (f.until > Date.now()) return 'locked';
   // counted before the (slow) check, so many tries sent at once can't get past the limit
-  f.n += 1;
+  f.n += 1; f.at = Date.now();
   if (f.n >= 5) { f.n = 0; f.until = Date.now() + 15 * 60 * 1000; }
   pwFails.set(user.username, f);
   if (await bcrypt.compare(String(typed || ''), user.passwordHash)) { pwFails.delete(user.username); return true; }
@@ -273,15 +274,23 @@ function nameKey(s) {
     .replace(/عبد\s+/g, 'عبد').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim().split(/\s+/).filter(Boolean);
 }
 // A few wrong tries are fine; many in a row are blocked for an hour (guessing contract numbers).
-const linkTries = new Map();
+const HOUR = 3600000;
+const linkTries = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR);   // account → { n, since }
+const linkTriesNet = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR); // network → { n, since }: new accounts get no fresh tries
+const LINK_PER_NET = 15;
+/** Take one try (before the slow check, so tries sent at once can't get past the limit); false when none are left. */
+function takeTry(map, key, max) {
+  let t = map.get(key);
+  if (!t || Date.now() - t.since > HOUR) { t = { n: 0, since: Date.now() }; map.set(key, t); }
+  if (t.n >= max) return false;
+  t.n += 1;
+  return true;
+}
 
 // POST /api/me/link-contract { contractNo, ownerName, phone } - clients only.
 // Links a contract to this account when the owner's name and a mobile number on it match.
 router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
   const u = req.user.username;
-  const tries = linkTries.get(u) || { n: 0, since: Date.now() };
-  if (Date.now() - tries.since > 3600000) { tries.n = 0; tries.since = Date.now(); }
-  if (tries.n >= 5) return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
   const b = req.body || {};
   const contractNo = str(b.contractNo, 60);
   const typed = nameKey(str(b.ownerName, 200));
@@ -289,11 +298,14 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
   if (!contractNo || typed.length < 2 || !/^01\d{9}$/.test(phone)) {
     return res.status(400).json({ error: "Enter the contract number, the owner's name (at least two names) and the mobile number written in the contract." });
   }
+  // 5 tries an hour per account and 15 per network, counted before the lookup
+  if (!takeTry(linkTries, u, 5) || !takeTry(linkTriesNet, String(req.ip || ''), LINK_PER_NET)) {
+    return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
+  }
   const c = await Contract.findOne({ contractNo, gift: { $ne: true } }).select('contractNo username client.name client.phones').lean();
   const stored = c ? nameKey(c.client && c.client.name) : [];
   const ok = c && (c.client.phones || []).includes(phone) && typed.every((w, i) => stored[i] === w);
   if (!ok) {
-    tries.n++; linkTries.set(u, tries);
     return res.status(400).json({ error: "These details don't match our records. Check them against your contract, or contact us." });
   }
   // Linked only while it is still free (or already this account's), checked in the same step as the save.
@@ -344,7 +356,7 @@ router.get('/chat', requireRole('client'), wrap(async (req, res) => {
 
 // POST /api/me/chat - clients only: send a message to Customer Service
 // A client sends at most 20 chat messages a minute and 300 a day (stops one account flooding support).
-const chatSent = new Map(); // username → { min, minN, day, dayN }
+const chatSent = keepSmall(new Map(), (c) => Date.now() - c.day > 86400000); // username → { min, minN, day, dayN }
 function chatAllowed(u) {
   const now = Date.now(), c = chatSent.get(u) || { min: 0, minN: 0, day: 0, dayN: 0 };
   if (now - c.min > 60000) { c.min = now; c.minN = 0; }

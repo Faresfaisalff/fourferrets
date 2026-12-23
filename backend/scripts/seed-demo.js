@@ -16,8 +16,11 @@ const Trip = require('../models/Trip');
 const { normalize } = require('../lib/permissions');
 const { bookOnContract } = require('../lib/bookingCore');
 
-const CLIENT_PW = 'Client#2026';
-const STAFF_PW = 'Staff#2026';
+// The demo logins' password is never in the code (anyone who can read the code would know it): it comes from
+// DEMO_PASSWORD, set by hand where the demo runs. Without it the demo gets random passwords nobody knows.
+const DEMO_PW = String(process.env.DEMO_PASSWORD || '');
+if (DEMO_PW.length < 12) console.warn('Demo: DEMO_PASSWORD is not set (12+ characters), so the demo logins get random passwords nobody knows.');
+const demoPassword = () => (DEMO_PW.length >= 12 ? DEMO_PW : require('crypto').randomBytes(24).toString('base64url'));
 const addYears = (d, y) => String(Number(d.slice(0, 4)) + y) + d.slice(4);
 
 // [no, name, spouse, job, area, office, phone, id, pax, nights, used, type, price, deposit, plan[count, amount], everyMonths, firstDue, paidCount, date, extra]
@@ -75,7 +78,7 @@ async function seedDemo({ log = console.log } = {}) {
 
   // ---- client logins (linked to their contracts) ----
   const clients = [['mohamed.demo', '90001'], ['fatma.demo', '90002'], ['ahmed.demo', '90003'], ['nadia.demo', '90008']];
-  const clientHash = await bcrypt.hash(CLIENT_PW, 10);
+  const clientHash = await bcrypt.hash(demoPassword(), 10);
   for (const [username, no] of clients) {
     const row = C.find((x) => x[0] === no);
     await User.create({ username, passwordHash: clientHash, name: row[1], email: username.replace('.demo', '') + '@example.com', phone: row[6], address: row[4] + '، القاهرة', role: 'client' });
@@ -85,7 +88,7 @@ async function seedDemo({ log = console.log } = {}) {
   await User.create({ username: 'hiba.demo', passwordHash: clientHash, name: 'هبة علي مصطفى', email: 'hiba@example.com', phone: '01011122233', address: 'مصر الجديدة، القاهرة', role: 'client' });
 
   // ---- employees, each with their own access ----
-  const staffHash = await bcrypt.hash(STAFF_PW, 10);
+  const staffHash = await bcrypt.hash(demoPassword(), 10);
   const SECTIONS = ['client', 'idNumber', 'contract', 'payments', 'nights', 'team', 'cancellation', 'notes', 'account'];
   const staff = [
     ['sara.demo', 'سارة إبراهيم', 'Customer Service', { read: true, sections: SECTIONS, reserve: true, approve: true, bookingAlerts: true, discount: true, chat: true, hajj: true, link: true, logins: true }],
