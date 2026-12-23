@@ -6,6 +6,7 @@ const PushSubscriptionSchema = new mongoose.Schema(
   {
     username: { type: String, required: true, index: true },
     role: { type: String, required: true },
+    av: { type: String }, // built-in Admin only: the Admin login version when it subscribed (a new Admin password ends it)
     endpoint: { type: String, required: true, unique: true },
     keys: { p256dh: { type: String, required: true }, auth: { type: String, required: true } },
     lang: { type: String, enum: ['en', 'ar'], default: 'ar' },

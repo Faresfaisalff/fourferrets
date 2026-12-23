@@ -140,7 +140,10 @@ const toPlain = (c) => (c && typeof c.toObject === 'function' ? c.toObject() : {
 /** Staff view: everything, plus computed fields and the generated schedule. */
 function toStaffView(c, today) {
   const obj = toPlain(c);
-  return { ...obj, computed: computeContract(obj, today) };
+  const computed = computeContract(obj, today);
+  // the phone / ID fingerprints are for the server's own lookups only, never sent to staff
+  if (obj.client) { obj.client = { ...obj.client }; delete obj.client.phonesFp; delete obj.client.idFp; }
+  return { ...obj, computed };
 }
 
 // Clients see every installment of their contract (owner's choice).

@@ -36,6 +36,14 @@ function dirOf(area, recordId) {
   return path.join(ROOT, area, String(recordId));
 }
 
+// Papers are never saved when the disk would be left with less than this: uploads (anyone can sign up)
+// must not fill the disk the database and backups share.
+const MIN_FREE_BYTES = 2 * 1024 ** 3;
+const DISK_FULL = "We can't save papers right now. Please try again later or contact us.";
+async function diskHasRoom(dir, size) {
+  try { const s = await fs.promises.statfs(dir); return s.bavail * s.bsize - size >= MIN_FREE_BYTES; } catch (e) { return true; } // can't tell: don't block uploads
+}
+
 /** Save an uploaded file. Returns { file, mime, size } or { error }. */
 async function save(area, recordId, uploaded) {
   if (!uploaded) return { error: 'Choose a file.' };
@@ -43,6 +51,7 @@ async function save(area, recordId, uploaded) {
   if (!type) return { error: 'Upload a photo (JPG, PNG, WEBP) or a PDF.' };
   const dir = dirOf(area, recordId);
   await fs.promises.mkdir(dir, { recursive: true });
+  if (!(await diskHasRoom(dir, uploaded.buffer.length))) { console.error('Paper not saved: less than 2 GB free on the disk'); return { error: DISK_FULL }; }
   const file = crypto.randomBytes(16).toString('hex') + '.' + type.ext;
   await fs.promises.writeFile(path.join(dir, file), encBuffer(uploaded.buffer)); // saved encrypted
   return { file, mime: type.mime, size: uploaded.size };

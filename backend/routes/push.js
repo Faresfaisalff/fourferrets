@@ -32,7 +32,7 @@ router.post('/subscribe', onlyAlerts, wrap(async (req, res) => {
   const lang = req.body.lang === 'en' ? 'en' : 'ar';
   const device = String(req.body.device || '').slice(0, 60);
   await PushSubscription.findOneAndUpdate({ endpoint },
-    { username: req.user.username, role: req.user.role, endpoint, keys: { p256dh: String(k.p256dh).slice(0, 200), auth: String(k.auth).slice(0, 100) }, lang, device },
+    { username: req.user.username, role: req.user.role, ...(req.user.role === 'admin' ? { av: req.user.av } : { $unset: { av: 1 } }), endpoint, keys: { p256dh: String(k.p256dh).slice(0, 200), auth: String(k.auth).slice(0, 100) }, lang, device },
     { upsert: true });
   res.status(201).json({ ok: true });
 }));

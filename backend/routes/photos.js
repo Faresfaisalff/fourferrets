@@ -26,7 +26,8 @@ async function targetOr403(req, res) {
   if (user.username === req.user.username) return user;
   const p = await contractPermsFor(req.user);
   const ok = user.role === 'client' ? !!(p.admin || p.clients || p.link || p.logins) : !!p.admin;
-  if (!ok) { res.status(403).json({ error: 'You cannot change this photo.' }); return null; }
+  // the same answer as for an account that doesn't exist, so nobody can test which usernames are taken
+  if (!ok) { res.status(404).json({ error: 'Account not found.' }); return null; }
   return user;
 }
 

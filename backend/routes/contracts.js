@@ -415,7 +415,10 @@ router.post('/', canCreate, wrap(async (req, res) => {
     }
     try {
       const c = await Contract.create(doc);
-      if (c.username) notify({ username: c.username }, 'linked', { id: c.contractNo, contractNo: c.contractNo });
+      if (c.username) {
+        notify({ username: c.username }, 'linked', { id: c.contractNo, contractNo: c.contractNo });
+        require('../lib/audit').audit(req, 'contract.link', { target: c.contractNo, detail: '@' + c.username + ' (new contract)' });
+      }
       return { status: 201, body: toStaffView(c) }; // the person who added it may always see it in full
     } catch (e) {
       if (e.code === 11000) return { status: 409, body: { error: `Contract ${doc.contractNo} already exists.`, fields: { contractNo: 'This contract number already exists.' } } };
@@ -609,7 +612,8 @@ router.get('/:contractNo', wrap(async (req, res) => {
   let linkedAccount = null, suggested = [];
   if (sections.includes('account')) {
     if (c.username) linkedAccount = await User.findOne({ username: c.username }).select('username name phone email photo.at').lean();
-    suggested = await suggestedAccounts(c);
+    // only for staff who can link: otherwise typing phones into an own contract would look up whose they are
+    if (req.perms.admin || req.perms.link) suggested = await suggestedAccounts(c);
   }
   // Gift guests that came with this contract (each pays only ticket, visa and barcode).
   const giftGuests = c.gift ? [] : await Contract.find({ giftOf: c.contractNo, gift: true }).select('contractNo client.name giftNote').lean();

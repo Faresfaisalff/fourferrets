@@ -385,7 +385,7 @@ const RUN = {
         const ex = extrasOf(t);
         rows.push({
           no: rows.length + 1, name: t.name, age: t.age || 'adult', contractNo: b.contractNo || '', client: i === 0 ? (b.clientName || '') : '',
-          phone: i === 0 ? phoneOf(req, c) : '', nationality: c && c.client && c.client.nationality || '',
+          phone: i === 0 ? phoneOf(req, c) : '', nationality: (can(req, 'client') && c && c.client && c.client.nationality) || '', // client section only
           extras: ex.map((k) => labelOf(b, k)).join(', ') + (t.extraPerson ? (ex.length ? ', ' : '') + 'Extra person' : ''),
           visaBy: ex.includes('visa') || ex.includes('visaOnly') || ex.includes('ticket') ? 'ff' : 'client',
           room: b.room && b.room.number ? `${b.room.number} (${b.room.gender})` : '',

@@ -31,6 +31,8 @@ const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const isId = (v) => mongoose.isValidObjectId(v);
 const MAX_PERSONS = 10;
 const MAX_CLIENT_APPS = 3; // open applications per client account and season
+const MAX_CLIENT_TOTAL = 6; // all applications per client account and season, cancelled ones too (cancel-and-apply-again)
+const MAX_ID_ELSEWHERE = 3; // "this ID is on another account's application" answers per client account in 30 days
 const RELATIONS = ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'];
 const { validPayMethod } = require('../lib/dropdowns');
 const dueOf = HajjApplication.dueOf;
@@ -185,11 +187,20 @@ async function createApplication({ body, user, source, allowClosed, perms = {} }
   if (source === 'client' && season.terms && (season.terms.en || season.terms.ar) && !b.agree) {
     return { status: 400, body: { error: 'Please read and accept the conditions.', field: 'agree' } };
   }
-  // One client account: at most 3 open applications a season (a family goes on one application), so nobody can
-  // fill the season with other people's ID numbers.
-  // shortcut: two sends at the very same moment can both pass; fine for a cap of 3, use a counter if it must be exact.
-  if (source === 'client' && await HajjApplication.countDocuments({ seasonId: season._id, username: user.username, status: { $nin: ['cancelled', 'lost'] } }) >= MAX_CLIENT_APPS) {
-    return { status: 400, body: { error: `You already have ${MAX_CLIENT_APPS} applications this season. Add family members to one of them, or contact us.` } };
+  // One client account: at most 3 open applications a season (a family goes on one application), and 6 in all
+  // counting cancelled ones, so nobody can fill the season (or the disk) with other people's ID numbers.
+  // The client route runs these one at a time per account (oneAtATimeFor), so sends at the same moment can't all pass.
+  if (source === 'client') {
+    const mine = { seasonId: season._id, username: user.username };
+    const tooMany = `You already have ${MAX_CLIENT_APPS} applications this season. Add family members to one of them, or contact us.`;
+    if (await HajjApplication.countDocuments({ ...mine, status: { $nin: ['cancelled', 'lost'] } }) >= MAX_CLIENT_APPS) return { status: 400, body: { error: tooMany } };
+    if (await HajjApplication.countDocuments(mine) >= MAX_CLIENT_TOTAL) return { status: 400, body: { error: 'You made many applications this season. Please contact us to add another.' } };
+    // An account that was told several times that an ID number is on someone else's application gets no more
+    // answers about ID numbers: that answer must not become a way to look people up.
+    const since = new Date(Date.now() - 30 * 864e5);
+    if (await require('../models/AuditLog').countDocuments({ action: 'hajj.idElsewhere', by: user.username, at: { $gte: since } }) >= MAX_ID_ELSEWHERE) {
+      return { status: 409, body: { error: 'We could not register this application online. Please contact us and we will help you.' } };
+    }
   }
   // The same person can only be on one application per season.
   const ids = applicants.map((a) => a.idNumber);
@@ -199,7 +210,7 @@ async function createApplication({ body, user, source, allowClosed, perms = {} }
     const which = dup.applicants.find((a) => ids.includes(a.idNumber));
     // A client never learns about someone else's application: one general answer, staff sort it out.
     if (source === 'client' && dup.username !== user.username) {
-      return { status: 409, body: { error: 'We could not register this ID number online. Please contact us and we will help you.', index: ids.indexOf(which.idNumber), field: 'idNumber' } };
+      return { status: 409, idElsewhere: true, body: { error: 'We could not register this ID number online. Please contact us and we will help you.', index: ids.indexOf(which.idNumber), field: 'idNumber' } };
     }
     return { status: 409, body: { error: `ID number …${which.idNumber.slice(-4)} is already on application ${dup.appNo} this season.`, index: ids.indexOf(which.idNumber), field: 'idNumber' } };
   }
@@ -277,8 +288,23 @@ router.get('/mine', requireAuth, requireRole('client'), wrap(async (req, res) =>
   res.json(list.map((a) => view(a, { staff: false })));
 }));
 
+// One client's applications are made one after another (the season caps count, then create).
+const applyQueue = new Map(); // username → the last application still being made
+function oneAtATimeFor(key, fn) {
+  const run = (applyQueue.get(key) || Promise.resolve()).then(fn, fn);
+  const tail = run.then(() => {}, () => {});
+  applyQueue.set(key, tail);
+  tail.then(() => { if (applyQueue.get(key) === tail) applyQueue.delete(key); }); // nothing kept once done
+  return run;
+}
+
 router.post('/apply', requireAuth, requireRole('client'), wrap(async (req, res) => {
-  const out = await createApplication({ body: req.body, user: req.user, source: 'client' });
+  const out = await oneAtATimeFor(req.user.username, async () => {
+    const o = await createApplication({ body: req.body, user: req.user, source: 'client' });
+    // counted (awaited, so the next application of this account sees it) and visible to the Admin; no ID number
+    if (o.idElsewhere) await require('../models/AuditLog').create({ action: 'hajj.idElsewhere', by: req.user.username, detail: 'ID number on another account\'s application', ip: String(req.ip || '').slice(0, 60) });
+    return o;
+  });
   if (out.status === 201) require('../lib/audit').audit(req, 'hajj.apply', { target: out.body.appNo, detail: `${out.body.persons} person(s), ${out.body.type}` }); // never the ID numbers
   res.status(out.status).json(out.status === 201 ? view(out.body, { staff: false }) : out.body);
 }));
@@ -660,17 +686,14 @@ router.post('/applications/:id/documents', requireAuth, (req, res, next) => {
   const kind = req.body.kind;
   if (!(person >= 0 && person < a.applicants.length)) return res.status(400).json({ error: 'Choose the person.' });
   if (!DOC_KINDS.includes(kind)) return res.status(400).json({ error: 'Choose what the paper is.' });
-  if (!req.file) return res.status(400).json({ error: 'Choose a file.' });
-  const type = sniff(req.file.buffer);
-  if (!type) return res.status(400).json({ error: 'Upload a photo (JPG, PNG, WEBP) or a PDF.' });
+  // saved encrypted in private-uploads/hajj/<id>, only if the disk has room (lib/privateDocs.js)
+  const saved = await require('../lib/privateDocs').save('hajj', String(a._id), req.file);
+  if (saved.error) return res.status(400).json({ error: saved.error });
   const dir = path.join(DOC_DIR, String(a._id));
-  await fs.promises.mkdir(dir, { recursive: true });
-  const file = crypto.randomBytes(16).toString('hex') + '.' + type.ext;
-  await fs.promises.writeFile(path.join(dir, file), require('../lib/dataCrypto').encBuffer(req.file.buffer)); // saved encrypted
   // One paper of each kind per person: a new upload replaces the old one.
   const old = a.documents.filter((d) => d.person === person && d.kind === kind);
   a.documents = a.documents.filter((d) => !(d.person === person && d.kind === kind));
-  a.documents.push({ person, kind, file, mime: type.mime, size: req.file.size, originalName: text(req.file.originalname, 120), uploadedBy: req.user.username });
+  a.documents.push({ person, kind, file: saved.file, mime: saved.mime, size: saved.size, originalName: text(req.file.originalname, 120), uploadedBy: req.user.username });
   await a.save();
   for (const d of old) fs.promises.unlink(path.join(dir, d.file)).catch(() => {});
   res.status(201).json({ documents: docList(a, req.user.role !== 'client') });

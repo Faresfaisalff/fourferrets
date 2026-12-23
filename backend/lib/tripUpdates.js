@@ -49,7 +49,9 @@ async function travellersOf(scheduleId) {
   const bookings = await Reservation.find({ scheduleId, status: 'confirmed' }).select('username contractNo seats').lean();
   const nos = [...new Set(bookings.map((b) => b.contractNo).filter(Boolean))];
   const contracts = nos.length ? await Contract.find({ contractNo: { $in: nos }, username: { $nin: [null, ''] } }).select('username').lean() : [];
-  const usernames = [...new Set([...bookings.map((b) => b.username), ...contracts.map((c) => c.username)].filter(Boolean))];
+  // a booking on a contract goes to the account the contract is linked to NOW (never one it was unlinked from);
+  // the booking's own account counts only for bookings without a contract
+  const usernames = [...new Set([...bookings.filter((b) => !b.contractNo).map((b) => b.username), ...contracts.map((c) => c.username)].filter(Boolean))];
   return { bookings: bookings.length, people: bookings.reduce((s, b) => s + (b.seats || 1), 0), usernames };
 }
 

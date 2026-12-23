@@ -37,8 +37,13 @@ async function sendToStaff(allowed, build, skip = []) {
   // A stopped employee's devices get nothing (their account may still have access settings).
   const stopped = new Set((await User.find({ isApproved: false }).select('username').lean()).map((u) => u.username));
   let sent = 0;
+  const av = require('../middleware/auth').adminVersion();
   for (const s of subs) {
     if (stopped.has(s.username) || skip.includes(s.username)) continue;
+    // a built-in Admin device from before the Admin password changed: that login has ended, so has this device
+    // (a device saved before devices kept the version is given today's version once)
+    if (s.role === 'admin' && !s.av) { await PushSubscription.updateOne({ _id: s._id, av: { $exists: false } }, { $set: { av } }); s.av = av; }
+    if (s.role === 'admin' && s.av !== av) { await PushSubscription.deleteOne({ _id: s._id }); continue; }
     try {
       const perms = await contractPermsFor({ username: s.username, role: s.role });
       if (!allowed(perms)) continue;

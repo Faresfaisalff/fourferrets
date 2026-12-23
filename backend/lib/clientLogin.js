@@ -62,7 +62,8 @@ async function createLogin(contractNo, byUsername) {
   // Another contract of the same client already has an account: put this contract in it too.
   for (const x of family) {
     if (x.username && x.contractNo !== c.contractNo && await User.exists({ username: x.username, role: 'client' })) {
-      await Contract.updateOne({ _id: c._id }, { $set: { username: x.username } });
+      // only if nobody linked it meanwhile
+      await Contract.updateOne({ _id: c._id, username: c.username ? c.username : { $in: [null, ''] } }, { $set: { username: x.username } });
       return { status: 200, body: { linkedTo: x.username, contracts: [x.contractNo, c.contractNo] } };
     }
   }
@@ -76,12 +77,14 @@ async function createLogin(contractNo, byUsername) {
   });
   const nos = family.filter((x) => !x.username).map((x) => x.contractNo);
   if (!nos.includes(c.contractNo)) nos.push(c.contractNo);
-  await Contract.updateMany({ contractNo: { $in: nos } }, { $set: { username } });
-  // Bookings already made on these contracts now show in the client's account.
-  await Reservation.updateMany({ contractNo: { $in: nos }, $or: [{ username: null }, { username: '' }, { username: { $exists: false } }] }, { $set: { username } });
+  // only contracts still on no account (or this contract's account that no longer exists)
+  await Contract.updateMany({ contractNo: { $in: nos }, username: { $in: [null, '', ...(c.username ? [c.username] : [])] } }, { $set: { username } });
+  // Bookings already made on these contracts now show in the client's account (only contracts that moved to it).
+  const moved = await Contract.find({ contractNo: { $in: nos }, username }).distinct('contractNo');
+  if (moved.length) await Reservation.updateMany({ contractNo: { $in: moved }, $or: [{ username: null }, { username: '' }, { username: { $exists: false } }] }, { $set: { username } });
   console.log(`[login] @${byUsername} created a login for contract ${c.contractNo}`); // no password in logs
   require('./audit').audit(null, 'client.login', { by: byUsername, target: username, detail: 'contract ' + c.contractNo });
-  return { status: 201, body: { username, password, contracts: nos, phone } };
+  return { status: 201, body: { username, password, contracts: moved, phone } }; // the contracts the login really got
 }
 
 /** "New password": a fresh temporary password for the contract's account; the client must change it again. */
@@ -166,8 +169,9 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
     const linked = list.map((x) => x.username).find((u) => u && userByName.get(u) && userByName.get(u).role === 'client');
     if (linked) {
       row.username = linked;
-      const unlinked = list.filter((x) => x.username !== linked).map((x) => x.contractNo);
-      if (unlinked.length) linkOps.push({ nos: unlinked, username: linked });
+      // only contracts on no existing account: one linked to another client's account stays with it
+      const unlinked = list.filter((x) => x.username !== linked && !(x.username && userByName.get(x.username)));
+      if (unlinked.length) linkOps.push({ list: unlinked, username: linked });
       if (resetUnused && userByName.get(linked).mustChangeLogin) {
         row.password = startPassword();
         resetOps.push({ username: linked, hash: await bcrypt.hash(row.password, BULK_COST) });
@@ -182,7 +186,7 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
         name: cl.name || first.contractNo, phone: row.phone || undefined, email: cl.email || undefined, address: cl.address || undefined,
         fromContract: true, mustChangeLogin: true, createdAt: new Date(), updatedAt: new Date()
       });
-      linkOps.push({ nos: list.map((x) => x.contractNo), username: row.username });
+      linkOps.push({ list, username: row.username });
     }
     rows.push(row);
     done++;
@@ -195,8 +199,15 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
   await saveResets(resetOps);
   for (let i = 0; i < linkOps.length; i += 500) {
     const part = linkOps.slice(i, i + 500);
-    await Contract.bulkWrite(part.map((o) => ({ updateMany: { filter: { contractNo: { $in: o.nos } }, update: { $set: { username: o.username } } } })));
-    await Reservation.bulkWrite(part.map((o) => ({ updateMany: { filter: { contractNo: { $in: o.nos }, $or: [{ username: null }, { username: '' }] }, update: { $set: { username: o.username } } } })));
+    // each contract only if it still has the account it had when the job read it (a link or rename made
+    // meanwhile is never undone)
+    await Contract.bulkWrite(part.flatMap((o) => o.list.map((x) => ({ updateOne: {
+      filter: { contractNo: x.contractNo, username: x.username ? x.username : { $in: [null, ''] } }, update: { $set: { username: o.username } } } }))));
+    // their earlier bookings follow only the contracts that really moved to that account just now
+    const nos = part.flatMap((o) => o.list.map((x) => x.contractNo));
+    const nowOn = new Map((await Contract.find({ contractNo: { $in: nos } }).select('contractNo username').lean()).map((c) => [c.contractNo, c.username]));
+    const resOps = part.map((o) => ({ nos: o.list.map((x) => x.contractNo).filter((n) => nowOn.get(n) === o.username), username: o.username })).filter((o) => o.nos.length);
+    if (resOps.length) await Reservation.bulkWrite(resOps.map((o) => ({ updateMany: { filter: { contractNo: { $in: o.nos }, $or: [{ username: null }, { username: '' }] }, update: { $set: { username: o.username } } } })));
   }
   return { rows, created: newUsers.length, reset: resetOps.length };
 }

@@ -195,6 +195,9 @@ function deletePath(obj, path) {
 function redactContract(view, sections) {
   const out = JSON.parse(JSON.stringify(view));
   SECTIONS.filter((s) => !sections.includes(s)).forEach((s) => SECTION_FIELDS[s].forEach((p) => deletePath(out, p)));
+  // The phone / ID fingerprints are only for the server's own lookups: equal ones would tell staff which
+  // contracts share a hidden phone or ID number, so no staff view carries them.
+  deletePath(out, 'client.phonesFp'); deletePath(out, 'client.idFp');
   // The raw sheet row has every column (ID number, phones, money...), so only those who
   // may see every section get it.
   if (!SECTIONS.every((s) => sections.includes(s))) delete out.sheet;

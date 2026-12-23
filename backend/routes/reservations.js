@@ -283,6 +283,7 @@ router.delete('/:id/payments/:paymentId', requireAuth, requirePower('deletePayme
     { new: true }
   ).lean();
   if (updated && updated.extrasPaid < 0.005) { await Reservation.updateOne({ _id: r._id }, { $set: { extrasPaid: 0 } }); updated.extrasPaid = 0; }
+  if (updated) require('../lib/audit').audit(req, 'booking.paymentRemove', { target: r.contractNo || String(r._id), detail: `${p.amount}${p.receiptNo ? ' receipt ' + p.receiptNo : ''} (${p.date || ''})` });
   res.json(updated || r);
 }));
 

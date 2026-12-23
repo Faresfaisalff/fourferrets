@@ -9,7 +9,7 @@ const { wrap } = require('../lib/http');
 router.use(requireAuth, requireRole('admin'));
 
 // GET /api/audit?kind=login|password|staff|data → the newest 300 lines (optionally one kind)
-const KINDS = { login: /^login\./, password: /^(password\.|staff\.password|client\.newPassword|account\.)/, staff: /^staff\./, data: /^(contracts?\.|backup\.|client\.|payment\.|hajj\.|collection\.)/ };
+const KINDS = { login: /^login\./, password: /^(password\.|staff\.password|client\.newPassword|account\.)/, staff: /^staff\./, data: /^(contracts?\.|backup\.|client\.|payment\.|hajj\.|collection\.|booking\.)/ };
 router.get('/', wrap(async (req, res) => {
   const kind = KINDS[String(req.query.kind || '')];
   const rows = await AuditLog.find(kind ? { action: kind } : {}).sort({ at: -1 }).limit(300).lean();

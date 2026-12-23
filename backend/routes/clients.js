@@ -34,7 +34,8 @@ router.get('/', wrap(async (req, res) => {
 // Short summary of a contract for the client page.
 // Which summary fields belong to which contract section (an employee sees only the sections given to them).
 const SUMMARY_SECTIONS = { client: ['phones'],  // the name is always shown (as everywhere in the contract rules)
-   payments: ['purchasePrice', 'paidPercent', 'balance'], nights: ['nightsBalance'] };
+   payments: ['purchasePrice', 'paidPercent', 'balance'], nights: ['nightsBalance'],
+   contract: ['contractDate', 'endOfContract'], team: ['office'] };  // as in lib/permissions.js SECTION_FIELDS
 function contractSummary(c, sections) {
   const out = contractSummaryAll(c);
   Object.entries(SUMMARY_SECTIONS).forEach(([sec, keys]) => { if (!sections.includes(sec)) keys.forEach((k) => delete out[k]); });
