@@ -360,7 +360,7 @@ router.get('/chat', requireRole('client'), wrap(async (req, res) => {
 // A client sends at most 20 chat messages a minute and 300 a day (stops one account flooding support).
 const chatSent = keepSmall(new Map(), (c) => Date.now() - c.day > 86400000, (c) => c.minN >= 20 || c.dayN >= 300); // username → { min, minN, day, dayN }
 function chatAllowed(u) {
-  if (!chatSent.has(u) && !chatSent.room(u)) return true; // no room: not counted
+  if (!chatSent.has(u) && !chatSent.room(u)) return false; // no room (100,000 accounts at their limit: a flood): wait
   const now = Date.now(), c = chatSent.get(u) || { min: 0, minN: 0, day: 0, dayN: 0 };
   if (now - c.min > 60000) { c.min = now; c.minN = 0; }
   if (now - c.day > 86400000) { c.day = now; c.dayN = 0; }

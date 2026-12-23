@@ -68,7 +68,9 @@ const isLocal = (ip) => !isProd() && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.
  * dropped, then the oldest entry that is not live (`isLive`: a lock) makes room. Live entries are never thrown
  * away; if every entry is live, it answers false and the caller goes on without counting that one request
  * (a flood must never lock out everyone else).
- * shortcut: per server process; use a shared store (Redis) if the site ever runs on several servers.
+ * Per-account counters (password, contract link, chat) wait when there is no room; login, the request limit
+ * and reset emails go on uncounted (refusing would let a flood lock every real person out).
+ * shortcut: per server process and fails open only in a flood of 100,000 live locks; move to Redis on AWS.
  */
 function keepSmall(map, isOld, isLive = () => false, max = 100000) {
   let swept = 0;
