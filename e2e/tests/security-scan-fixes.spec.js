@@ -148,12 +148,11 @@ test('F2 an over-long username is refused and the counters stay small', async ()
   const m = keepSmall(new Map(), (v) => v === 'done', (v) => v === 'lock', 3);
   m.set('a', 'lock'); m.set('b', 'try'); m.set('c', 'done');
   expect(m.room('a')).toBe(true);                     // a known key is always counted
-  expect(m.room('n1')).toBe(true); m.set('n1', 'try'); // full: the finished entry made room
-  expect(m.room('n2')).toBe(true); m.set('n2', 'lock'); // full: the oldest entry that is not a lock (b) made room
-  expect(m.has('a')).toBe(true); expect(m.has('b')).toBe(false);
-  m.delete('n1'); m.set('n3', 'lock');
-  expect(m.room('n4')).toBe(false);                   // only locks left: none thrown away (the caller won't count)
-  expect([...m.keys()].sort()).toEqual(['a', 'n2', 'n3']);
+  expect(m.room('n1')).toBe(true); m.set('n1', 'lock'); // full: every entry that is not a lock (b, c) made room
+  expect(m.has('a') && m.has('n1')).toBe(true); expect(m.has('b') || m.has('c')).toBe(false);
+  m.set('n2', 'lock');
+  expect(m.room('n3')).toBe(false);                   // full of live locks only: none thrown away (the caller decides)
+  expect([...m.keys()].sort()).toEqual(['a', 'n1', 'n2']);
   expect(netOf('2001:db8:abcd:12:1::7')).toBe(netOf('2001:db8:abcd:12:ffff::1')); // one IPv6 /64 network, one counter
   expect(netOf('1.2.3.4')).toBe('1.2.3.4');
 });

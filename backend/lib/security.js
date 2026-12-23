@@ -73,16 +73,14 @@ const isLocal = (ip) => !isProd() && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.
  * shortcut: per server process and fails open only in a flood of 100,000 live locks; move to Redis on AWS.
  */
 function keepSmall(map, isOld, isLive = () => false, max = 100000) {
-  let swept = 0;
-  const sweep = () => { swept = Date.now(); for (const [k, v] of map) if (isOld(v)) map.delete(k); };
-  setInterval(sweep, 10 * 60 * 1000).unref();
+  setInterval(() => { for (const [k, v] of map) if (isOld(v)) map.delete(k); }, 10 * 60 * 1000).unref();
+  let cleared = 0;
   map.room = (key) => {
     if (map.has(key) || map.size < max) return true;
-    if (Date.now() - swept > 10000) sweep(); // at most every 10 seconds while it is full
-    if (map.size < max) return true;
-    let looked = 0;
-    for (const [k, v] of map) { if (!isLive(v)) { map.delete(k); return true; } if (++looked >= 1000) break; }
-    return false;
+    // full: drop every entry that is not a live lock (the whole map, at most once a second), so "full" can
+    // only mean `max` live locks at once, never a few live ones at the front
+    if (Date.now() - cleared > 1000) { cleared = Date.now(); for (const [k, v] of map) if (isOld(v) || !isLive(v)) map.delete(k); }
+    return map.size < max;
   };
   return map;
 }
