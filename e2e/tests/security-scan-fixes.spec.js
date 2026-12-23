@@ -144,13 +144,18 @@ test('F2 an over-long username is refused and the counters stay small', async ()
   const r = await call('POST', '/auth/login', null, { username: 'z'.repeat(5000), password: 'x' });
   expect(r.status).toBe(401);
   const { keepSmall } = require(path.join(BE, 'lib', 'security'));
-  const m = keepSmall(new Map(), (v) => v === 'done', 3);
-  m.set('a', 'lock'); m.set('b', 'lock'); m.set('c', 'done');
-  expect(m.refuses('a')).toBe(false);                 // a known key is always counted
-  expect(m.refuses('new')).toBe(false);               // full, but a finished entry makes room
-  expect(m.has('a') && m.has('b')).toBe(true);        // live locks are never thrown away
-  m.set('d', 'lock');
-  expect(m.refuses('new2')).toBe(true);               // full of live entries: new ones refused
+  const { netOf } = require(path.join(BE, 'lib', 'security'));
+  const m = keepSmall(new Map(), (v) => v === 'done', (v) => v === 'lock', 3);
+  m.set('a', 'lock'); m.set('b', 'try'); m.set('c', 'done');
+  expect(m.room('a')).toBe(true);                     // a known key is always counted
+  expect(m.room('n1')).toBe(true); m.set('n1', 'try'); // full: the finished entry made room
+  expect(m.room('n2')).toBe(true); m.set('n2', 'lock'); // full: the oldest entry that is not a lock (b) made room
+  expect(m.has('a')).toBe(true); expect(m.has('b')).toBe(false);
+  m.delete('n1'); m.set('n3', 'lock');
+  expect(m.room('n4')).toBe(false);                   // only locks left: none thrown away (the caller won't count)
+  expect([...m.keys()].sort()).toEqual(['a', 'n2', 'n3']);
+  expect(netOf('2001:db8:abcd:12:1::7')).toBe(netOf('2001:db8:abcd:12:ffff::1')); // one IPv6 /64 network, one counter
+  expect(netOf('1.2.3.4')).toBe('1.2.3.4');
 });
 
 test('F3 link-contract tries sent at once: at most 5 are checked', async () => {

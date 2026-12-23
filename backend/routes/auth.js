@@ -45,8 +45,8 @@ function publicUser(user) {
 
 // Too many wrong passwords for one username: locked for 15 minutes (stops guessing).
 const LOCK_AFTER = 5, LOCK_MS = 15 * 60 * 1000;
-const { keepSmall } = require('../lib/security');
-const loginFails = keepSmall(new Map(), (f) => (f.until ? f.until < Date.now() : Date.now() - (f.at || 0) > LOCK_MS)); // username|network → { n, until, at }
+const { keepSmall, netOf } = require('../lib/security');
+const loginFails = keepSmall(new Map(), (f) => (f.until ? f.until < Date.now() : Date.now() - (f.at || 0) > LOCK_MS), (f) => f.until > Date.now()); // username|network → { n, until, at }
 function lockedFor(uname) {
   const f = loginFails.get(uname);
   if (f && f.until && f.until > Date.now()) return Math.ceil((f.until - Date.now()) / 60000);
@@ -63,7 +63,7 @@ function sameText(a, b) {
 // is over (stops slow guessing from many places), while the real person on a network with no wrong
 // tries can still log in (so a stranger can't lock someone out just by knowing their username).
 const DAY_MS = 24 * 60 * 60 * 1000, DAY_MAX = 50;
-const dayFails = keepSmall(new Map(), (f) => Date.now() - f.since > DAY_MS); // username → { n, since, ips: Set of networks with wrong tries }
+const dayFails = keepSmall(new Map(), (f) => Date.now() - f.since > DAY_MS, (f) => f.n >= DAY_MAX); // username → { n, since, ips: Set of networks with wrong tries }
 function dayLocked(uname, ip) {
   const f = dayFails.get(uname);
   if (f && Date.now() - f.since > DAY_MS) { dayFails.delete(uname); return false; }
@@ -159,28 +159,28 @@ router.post('/login', async (req, res) => {
     // can't lock a real employee or client out (they log in from their own network as usual).
     const bootstrapUsername = (process.env.BOOTSTRAP_ADMIN_USERNAME || 'admin').toLowerCase();
     const isBootstrap = uname === bootstrapUsername;
-    const lockKey = uname + '|' + req.ip;
+    const net = netOf(req.ip), lockKey = uname + '|' + net;
     const wait = lockedFor(lockKey);
     if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
-    if (!isBootstrap && dayLocked(uname, req.ip)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
+    if (!isBootstrap && dayLocked(uname, net)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
     // The try is counted now, before the slow password check, so many tries sent at once can't get past the
     // limits; a right password takes it back.
-    // full of other names' counts (a flood): refuse new ones rather than forget anyone's lock
-    if (loginFails.refuses(lockKey) || (!isBootstrap && dayFails.refuses(uname))) return res.status(429).json({ error: 'Too many tries right now. Please wait a few minutes.' });
-    noteFail(lockKey);
-    const netAdded = !isBootstrap && noteDayFail(uname, req.ip);
+    // counted only if there is room: when full of live locks (millions of wrong tries) it is not counted rather than
+    // locking everyone out; the per-network login limit (authLimit) still holds
+    if (loginFails.room(lockKey)) noteFail(lockKey);
+    const netAdded = !isBootstrap && dayFails.room(uname) && noteDayFail(uname, net);
     const untry = () => {
       loginFails.delete(lockKey);
       const d = !isBootstrap && dayFails.get(uname);
       if (d && d.n > 0) d.n -= 1;
-      if (d && netAdded) d.ips.delete(req.ip); // this network made no wrong try after all
+      if (d && netAdded) d.ips.delete(net); // this network made no wrong try after all
     };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).
     const fail = (exists) => {
       // (a right password checked at the same moment may have taken this network off: put it back)
       const d = !isBootstrap && dayFails.get(uname);
-      if (d && d.ips.size < 1000) d.ips.add(req.ip);
+      if (d && d.ips.size < 1000) d.ips.add(net);
       const locked = lockedFor(lockKey) > 0;
       audit(req, locked ? 'login.locked' : 'login.fail', { by: '', target: exists ? uname : '(unknown username)' });
     };
@@ -257,7 +257,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest('hex'
 const { escapeRegex } = require('../lib/http');
 const RESET_MS = 60 * 60 * 1000;
 // At most 3 emails per address per hour (stops someone flooding a mailbox).
-const resetAsks = keepSmall(new Map(), (asked) => !asked.some((t) => Date.now() - t < RESET_MS));
+const resetAsks = keepSmall(new Map(), (asked) => !asked.some((t) => Date.now() - t < RESET_MS), (asked) => asked.filter((t) => Date.now() - t < RESET_MS).length >= 3);
 
 // POST /api/auth/forgot { email } → always the same answer, so it doesn't reveal who has an account.
 router.post('/forgot', async (req, res) => {
@@ -266,8 +266,8 @@ router.post('/forgot', async (req, res) => {
     if (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter your email address.' });
     if (!isConfigured()) return res.status(503).json({ error: "Email isn't set up yet. Please contact us to reset your password." });
     const asked = (resetAsks.get(email) || []).filter((t) => Date.now() - t < RESET_MS);
-    if (asked.length < 3 && !resetAsks.refuses(email)) { // full (a flood): no email, same answer
-      asked.push(Date.now()); resetAsks.set(email, asked);
+    if (asked.length < 3) {
+      if (resetAsks.room(email)) { asked.push(Date.now()); resetAsks.set(email, asked); }
       // email is encrypted: find by its fingerprint (older, not yet encrypted accounts by the email itself)
       const byEmail = [{ email: new RegExp('^' + escapeRegex(email) + '$', 'i') }];
       const efp = User.fingerprintOf(email, 'email');

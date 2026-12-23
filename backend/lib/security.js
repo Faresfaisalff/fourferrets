@@ -64,31 +64,46 @@ const isLocal = (ip) => !isProd() && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.
 
 /**
  * Keep an in-memory counter small, whatever names or addresses strangers send: every 10 minutes the entries
- * `isOld` says are done are dropped. `map.refuses(key)` is true when it is full (after dropping finished
- * entries) and `key` is new: the caller then refuses the request. Live entries (a lock) are never thrown away.
+ * `isOld` says are done are dropped. `map.room(key)` before saving a new key: when full, finished entries are
+ * dropped, then the oldest entry that is not live (`isLive`: a lock) makes room. Live entries are never thrown
+ * away; if every entry is live, it answers false and the caller goes on without counting that one request
+ * (a flood must never lock out everyone else).
  * shortcut: per server process; use a shared store (Redis) if the site ever runs on several servers.
  */
-function keepSmall(map, isOld, max = 100000) {
+function keepSmall(map, isOld, isLive = () => false, max = 100000) {
   let swept = 0;
   const sweep = () => { swept = Date.now(); for (const [k, v] of map) if (isOld(v)) map.delete(k); };
   setInterval(sweep, 10 * 60 * 1000).unref();
-  map.refuses = (key) => {
-    if (map.has(key) || map.size < max) return false;
+  map.room = (key) => {
+    if (map.has(key) || map.size < max) return true;
     if (Date.now() - swept > 10000) sweep(); // at most every 10 seconds while it is full
-    return map.size >= max;
+    if (map.size < max) return true;
+    let looked = 0;
+    for (const [k, v] of map) { if (!isLive(v)) { map.delete(k); return true; } if (++looked >= 1000) break; }
+    return false;
   };
   return map;
 }
 
+/** The address a counter uses: an IPv6 address by its /64 network (one home or one server gets millions). */
+function netOf(ip) {
+  const a = String(ip || '');
+  if (!a.includes(':') || /^::ffff:\d+\.\d+\.\d+\.\d+$/i.test(a)) return a.replace(/^::ffff:/i, '');
+  const [head, tail = ''] = a.split('::');
+  const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+  const full = a.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
+  return full.slice(0, 4).map((x) => x.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
 /** At most `max` requests per `windowMs` from one address; then "429 try again later". */
 function rateLimit({ windowMs, max, message }) {
-  const hits = keepSmall(new Map(), (v) => v.reset < Date.now()); // ip → { n, reset }
+  const hits = keepSmall(new Map(), (v) => v.reset < Date.now(), (v) => v.n > max && v.reset > Date.now()); // network → { n, reset }
   return (req, res, next) => {
     if (isLocal(req.ip)) return next();
-    const now = Date.now();
-    let h = hits.get(req.ip);
-    if (!h && hits.refuses(req.ip)) return res.status(429).json({ error: message });
-    if (!h || h.reset < now) { h = { n: 0, reset: now + windowMs }; hits.set(req.ip, h); }
+    const now = Date.now(), key = netOf(req.ip);
+    let h = hits.get(key);
+    if (!h && !hits.room(key)) return next(); // full of blocked networks: this one goes uncounted
+    if (!h || h.reset < now) { h = { n: 0, reset: now + windowMs }; hits.set(key, h); }
     h.n += 1;
     if (h.n > max) {
       res.setHeader('Retry-After', String(Math.ceil((h.reset - now) / 1000)));
@@ -124,4 +139,4 @@ function noOperatorKeys(req, res, next) {
   next();
 }
 
-module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys, keepSmall };
+module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys, keepSmall, netOf };

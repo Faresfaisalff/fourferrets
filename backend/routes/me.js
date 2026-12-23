@@ -21,12 +21,12 @@ const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule
 
 // The current-password check (password change, account delete): 5 wrong tries per account,
 // then 15 minutes' wait, so a stolen login can't be used to guess the password.
-const { keepSmall } = require('../lib/security');
-const pwFails = keepSmall(new Map(), (f) => f.until < Date.now() && Date.now() - (f.at || 0) > 15 * 60 * 1000); // username → { n, until, at }
+const { keepSmall, netOf } = require('../lib/security');
+const pwFails = keepSmall(new Map(), (f) => f.until < Date.now() && Date.now() - (f.at || 0) > 15 * 60 * 1000, (f) => f.until > Date.now()); // username → { n, until, at }
 async function currentPasswordOk(user, typed) {
-  if (pwFails.refuses(user.username)) return 'locked';
   const f = pwFails.get(user.username) || { n: 0, until: 0 };
   if (f.until > Date.now()) return 'locked';
+  if (!pwFails.has(user.username) && !pwFails.room(user.username)) return 'locked'; // no room (100,000 accounts locked: a flood): wait
   // counted before the (slow) check, so many tries sent at once can't get past the limit
   f.n += 1; f.at = Date.now();
   if (f.n >= 5) { f.n = 0; f.until = Date.now() + 15 * 60 * 1000; }
@@ -276,13 +276,13 @@ function nameKey(s) {
 }
 // A few wrong tries are fine; many in a row are blocked for an hour (guessing contract numbers).
 const HOUR = 3600000;
-const linkTries = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR);   // account → { n, since }
-const linkTriesNet = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR); // network → { n, since }: new accounts get no fresh tries
+const linkTries = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR, (t) => t.n >= 5);   // account → { n, since }
+const linkTriesNet = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR, (t) => t.n >= LINK_PER_NET); // network → { n, since }: new accounts get no fresh tries
 const LINK_PER_NET = 15;
 /** Take one try (before the slow check, so tries sent at once can't get past the limit); false when none are left. */
 function takeTry(map, key, max) {
   let t = map.get(key);
-  if (!t && map.refuses(key)) return false;
+  if (!t && !map.room(key)) return false; // no room (a flood of live limits): no try that can't be counted
   if (!t || Date.now() - t.since > HOUR) { t = { n: 0, since: Date.now() }; map.set(key, t); }
   if (t.n >= max) return false;
   t.n += 1;
@@ -301,7 +301,7 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
     return res.status(400).json({ error: "Enter the contract number, the owner's name (at least two names) and the mobile number written in the contract." });
   }
   // 5 tries an hour per account and 15 per network, counted before the lookup
-  if (!takeTry(linkTries, u, 5) || !takeTry(linkTriesNet, String(req.ip || ''), LINK_PER_NET)) {
+  if (!takeTry(linkTries, u, 5) || !takeTry(linkTriesNet, netOf(req.ip), LINK_PER_NET)) {
     return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
   }
   const c = await Contract.findOne({ contractNo, gift: { $ne: true } }).select('contractNo username client.name client.phones').lean();
@@ -358,9 +358,9 @@ router.get('/chat', requireRole('client'), wrap(async (req, res) => {
 
 // POST /api/me/chat - clients only: send a message to Customer Service
 // A client sends at most 20 chat messages a minute and 300 a day (stops one account flooding support).
-const chatSent = keepSmall(new Map(), (c) => Date.now() - c.day > 86400000); // username → { min, minN, day, dayN }
+const chatSent = keepSmall(new Map(), (c) => Date.now() - c.day > 86400000, (c) => c.minN >= 20 || c.dayN >= 300); // username → { min, minN, day, dayN }
 function chatAllowed(u) {
-  if (chatSent.refuses(u)) return false;
+  if (!chatSent.has(u) && !chatSent.room(u)) return true; // no room: not counted
   const now = Date.now(), c = chatSent.get(u) || { min: 0, minN: 0, day: 0, dayN: 0 };
   if (now - c.min > 60000) { c.min = now; c.minN = 0; }
   if (now - c.day > 86400000) { c.day = now; c.dayN = 0; }
