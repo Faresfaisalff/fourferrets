@@ -144,10 +144,13 @@ test('F2 an over-long username is refused and the counters stay small', async ()
   const r = await call('POST', '/auth/login', null, { username: 'z'.repeat(5000), password: 'x' });
   expect(r.status).toBe(401);
   const { keepSmall } = require(path.join(BE, 'lib', 'security'));
-  const m = keepSmall(new Map(), () => false, 3);
-  for (let i = 0; i < 10; i++) m.set('k' + i, i);
-  expect(m.size).toBe(3);
-  expect([...m.keys()]).toEqual(['k7', 'k8', 'k9']);
+  const m = keepSmall(new Map(), (v) => v === 'done', 3);
+  m.set('a', 'lock'); m.set('b', 'lock'); m.set('c', 'done');
+  expect(m.refuses('a')).toBe(false);                 // a known key is always counted
+  expect(m.refuses('new')).toBe(false);               // full, but a finished entry makes room
+  expect(m.has('a') && m.has('b')).toBe(true);        // live locks are never thrown away
+  m.set('d', 'lock');
+  expect(m.refuses('new2')).toBe(true);               // full of live entries: new ones refused
 });
 
 test('F3 link-contract tries sent at once: at most 5 are checked', async () => {

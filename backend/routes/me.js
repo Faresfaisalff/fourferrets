@@ -24,6 +24,7 @@ const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule
 const { keepSmall } = require('../lib/security');
 const pwFails = keepSmall(new Map(), (f) => f.until < Date.now() && Date.now() - (f.at || 0) > 15 * 60 * 1000); // username → { n, until, at }
 async function currentPasswordOk(user, typed) {
+  if (pwFails.refuses(user.username)) return 'locked';
   const f = pwFails.get(user.username) || { n: 0, until: 0 };
   if (f.until > Date.now()) return 'locked';
   // counted before the (slow) check, so many tries sent at once can't get past the limit
@@ -281,6 +282,7 @@ const LINK_PER_NET = 15;
 /** Take one try (before the slow check, so tries sent at once can't get past the limit); false when none are left. */
 function takeTry(map, key, max) {
   let t = map.get(key);
+  if (!t && map.refuses(key)) return false;
   if (!t || Date.now() - t.since > HOUR) { t = { n: 0, since: Date.now() }; map.set(key, t); }
   if (t.n >= max) return false;
   t.n += 1;
@@ -358,6 +360,7 @@ router.get('/chat', requireRole('client'), wrap(async (req, res) => {
 // A client sends at most 20 chat messages a minute and 300 a day (stops one account flooding support).
 const chatSent = keepSmall(new Map(), (c) => Date.now() - c.day > 86400000); // username → { min, minN, day, dayN }
 function chatAllowed(u) {
+  if (chatSent.refuses(u)) return false;
   const now = Date.now(), c = chatSent.get(u) || { min: 0, minN: 0, day: 0, dayN: 0 };
   if (now - c.min > 60000) { c.min = now; c.minN = 0; }
   if (now - c.day > 86400000) { c.day = now; c.dayN = 0; }

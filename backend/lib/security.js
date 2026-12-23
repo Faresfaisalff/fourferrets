@@ -64,13 +64,19 @@ const isLocal = (ip) => !isProd() && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.
 
 /**
  * Keep an in-memory counter small, whatever names or addresses strangers send: every 10 minutes the entries
- * `isOld` says are done are dropped, and it never holds more than `max` (the oldest go first).
+ * `isOld` says are done are dropped. `map.refuses(key)` is true when it is full (after dropping finished
+ * entries) and `key` is new: the caller then refuses the request. Live entries (a lock) are never thrown away.
  * shortcut: per server process; use a shared store (Redis) if the site ever runs on several servers.
  */
 function keepSmall(map, isOld, max = 100000) {
-  setInterval(() => { for (const [k, v] of map) if (isOld(v)) map.delete(k); }, 10 * 60 * 1000).unref();
-  const set = map.set.bind(map);
-  map.set = (k, v) => { if (!map.has(k) && map.size >= max) map.delete(map.keys().next().value); return set(k, v); };
+  let swept = 0;
+  const sweep = () => { swept = Date.now(); for (const [k, v] of map) if (isOld(v)) map.delete(k); };
+  setInterval(sweep, 10 * 60 * 1000).unref();
+  map.refuses = (key) => {
+    if (map.has(key) || map.size < max) return false;
+    if (Date.now() - swept > 10000) sweep(); // at most every 10 seconds while it is full
+    return map.size >= max;
+  };
   return map;
 }
 
@@ -81,6 +87,7 @@ function rateLimit({ windowMs, max, message }) {
     if (isLocal(req.ip)) return next();
     const now = Date.now();
     let h = hits.get(req.ip);
+    if (!h && hits.refuses(req.ip)) return res.status(429).json({ error: message });
     if (!h || h.reset < now) { h = { n: 0, reset: now + windowMs }; hits.set(req.ip, h); }
     h.n += 1;
     if (h.n > max) {

@@ -69,11 +69,14 @@ function dayLocked(uname, ip) {
   if (f && Date.now() - f.since > DAY_MS) { dayFails.delete(uname); return false; }
   return !!(f && f.n >= DAY_MAX && f.ips.has(ip));
 }
+/** Count a wrong try for today; true if this network wasn't on the list yet (so a right password can take it off). */
 function noteDayFail(uname, ip) {
   const f = dayFails.get(uname) || { n: 0, since: Date.now(), ips: new Set() };
   f.n += 1;
-  if (f.ips.size < 1000) f.ips.add(ip);
+  const added = !f.ips.has(ip) && f.ips.size < 1000;
+  if (added) f.ips.add(ip);
   dayFails.set(uname, f);
+  return added;
 }
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).
@@ -162,15 +165,22 @@ router.post('/login', async (req, res) => {
     if (!isBootstrap && dayLocked(uname, req.ip)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
     // The try is counted now, before the slow password check, so many tries sent at once can't get past the
     // limits; a right password takes it back.
-    noteFail(lockKey); if (!isBootstrap) noteDayFail(uname, req.ip);
+    // full of other names' counts (a flood): refuse new ones rather than forget anyone's lock
+    if (loginFails.refuses(lockKey) || (!isBootstrap && dayFails.refuses(uname))) return res.status(429).json({ error: 'Too many tries right now. Please wait a few minutes.' });
+    noteFail(lockKey);
+    const netAdded = !isBootstrap && noteDayFail(uname, req.ip);
     const untry = () => {
       loginFails.delete(lockKey);
       const d = !isBootstrap && dayFails.get(uname);
       if (d && d.n > 0) d.n -= 1;
+      if (d && netAdded) d.ips.delete(req.ip); // this network made no wrong try after all
     };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).
     const fail = (exists) => {
+      // (a right password checked at the same moment may have taken this network off: put it back)
+      const d = !isBootstrap && dayFails.get(uname);
+      if (d && d.ips.size < 1000) d.ips.add(req.ip);
       const locked = lockedFor(lockKey) > 0;
       audit(req, locked ? 'login.locked' : 'login.fail', { by: '', target: exists ? uname : '(unknown username)' });
     };
@@ -256,7 +266,7 @@ router.post('/forgot', async (req, res) => {
     if (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter your email address.' });
     if (!isConfigured()) return res.status(503).json({ error: "Email isn't set up yet. Please contact us to reset your password." });
     const asked = (resetAsks.get(email) || []).filter((t) => Date.now() - t < RESET_MS);
-    if (asked.length < 3) {
+    if (asked.length < 3 && !resetAsks.refuses(email)) { // full (a flood): no email, same answer
       asked.push(Date.now()); resetAsks.set(email, asked);
       // email is encrypted: find by its fingerprint (older, not yet encrypted accounts by the email itself)
       const byEmail = [{ email: new RegExp('^' + escapeRegex(email) + '$', 'i') }];
