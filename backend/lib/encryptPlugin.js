@@ -74,7 +74,8 @@ module.exports = function encryptPlugin(schema, { fields = [], fingerprints = []
   };
 
   /* ---- saving ---- */
-  schema.pre('save', function (next) {
+  // mongoose 9: hooks get no next(); they finish when the function returns
+  schema.pre('save', function () {
     // fingerprints for new documents or changed source fields
     fingerprints.forEach(({ from, to, kind }) => {
       if (!(this.isNew || this.isModified(from.split('.')[0]))) return;
@@ -90,19 +91,17 @@ module.exports = function encryptPlugin(schema, { fields = [], fingerprints = []
       }
     });
     walk(this, fields, enc);
-    next();
   });
   schema.post('save', function (doc) { decryptAny(doc); });
 
-  schema.pre('insertMany', function (next, docs) { (Array.isArray(docs) ? docs : [docs]).forEach(encryptPlain); next(); });
+  schema.pre('insertMany', function (docs) { (Array.isArray(docs) ? docs : [docs]).forEach(encryptPlain); });
   schema.post('insertMany', function (docs) { (Array.isArray(docs) ? docs : [docs]).forEach(decryptAny); });
 
   for (const op of ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'findOneAndReplace']) {
-    schema.pre(op, function (next) {
+    schema.pre(op, function () {
       const u = this.getUpdate();
       if (op === 'replaceOne' || op === 'findOneAndReplace') encryptPlain(u); else encryptUpdate(u);
       this.setUpdate(u);
-      next();
     });
   }
 

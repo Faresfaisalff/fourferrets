@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-time setup of a new Ubuntu 24.04 server for Four Ferrets. Run as root:  sudo bash setup-server.sh
-# Installs: Node.js 20, MongoDB 8 (only reachable from the server itself, with a password),
+# Installs: Node.js 24, MongoDB 8 (only reachable from the server itself, with a password),
 # Nginx, free https certificates (certbot), a firewall, automatic security updates and
 # protection against password guessing on the server login (fail2ban).
 set -euo pipefail
@@ -26,8 +26,8 @@ printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLo
 systemctl restart ssh || systemctl restart sshd
 systemctl enable --now fail2ban
 
-echo "== Node.js 20"
-curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+echo "== Node.js 24"
+curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
 apt-get install -y nodejs
 
 echo "== MongoDB 8"
