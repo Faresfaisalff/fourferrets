@@ -63,7 +63,7 @@ async function settleSheet(sheet) {
   const ids = sheet.items.filter((i) => i.kind === 'installment').map((i) => i.paymentId).filter(Boolean);
   if (!ids.length) return;
   const Contract = require('../models/Contract');
-  await Contract.updateMany({ 'payments._id': { $in: ids } }, { $unset: { 'payments.$[p].pending': 1 } }, { arrayFilters: [{ 'p._id': { $in: ids } }] });
+  await Contract.updateMany({ 'payments._id': { $in: ids } }, { $unset: { 'payments.$[p].pending': 1 }, $inc: { __v: 1 } }, { arrayFilters: [{ 'p._id': { $in: ids } }] });
 }
 
 /** Payments removed (deleted or undone) also leave sheets that were not printed yet; printed paper stays as it is. */

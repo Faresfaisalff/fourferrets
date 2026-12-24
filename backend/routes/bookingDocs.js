@@ -60,6 +60,8 @@ router.post('/:id', wrap(async (req, res, next) => {
   const kind = req.body.kind;
   if (!(person >= 0 && person < (r.travelers || []).length)) return res.status(400).json({ error: 'Choose the traveller.' });
   if (!KINDS.includes(kind)) return res.status(400).json({ error: 'Choose what the paper is.' });
+  const replacing = (r.documents || []).filter((d) => d.person === person && d.kind === kind && d.uploadedBy === req.user.username).reduce((n, d) => n + (d.size || 0), 0);
+  if (!(await docs.clientHasRoom(req.user, req.file && req.file.size, replacing))) return res.status(400).json({ error: docs.QUOTA_FULL });
   const saved = await docs.save(AREA, r._id, req.file);
   if (saved.error) return res.status(400).json({ error: saved.error });
   const old = (r.documents || []).filter((d) => d.person === person && d.kind === kind);

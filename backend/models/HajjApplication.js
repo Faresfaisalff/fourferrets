@@ -94,6 +94,7 @@ HajjApplicationSchema.statics.dueOf = (a) => {
 
 // Personal data is saved encrypted (lib/encryptPlugin.js).
 HajjApplicationSchema.index({ 'applicants.idFp': 1 });
+HajjApplicationSchema.index({ 'documents.uploadedBy': 1 }); // a client's papers quota (lib/privateDocs.js)
 HajjApplicationSchema.plugin(encryptPlugin, { fields: ['applicants.name', 'applicants.idNumber', 'applicants.phone', 'notes'], fingerprints: [{ from: 'applicants.idNumber', to: 'idFp', kind: 'digits' }] });
 
 module.exports = mongoose.model('HajjApplication', HajjApplicationSchema);

@@ -68,7 +68,7 @@ router.delete('/:id/items/:paymentId', wrap(async (req, res) => {
   if (!item) return res.status(404).json({ error: 'Payment not found on this sheet.' });
   if (item.kind === 'extension') return res.status(400).json({ error: 'This is an extension fee: undo the extension in the contract instead.' });
   // (if the contract no longer has it, it was already removed there: the sheet line is just cleaned up)
-  await Contract.updateOne({ contractNo: item.contractNo, 'payments._id': item.paymentId }, { $pull: { payments: { _id: item.paymentId } }, $set: { updatedBy: req.user.username } });
+  await Contract.updateOne({ contractNo: item.contractNo, 'payments._id': item.paymentId }, { $pull: { payments: { _id: item.paymentId } }, $set: { updatedBy: req.user.username }, $inc: { __v: 1 } });
   const updated = await CollectionSheet.findOneAndUpdate({ _id: sheet._id }, { $pull: { items: { paymentId: item.paymentId } } }, { new: true });
   require('../lib/audit').audit(req, 'collection.remove', { target: String(sheet.no), detail: `${item.contractNo} ${item.amount}` });
   res.json((await view([updated]))[0]);

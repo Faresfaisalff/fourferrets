@@ -76,4 +76,18 @@ function sendFileDecrypted(res, full) {
   fs.promises.readFile(full).then((buf) => res.end(decBuffer(buf))).catch(() => { if (!res.headersSent) res.status(500).json({ error: 'Could not open the file.' }); });
 }
 
-module.exports = { ROOT, sniff, singleFile, save, remove, send, sendFileDecrypted };
+// A client account keeps at most this much in papers (Hajj and bookings together): 10 people x 4 papers x 6 MB
+// fits easily, and anyone signing up can't fill the disk the database and backups share.
+const CLIENT_MAX_BYTES = 300 * 1024 * 1024;
+const QUOTA_FULL = 'You have uploaded a lot of papers already. Please contact us to upload more.';
+/** Room for `size` more bytes of papers uploaded by this client? `replacing`: bytes of the paper the upload replaces. */
+async function clientHasRoom(user, size, replacing = 0) {
+  if (!user || user.role !== 'client') return true;
+  const sumOf = (model) => require('../models/' + model).aggregate([
+    { $match: { 'documents.uploadedBy': user.username } }, { $unwind: '$documents' },
+    { $match: { 'documents.uploadedBy': user.username } }, { $group: { _id: null, n: { $sum: { $ifNull: ['$documents.size', 0] } } } }]);
+  const [h, r] = await Promise.all([sumOf('HajjApplication'), sumOf('Reservation')]);
+  return ((h[0] && h[0].n) || 0) + ((r[0] && r[0].n) || 0) - (replacing || 0) + (size || 0) <= CLIENT_MAX_BYTES;
+}
+
+module.exports = { ROOT, sniff, singleFile, save, remove, send, sendFileDecrypted, clientHasRoom, QUOTA_FULL };

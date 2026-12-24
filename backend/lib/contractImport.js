@@ -106,7 +106,8 @@ function keepMissingColumns(newDoc, oldDoc, present) {
 /* ---------------- cell helpers ---------------- */
 
 const isBlank = (v) => v === '' || v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
-const str = (v) => (isBlank(v) ? undefined : String(v).trim());
+// a cell that looks like the server's encrypted text ("enc:...") is left out: it would be decrypted and shown
+const str = (v) => (isBlank(v) || /^\s*enc:/i.test(String(v)) ? undefined : String(v).trim());
 
 function num(v) {
   if (isBlank(v)) return undefined;

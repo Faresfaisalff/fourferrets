@@ -220,9 +220,9 @@ async function createApplication({ body, user, source, allowClosed, perms = {}, 
     const i = whichOf(ownDup);
     return { status: 409, body: { error: `ID number …${ids[i].slice(-4)} is already on your application ${ownDup.appNo} this season.`, index: i, field: 'idNumber' } };
   }
-  // On another account's application: a client is never told (that would let anyone look people up, or block a
-  // real person by entering their number first). It is registered, and both are marked for staff to check
-  // (idCheck); marked entries are left out of the draw until staff sort them out.
+  // On another account's application: a client is never told (that would let anyone look people up). It is
+  // registered and marked for staff to check (idCheck), so it stays out of the draw until staff sort it out. Only
+  // the newcomer is marked: nobody can take someone's earlier entry out of the draw by typing their number.
   if (dups.length && source !== 'client') {
     const i = whichOf(dups[0]);
     return { status: 409, body: { error: `ID number …${ids[i].slice(-4)} is already on application ${dups[0].appNo} this season.`, index: i, field: 'idNumber' } };
@@ -267,7 +267,6 @@ async function createApplication({ body, user, source, allowClosed, perms = {}, 
         contractNo, source, createdBy: user.username,
         ...(dups.length ? { idCheck: true } : {})
       });
-      if (dups.length) await HajjApplication.updateMany({ _id: { $in: dups.map((d) => d._id) } }, { $set: { idCheck: true } });
       return { status: 201, body: app };
     } catch (e) {
       if (e.code !== 11000) { if (holds) await giveSeats(season._id, pkg._id, persons); throw e; }
@@ -356,7 +355,7 @@ async function cancelApp(a, by, reason) {
     { status: 'cancelled', seatsHeld: 0, cancelledBy: by, cancelledAt: new Date(), ...(reason ? { cancelReason: reason } : {}) }, NOT_PAID);
   if (!before) return false;
   if (before.seatsHeld) await giveSeats(before.seasonId, before.packageId, before.seatsHeld);
-  if (before.idCheck) await recheckIds(before);
+  await recheckIds(before);
   return true;
 }
 
@@ -598,7 +597,9 @@ router.post('/seasons/:id/draw', requireAuth, requirePower('hajjSeasons'), wrap(
   // Entries with an ID number also on another application (idCheck), or with papers missing, are left out
   // until staff sort them out (the same check as marking one "won" by hand).
   const waiting = await HajjApplication.find({ seasonId: season._id, type: 'lottery', status: 'registered' });
-  const entries = waiting.filter((a) => !a.idCheck && !missingDocs(a.toObject()));
+  // with a lottery fee, only entries that paid it (an unpaid entry made by anyone can't win a place)
+  const feePaid = (a) => !(a.fee > 0) || (a.paid || 0) >= a.fee * (a.persons || 1);
+  const entries = waiting.filter((a) => !a.idCheck && !missingDocs(a.toObject()) && feePaid(a));
   if (!entries.length) return res.status(400).json({ error: 'No entries are waiting for the lottery.' });
   // Fair shuffle with a cryptographic random source.
   for (let i = entries.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [entries[i], entries[j]] = [entries[j], entries[i]]; }
@@ -730,6 +731,8 @@ router.post('/applications/:id/documents', requireAuth, wrap(async (req, res, ne
   const kind = req.body.kind;
   if (!(person >= 0 && person < a.applicants.length)) return res.status(400).json({ error: 'Choose the person.' });
   if (!DOC_KINDS.includes(kind)) return res.status(400).json({ error: 'Choose what the paper is.' });
+  const replacing = a.documents.filter((d) => d.person === person && d.kind === kind && d.uploadedBy === req.user.username).reduce((n, d) => n + (d.size || 0), 0);
+  if (!(await require('../lib/privateDocs').clientHasRoom(req.user, req.file && req.file.size, replacing))) return res.status(400).json({ error: require('../lib/privateDocs').QUOTA_FULL });
   // saved encrypted in private-uploads/hajj/<id>, only if the disk has room (lib/privateDocs.js)
   const saved = await require('../lib/privateDocs').save('hajj', String(a._id), req.file);
   if (saved.error) return res.status(400).json({ error: saved.error });

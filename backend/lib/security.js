@@ -139,7 +139,7 @@ function hasOperatorKey(v, depth = 0) {
 /** Text that looks like the server's own encrypted values ("enc:1:..."): stored as it is, it would be
  *  decrypted and shown back, so copied ciphertext could be read. Forms never send it. */
 function hasCipherText(v, depth = 0) {
-  if (typeof v === 'string') return v.startsWith('enc:');
+  if (typeof v === 'string') return /^\s*enc:/i.test(v); // also with spaces in front (fields are trimmed before saving)
   if (!v || typeof v !== 'object' || depth > 20) return false;
   return Object.values(v).some((x) => hasCipherText(x, depth + 1));
 }

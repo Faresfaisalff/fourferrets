@@ -125,6 +125,7 @@ const ReservationSchema = new mongoose.Schema(
   { timestamps: true }
 );
 ReservationSchema.index({ scheduleId: 1, status: 1 });
+ReservationSchema.index({ 'documents.uploadedBy': 1 }); // a client's papers quota (lib/privateDocs.js)
 ReservationSchema.index({ staffAlert: 1, createdAt: -1 }, { partialFilterExpression: { staffAlert: true } });
 ReservationSchema.index({ 'extraPayments.receiptNo': 1 });
 ReservationSchema.index({ activeKey: 1 }, { unique: true, partialFilterExpression: { activeKey: { $type: 'string' } } });

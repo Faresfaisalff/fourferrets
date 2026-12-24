@@ -125,7 +125,9 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
   // A one-person contract booked alone goes into a shared room: men or women.
   const shared = require('./sharedRooms');
   const toSharedRoom = !extra.room && shared.needsSharedRoom(c, travelers);
-  const roomGender = toSharedRoom ? (['men', 'women'].includes(askedGender) ? askedGender : shared.genderFromId(c.client && c.client.idNumber)) : null;
+  // men or women: from the national ID when it tells (a client can't pick the other); the choice only when it doesn't
+  const idGender = shared.genderFromId(c.client && c.client.idNumber);
+  const roomGender = toSharedRoom ? ((user && user.role === 'client' && idGender) ? idGender : (['men', 'women'].includes(askedGender) ? askedGender : idGender)) : null;
   if (toSharedRoom && !roomGender) return { status: 400, body: { error: 'Choose Men or Women: a one-person contract goes into a shared room.', field: 'gender' } };
   const xNights = Math.max(0, Math.min(MAX_EXTRA_NIGHTS, parseInt(extraNights, 10) || 0));
 
@@ -229,7 +231,8 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
       await reservation.save();
     } catch (err) {
       await cancelBooking(reservation, user.username, 'Could not place in a shared room.');
-      return { status: 500, body: { error: err.message || 'Could not place the client in a shared room.' } };
+      console.error('Shared room:', err && err.message); // the details stay in the server log
+      return { status: 500, body: { error: 'Could not place the client in a shared room. Please try again.' } };
     }
   }
   if (!needsApproval) await confirmReservation(reservation); // staff bookings need no approval

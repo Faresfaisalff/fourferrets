@@ -179,7 +179,9 @@ const ContractSchema = new Schema(
     createdBy: { type: String, trim: true },
     updatedBy: { type: String, trim: true } // last person to edit it on the website
   },
-  { timestamps: true, minimize: true }
+  // optimisticConcurrency: a save() of a contract that changed since it was read is refused (409), so saving the
+  // whole payments list can never wipe a payment recorded at the same moment (those updates bump __v too)
+  { timestamps: true, minimize: true, optimisticConcurrency: true }
 );
 
 ContractSchema.index({ 'client.phonesFp': 1 });

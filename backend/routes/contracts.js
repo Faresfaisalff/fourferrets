@@ -316,9 +316,10 @@ router.put('/:contractNo/collector', need('assignCollector'), wrap(async (req, r
   const v = await validCollector(req.body && req.body.collector);
   if (v.error) return res.status(400).json({ error: v.error });
   const update = v.name ? { $set: { 'team.collector': v.name, updatedBy: req.user.username } } : { $unset: { 'team.collector': 1 }, $set: { updatedBy: req.user.username } };
-  const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo, gift: { $ne: true } }, update, { new: true }).lean();
-  if (!c) return res.status(404).json({ error: 'Contract not found.' });
-  res.json(contractReply(req, c));
+  const was = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo, gift: { $ne: true } }, update, { new: false }).lean();
+  if (!was) return res.status(404).json({ error: 'Contract not found.' });
+  require('../lib/audit').audit(req, 'contract.collector', { target: was.contractNo, detail: `${(was.team && was.team.collector) || '-'} -> ${v.name || '-'}` });
+  res.json(contractReply(req, await Contract.findById(was._id).lean()));
 }));
 
 // POST /api/contracts/collector-bulk { contractNos: [...], collector }  - the same collector for many contracts
@@ -330,6 +331,7 @@ router.post('/collector-bulk', need('assignCollector'), wrap(async (req, res) =>
   if (v.error) return res.status(400).json({ error: v.error });
   const update = v.name ? { $set: { 'team.collector': v.name, updatedBy: req.user.username } } : { $unset: { 'team.collector': 1 }, $set: { updatedBy: req.user.username } };
   const r = await Contract.updateMany({ contractNo: { $in: nos }, gift: { $ne: true } }, update);
+  require('../lib/audit').audit(req, 'contract.collectorBulk', { target: `${r.modifiedCount} contract(s)`, detail: `-> ${v.name || '-'}: ${nos.slice(0, 30).join(', ')}${nos.length > 30 ? ' ...' : ''}` });
   res.json({ updated: r.modifiedCount, matched: r.matchedCount, collector: v.name });
 }));
 
@@ -393,6 +395,17 @@ const oneAtATime = (fn) => { const run = createQueue.then(fn, fn); createQueue =
 router.post('/', canCreate, wrap(async (req, res) => {
   const { doc, errors } = buildManualContract(req.body, req.user.username);
   if (errors) return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
+  // Money received, discounts and the collector take the same powers as editing them (quick edit, full edit):
+  // without the power they start empty.
+  for (const p of Object.keys(EDIT_POWER)) {
+    if (req.perms.admin || req.perms[EDIT_POWER[p]]) continue;
+    const [a, b] = p.split('.');
+    if (b) { if (doc[a]) delete doc[a][b]; } else delete doc[a];
+  }
+  if (doc.team && doc.team.collector) {
+    const ok = await validCollector(doc.team.collector);
+    if (ok.error) return res.status(400).json({ error: ok.error, field: 'team.collector' });
+  }
   // linkUsername: put the new contract on the client's website account. Allowed when that account
   // is already on another contract with the same mobile / national ID (or with the "link" access).
   const linkTo = String(req.body.linkUsername || '').trim().toLowerCase();
@@ -466,6 +479,10 @@ router.put('/:contractNo/full', wrap(async (req, res) => {
   // Someone editing only their own contracts can't move its end later (that is a paid extension).
   const editAll = req.perms.admin || req.perms.edit === 'all';
   if (!editAll && existing.endOfContract && doc.endOfContract && doc.endOfContract > existing.endOfContract) doc.endOfContract = existing.endOfContract;
+  // Once money came in, someone editing only their own contracts can't change what it costs or what it gives
+  // (that would cut the client's debt or add nights): those fields are kept. Before, they can fix their typing.
+  const paidSome = (existing.payments || []).length || (existing.depositCollected || 0) > 0 || (existing.installmentsCollected || 0) > 0;
+  if (!editAll && paidSome) ['purchasePrice', 'purchaseType', 'deposit', 'installmentPlan', 'installmentEveryMonths', 'firstDueDate', 'nights', 'hotelsLevel', 'yearsOfContract', 'pax', 'giftsAllowed'].forEach(keep);
   const newCollector = doc.team && doc.team.collector;
   if (newCollector && newCollector !== pathValue(existing, 'team.collector')) {
     const ok = await validCollector(newCollector);
@@ -739,7 +756,7 @@ async function toSheet(req, contractNo, p, dues) {
   try { await addToSheet(req.user, contractNo, p, dues); } catch (e) {
     console.error('Collection sheet:', e.message);
     // not on any sheet, so no print would ever settle it: count it as paid now
-    if (p.pending) await Contract.updateOne({ contractNo, 'payments._id': p._id }, { $unset: { 'payments.$.pending': 1 } });
+    if (p.pending) await Contract.updateOne({ contractNo, 'payments._id': p._id }, { $unset: { 'payments.$.pending': 1 }, $inc: { __v: 1 } });
   }
 }
 
@@ -795,7 +812,7 @@ router.post('/:contractNo/payments', wrap(async (req, res) => {
   const n = (c.payments || []).length;
   const updated = await Contract.findOneAndUpdate(
     { _id: c._id, $expr: { $eq: [{ $size: { $ifNull: ['$payments', []] } }, n] } }, // nobody added one meanwhile
-    { $push: { payments: { $each: parts.map((x, i) => ({ kind, amount: x.amount, date, method, receiptNo: receipts[i] || undefined, pending: kind === 'installment' || undefined, manualReceipt: manual || undefined, note, recordedBy: req.user.username })) } }, $set: { updatedBy: req.user.username } },
+    { $push: { payments: { $each: parts.map((x, i) => ({ kind, amount: x.amount, date, method, receiptNo: receipts[i] || undefined, pending: kind === 'installment' || undefined, manualReceipt: manual || undefined, note, recordedBy: req.user.username })) } }, $set: { updatedBy: req.user.username }, $inc: { __v: 1 } },
     { new: true }
   );
   if (!updated) {
@@ -833,6 +850,8 @@ router.post('/:contractNo/extend', wrap(async (req, res) => {
   if (c.endOfContract && newEnd <= c.endOfContract) return res.status(400).json({ error: 'The new end date must be after the current one.', field: 'newEnd' });
   const fee = r2(b.fee);
   if (fee < 0) return res.status(400).json({ error: 'Enter the extension fee.', field: 'fee' });
+  // a free extension changes the contract without money: it takes edit-all-contracts access, not only "record payments"
+  if (fee === 0 && !(req.perms.admin || req.perms.edit === 'all')) return res.status(403).json({ error: 'Enter the extension fee. A free extension needs access to edit all contracts.', field: 'fee' });
   const receiptNo = String(b.receiptNo || '').trim().slice(0, 40);
   const usedBy = await receiptUsedBy(receiptNo);
   if (usedBy) return res.status(409).json({ error: `Receipt ${receiptNo} was already recorded (${usedBy}).`, field: 'receiptNo' });
@@ -988,12 +1007,15 @@ const moneyIn = (v) => (v === '' || v === null || v === undefined ? null : r2(v)
 // GET /api/contracts/:contractNo/cancel-info → what cancelling would do: paid so far, open bookings.
 router.get('/:contractNo/cancel-info', need('cancelContract'), wrap(async (req, res) => {
   const c = await Contract.findOne({ contractNo: req.params.contractNo }).lean();
-  if (!c) return res.status(404).json({ error: 'Contract not found.' });
+  if (!c || (!req.perms.read && !isOwnContract(req.user, c))) return res.status(404).json({ error: 'Contract not found.' });
   const comp = computeContract(c);
   const bookings = await openBookingsOf(c.contractNo).select('destination start end seats status').lean();
+  // only the sections this employee may see (cancelling needs what was paid; price and nights only if visible)
+  const sections = visibleSections(req.perms, req.user, c);
+  const seesNights = sections.includes('nights');
   res.json({
-    totalPaid: comp.totalPaid, purchasePrice: c.purchasePrice || 0, nights: c.nights || 0,
-    nightsUsed: (c.nightsUsed || 0) + (c.websiteNights || 0), nightsBalance: comp.nightsBalance,
+    totalPaid: comp.totalPaid, purchasePrice: sections.includes('payments') ? c.purchasePrice || 0 : null,
+    nights: seesNights ? c.nights || 0 : null, nightsUsed: seesNights ? (c.nightsUsed || 0) + (c.websiteNights || 0) : null, nightsBalance: seesNights ? comp.nightsBalance : null,
     bookings: bookings.map((b) => ({ _id: b._id, destination: b.destination, start: b.start, end: b.end, seats: b.seats, status: b.status }))
   });
 }));
@@ -1003,7 +1025,7 @@ router.get('/:contractNo/cancel-info', need('cancelContract'), wrap(async (req, 
 // Open trip bookings on the contract are cancelled too (seats and nights given back).
 router.post('/:contractNo/cancel', need('cancelContract'), wrap(async (req, res) => {
   const c = await Contract.findOne({ contractNo: req.params.contractNo }).lean();
-  if (!c) return res.status(404).json({ error: 'Contract not found.' });
+  if (!c || (!req.perms.read && !isOwnContract(req.user, c))) return res.status(404).json({ error: 'Contract not found.' });
   if (c.gift) return res.status(400).json({ error: 'A gift guest is not a contract.' });
   if (isCancelled(c)) return res.status(400).json({ error: 'This contract is already cancelled.' });
   const b = req.body || {};
@@ -1052,6 +1074,7 @@ router.post('/:contractNo/cancel', need('cancelContract'), wrap(async (req, res)
     ? await Contract.findOneAndUpdate({ _id: c._id }, { $set: { 'cancellation.bookingsCancelled': open.length } }, { new: true }).lean()
     : updated;
   notify({ contractNo: c.contractNo }, 'contractCancelled', { id: c.contractNo, contractNo: c.contractNo });
+  require('../lib/audit').audit(req, 'contract.cancel', { target: c.contractNo, detail: `paid ${totalPaid}, fees ${fees}, used nights ${usedNightsCost}, refund ${refunded}${refundPlan ? ' in ' + refundPlan.length + ' part(s)' : ''}, ${open.length} booking(s) cancelled` });
   res.json(contractReply(req, final));
 }));
 
@@ -1093,9 +1116,11 @@ router.delete('/:contractNo/refund/:no/paid', need('deletePayments'), wrap(async
 // DELETE /api/contracts/:contractNo/cancel - Admin: undo a cancellation (trip bookings are not brought back).
 router.delete('/:contractNo/cancel', wrap(async (req, res) => {
   if (!req.perms.admin) return res.status(403).json({ error: 'Only the Admin can undo a cancellation.' });
-  const c = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, { $unset: { cancellation: 1 }, $set: { 'flags.CXL': false, updatedBy: req.user.username } }, { new: true }).lean();
-  if (!c) return res.status(404).json({ error: 'Contract not found.' });
-  res.json(contractReply(req, c));
+  const was = await Contract.findOneAndUpdate({ contractNo: req.params.contractNo }, { $unset: { cancellation: 1 }, $set: { 'flags.CXL': false, updatedBy: req.user.username } }, { new: false }).lean();
+  if (!was) return res.status(404).json({ error: 'Contract not found.' });
+  const k = was.cancellation || {};
+  require('../lib/audit').audit(req, 'contract.cancelUndo', { target: was.contractNo, detail: `refund was ${k.refunded ?? 0}, ${(k.refundPlan || []).filter((p) => p.paidDate).length} part(s) already paid out` });
+  res.json(contractReply(req, await Contract.findById(was._id).lean()));
 }));
 
 // POST /api/contracts/:contractNo/archive  /  DELETE .../archive - Admin only.

@@ -108,6 +108,8 @@ app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
 app.use((err, req, res, next) => {
   console.error(err);
   if (res.headersSent) return next(err);
+  // a record changed by someone else meanwhile (models/Contract.js optimisticConcurrency)
+  if (err && err.name === 'VersionError') return res.status(409).json({ error: 'This changed meanwhile. Please reload and try again.' });
   res.status(err.status || 500).json({ error: err.status ? err.message : 'Something went wrong on the server.' });
 });
 
