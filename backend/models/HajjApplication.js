@@ -75,6 +75,8 @@ const HajjApplicationSchema = new mongoose.Schema(
 
     decidedBy: String, decidedAt: Date,      // who marked won / lost
     wonByDraw: Boolean,
+    // an ID number on it is also on another open application this season: staff check, it stays out of the draw
+    idCheck: Boolean,
     cancelledBy: String, cancelledAt: Date, cancelReason: String
   },
   { timestamps: true }

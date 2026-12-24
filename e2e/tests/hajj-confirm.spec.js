@@ -29,7 +29,7 @@ test.beforeAll(async () => {
     direct: { enabled: true }, packages: [{ name: { en: 'ZZTEST pkg', ar: 'ZZTEST pkg' }, price: 1000, seats: 5, seatsLeft: 5, forDirect: true, forLottery: false }] });
   seasonId = String(s._id); pkgId = String(s.packages[0]._id);
 });
-test.afterAll(async () => { await removeTestSeason(); await db.disconnect(); });
+test.afterAll(async () => { await removeTestSeason(); await model('AuditLog').deleteMany({ action: 'hajj.apply', by: db.CLIENT }); await db.disconnect(); });
 
 test('a client\'s direct booking waits; staff confirm takes the places', async ({ browser }) => {
   const client = await browser.newPage();

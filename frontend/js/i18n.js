@@ -849,7 +849,7 @@ Object.assign(STRINGS.en, {
   'hj.view':'View', 'hj.upload':'Upload', 'hj.replace':'Replace', 'hj.fileTooBig':'The file is too big (6 MB at most)',
   'hj.docDeleteConfirm':'Remove this file?', 'hj.fileNotFound':'File not found', 'hj.papers':'ID papers', 'hj.chooseFile':'Choose a photo or PDF',
   'hj.uploading':'Uploading the papers…', 'hj.papersSent':'{n} file uploaded.|{n} files uploaded', 'hj.papersLater':'You can upload the ID papers later from your Hajj card',
-  'hj.papersMissing':'{n} paper still to upload|{n} papers still to upload', 'hj.papersDone':'All ID papers uploaded',
+  'hj.papersMissing':'{n} paper still to upload|{n} papers still to upload', 'hj.papersDone':'All ID papers uploaded', 'hj.idCheck':'Check ID: also on another application', 'hj.idCheckHint':'An ID number on this application is also on another one this season. It stays out of the draw until one of them is cancelled.',
   'hj.peopleHint':'Add yourself and anyone travelling with you. Names exactly as on the ID. Birth date and gender are read from the national ID. Upload a photo of both sides of each ID (or the passport page) and a personal photo; you can also do it later.'
 });
 Object.assign(STRINGS.ar, {
@@ -861,7 +861,7 @@ Object.assign(STRINGS.ar, {
   'hj.view':'عرض', 'hj.upload':'رفع', 'hj.replace':'استبدال', 'hj.fileTooBig':'الملف كبير جدًا (٦ ميجابايت كحد أقصى)',
   'hj.docDeleteConfirm':'حذف هذا الملف؟', 'hj.fileNotFound':'الملف غير موجود', 'hj.papers':'أوراق الهوية', 'hj.chooseFile':'اختر صورة أو ملف PDF',
   'hj.uploading':'جارٍ رفع الأوراق…', 'hj.papersSent':'تم رفع ملف واحد.|تم رفع ملفين.|تم رفع {n} ملفات.|تم رفع {n} ملفًا.|تم رفع {n} ملف', 'hj.papersLater':'يمكنك رفع أوراق الهوية لاحقًا من بطاقة الحج',
-  'hj.papersMissing':'متبقٍ رفع ورقة واحدة|متبقٍ رفع ورقتين|متبقٍ رفع {n} أوراق|متبقٍ رفع {n} ورقة|متبقٍ رفع {n} ورقة', 'hj.papersDone':'تم رفع كل أوراق الهوية',
+  'hj.papersMissing':'متبقٍ رفع ورقة واحدة|متبقٍ رفع ورقتين|متبقٍ رفع {n} أوراق|متبقٍ رفع {n} ورقة|متبقٍ رفع {n} ورقة', 'hj.papersDone':'تم رفع كل أوراق الهوية', 'hj.idCheck':'راجع الهوية: مسجلة في طلب آخر', 'hj.idCheckHint':'رقم هوية في هذا الطلب مسجل أيضًا في طلب آخر هذا الموسم. لا يدخل القرعة حتى يُلغى أحدهما.',
   'hj.peopleHint':'أضف نفسك ومن سيسافر معك. الأسماء كما في البطاقة. تاريخ الميلاد والنوع يُقرآن من الرقم القومي. ارفع صورة وجه وظهر كل بطاقة (أو صفحة الجواز) وصورة شخصية؛ ويمكنك ذلك لاحقًا أيضًا.'
 });
 

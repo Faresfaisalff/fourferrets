@@ -112,7 +112,7 @@ const multer = require('multer');
 const { sniff } = require('../lib/privateDocs');
 const PIC_DIR = path.join(__dirname, '..', 'uploads', 'guide');
 const MAX_PHOTOS = 10;
-const picUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 6 * 1024 * 1024, files: 1 } });
+const picUpload = multer({ storage: multer.memoryStorage(), limits: require('../lib/security').uploadLimits(6 * 1024 * 1024, 10) });
 const removePic = (file) => fs.promises.unlink(path.join(PIC_DIR, path.basename(file))).catch(() => {});
 const withPic = (req, res, next) => picUpload.single('file')(req, res, (err) => (err
   ? res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'The picture is too big (6 MB at most).' : 'Could not read the picture.' })

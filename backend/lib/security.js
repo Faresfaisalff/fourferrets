@@ -95,6 +95,15 @@ function netOf(ip) {
   return full.slice(0, 4).map((x) => x.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
+/**
+ * Limits for an upload form (multer): one file and at most `fields` short text fields with plain names (no
+ * a[b] or a[123]: such names can make the form reader do billions of steps), so a small request can't stall
+ * or fill the server.
+ */
+function uploadLimits(fileSize, fields = 4, fieldSize = 1000) {
+  return { fileSize, files: 1, fields, parts: fields + 1, fieldSize, fieldNameSize: 100, fieldNestingDepth: 0, fieldArrayIndexLimit: 0 };
+}
+
 /** At most `max` requests per `windowMs` from one address; then "429 try again later". */
 function rateLimit({ windowMs, max, message }) {
   const hits = keepSmall(new Map(), (v) => v.reset < Date.now(), (v) => v.n > max && v.reset > Date.now()); // network → { n, reset }
@@ -139,4 +148,4 @@ function noOperatorKeys(req, res, next) {
   next();
 }
 
-module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys, keepSmall, netOf };
+module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys, keepSmall, netOf, uploadLimits };

@@ -16,7 +16,7 @@ fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 // The picture is kept in memory first; its type is read from its first bytes (not from what the
 // browser says), then it's saved with a random name and that type's extension.
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: require('../lib/security').uploadLimits(4 * 1024 * 1024, 20, 20000) }); // the offer's text fields
 function imageType(buf) {
   if (buf && buf.length >= 6 && /^GIF8[79]a$/.test(buf.slice(0, 6).toString('ascii'))) return '.gif';
   const t = require('../lib/privateDocs').sniff(buf);

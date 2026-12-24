@@ -11,7 +11,8 @@ function audit(req, action, { target, detail, by } = {}) {
       by: cut(by !== undefined ? by : (req && req.user && req.user.username) || '', 60),
       target: cut(target, 120),
       detail: cut(detail, 300),
-      ip: cut(req && req.ip, 60)
+      ip: cut(req && req.ip, 60),
+      net: req && req.ip ? cut(require('./security').netOf(req.ip), 60) : undefined
     }).catch((e) => console.error('Security log not written:', e.message));
   } catch (e) { console.error('Security log not written:', e.message); }
 }

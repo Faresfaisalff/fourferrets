@@ -47,8 +47,12 @@ router.get('/:id', wrap(async (req, res) => {
 }));
 
 // POST /api/booking-docs/:id (multipart: file, person, kind)
-router.post('/:id', docs.singleFile, wrap(async (req, res) => {
-  const r = await bookingFor(req, req.params.id, 'edit');
+// Who may change these papers is checked before the upload is read; one upload at a time per booking.
+router.post('/:id', wrap(async (req, res, next) => {
+  if (!(await bookingFor(req, req.params.id, 'edit'))) return res.status(404).json({ error: 'Booking not found.' });
+  next();
+}), docs.singleFile, wrap((req, res) => require('../lib/http').oneAtATimeFor('booking-docs:' + req.params.id, async () => {
+  const r = await bookingFor(req, req.params.id, 'edit'); // read again inside the queue
   if (!r) return res.status(404).json({ error: 'Booking not found.' });
   if (r.status === 'rejected') return res.status(400).json({ error: 'This booking is cancelled.' });
   if (req.user.role === 'client' && r.start < today()) return res.status(400).json({ error: 'This trip has already departed.' });
@@ -60,10 +64,10 @@ router.post('/:id', docs.singleFile, wrap(async (req, res) => {
   if (saved.error) return res.status(400).json({ error: saved.error });
   const old = (r.documents || []).filter((d) => d.person === person && d.kind === kind);
   r.documents = [...(r.documents || []).filter((d) => !(d.person === person && d.kind === kind)), { person, kind, ...saved, uploadedBy: req.user.username }];
-  await r.save();
+  try { await r.save(); } catch (e) { await docs.remove(AREA, r._id, saved.file); throw e; } // no file without its paper
   old.forEach((d) => docs.remove(AREA, r._id, d.file));
   res.status(201).json({ documents: docList(r), missing: missingOf(r) });
-}));
+})));
 
 // GET /api/booking-docs/:id/:docId → the file
 router.get('/:id/:docId', wrap(async (req, res) => {

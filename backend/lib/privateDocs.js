@@ -9,7 +9,7 @@ const { encBuffer, decBuffer } = require('./dataCrypto');
 
 const ROOT = path.join(__dirname, '..', 'private-uploads');
 const MAX_BYTES = 6 * 1024 * 1024;
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES, files: 1 } });
+const upload = multer({ storage: multer.memoryStorage(), limits: require('./security').uploadLimits(MAX_BYTES) }); // papers: person, kind
 
 // What the file really is, from its first bytes (not its name).
 function sniff(buf) {

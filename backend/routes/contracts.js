@@ -38,7 +38,7 @@ const ownOnly = (req) => !req.perms.read;
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024, files: 1 },
+  limits: require('../lib/security').uploadLimits(15 * 1024 * 1024, 10),
   fileFilter: (req, file, cb) => {
     const ok = /\.(xlsx|xls|csv)$/i.test(file.originalname || '');
     cb(ok ? null : Object.assign(new Error('Please upload an .xlsx, .xls or .csv file.'), { status: 400 }), ok);

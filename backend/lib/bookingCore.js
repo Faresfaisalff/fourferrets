@@ -104,8 +104,14 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
     return { status: 400, body: { error: `Contract ${c.contractNo} is cancelled.` } };
   }
   if (c.blocked && c.blocked.at) {
+    // the reason is a staff note: a client is only told it is blocked
+    if (user && user.role === 'client') return { status: 403, body: { error: 'This contract is on hold. Please contact us.' } };
     return { status: 403, body: { error: `Contract ${c.contractNo} is blocked${c.blocked.reason ? ': ' + c.blocked.reason : ''}. Ask the Admin.` } };
   }
+  // the nights balance: the client (own contract), or staff who may see the nights section
+  const { contractPermsFor, isOwnContract } = require('./permissions');
+  const seesNights = !user || user.role === 'client' || isOwnContract(user, c)
+    || await contractPermsFor(user).then((p) => p.admin || (p.sections || []).includes('nights'));
   const catalog = await getCatalog();
   const maxTravelers = maxTravelersFor(c, catalog);
   const raw = Array.isArray(rawList) && rawList.length ? rawList : [{ name: clientNameOf(c) }];
@@ -152,7 +158,7 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
     );
     if (!ok.modifiedCount) {
       const left = computeContract(c).nightsBalance;
-      return { status: 400, body: { error: left > 0
+      return { status: 400, body: { error: !seesNights ? `Contract ${c.contractNo} doesn't have enough nights left for this booking.` : left > 0
         ? `Contract ${c.contractNo} has only ${left} night(s) left; this booking needs ${nightsCharged} (${rooms} room(s)).`
         : `Contract ${c.contractNo} is finished: all its nights are used.`, field: 'nights' } };
     }
@@ -232,7 +238,7 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
   // An employee booked it: tell the Archive.
   if (reservation.staffAlert) require('./push').notifyStaffBooking(reservation).catch((err) => console.warn('Booking notification failed:', err.message));
   const before = computeContract(c).nightsBalance;
-  return { status: 201, body: { ...reservation.toObject(), seatsLeft: taken.seats, nightsLeft: hasNights ? before - nightsCharged : null, warnings: [] }, reservation };
+  return { status: 201, body: { ...reservation.toObject(), seatsLeft: taken.seats, nightsLeft: hasNights && seesNights ? before - nightsCharged : null, warnings: [] }, reservation };
 }
 
 /**

@@ -74,6 +74,7 @@ export function mount(main) {
           <button type="button" class="hj-app-head" data-hj-open="${a._id}" aria-expanded="${s.open === a._id}" aria-controls="hjd-${a._id}">
             <span class="sx-mono">${a.appNo}</span><b><bdi>${a.applicants[0] ? a.applicants[0].name : '—'}</bdi>${a.persons > 1 ? html` <span class="sx-muted">+${num(a.persons - 1)}</span>` : ''}</b>
             <span>${tr(a.type === 'lottery' ? 'hj.lottery' : 'hj.direct')}${sep()}${pkgName(a.packageName)}</span>${badge(a.status, a.type)}
+            ${a.status !== 'cancelled' && a.idCheck ? html`<span class="sx-tag is-gold" title="${tr('hj.idCheckHint')}">${tr('hj.idCheck')}</span>` : ''}
             ${a.status !== 'cancelled' ? (a.docsMissing ? html`<span class="sx-tag is-gold">${plural('hj.papersMissing', a.docsMissing).replace('{n}', num(a.docsMissing))}</span>` : html`<span class="sx-tag is-green">${tr('hj.papersDone')}</span>`) : ''}
             <span class="hj-money">${money(a.paid)} / ${money(a.due)}</span><span class="sx-muted">${date(String(a.createdAt).slice(0, 10))}${sep()}${a.source === 'client' ? tr('hj.online') : '@' + (a.createdBy || '')}</span>
             ${icon('chevron', { cls: 'hj-chev' })}</button>

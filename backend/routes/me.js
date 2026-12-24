@@ -339,7 +339,7 @@ router.get('/reservations', requireRole('client'), wrap(async (req, res) => {
   const reservations = await Reservation.find({
     // on a contract, only the account the contract is linked to NOW counts (not one it was unlinked from)
     $or: [{ username: req.user.username, contractNo: { $in: [null, ''] } }, ...(myContracts.length ? [{ contractNo: { $in: myContracts } }] : [])]
-  }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -approvedBy -approvedAt -csApprovedBy -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
+  }).select('-createdBy -notes -discountRequests -extraPayments -feeLines -extrasTotal -discountAmount -extrasPaid -hotels.makkah.extra -hotels.madinah.extra -documents.file -documents.uploadedBy -approvedBy -approvedAt -csApprovedBy -staffAlert -alertSeenBy -programs -__v').sort({ createdAt: -1 }).lean(); // internal staff fields and all fees stay hidden: Customer Service tells the client the fees
   // Keep only each extra's name and icon (no prices).
   const namesOnly = (p) => {
     if (!p || typeof p !== 'object') return undefined;

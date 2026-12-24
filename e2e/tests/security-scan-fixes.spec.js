@@ -11,8 +11,8 @@ const need = (m) => require(path.join(BE, 'node_modules', m));
 const model = (name) => require(path.join(BE, 'models', name));
 const API = 'http://localhost:5000/api';
 const STAFF = 'zz_e2e_sfstaff', PAYDEL = 'zz_e2e_sfpaydel', CA = 'zz_e2e_sfclienta', CB = 'zz_e2e_sfclientb', CC = 'zz_e2e_sfclientc';
-const SALES = 'zz_e2e_sfsales', LOCKME = 'zz_e2e_sflock';
-const MINE = [STAFF, PAYDEL, CA, CB, CC, SALES, LOCKME];
+const SALES = 'zz_e2e_sfsales', LOCKME = 'zz_e2e_sflock', HAJJ = 'zz_e2e_sfhajj';
+const MINE = [STAFF, PAYDEL, CA, CB, CC, SALES, LOCKME, HAJJ];
 const CLIENTS = [CA, CB, CC, LOCKME];
 const PW = 'Zz!e2e-' + Math.random().toString(36).slice(2, 10) + 'A1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,6 +38,7 @@ test.beforeAll(async () => {
   await db.setAccess(STAFF, { read: true, reports: true, reserve: true, bookings: true, sections: ['contract', 'payments', 'nights', 'team', 'notes', 'account', 'idNumber'] });
   await db.setAccess(PAYDEL, { read: true, deletePayments: true, bookings: true, sections: ['payments'] });
   await db.setAccess(SALES, { add: true, edit: 'own', sections: ['client', 'contract', 'payments', 'team'] }); // no installments / collector power
+  await db.setAccess(HAJJ, { read: true, hajj: true, hajjSeasons: true, sections: ['idNumber'] });
   await model('Contract').deleteMany({ contractNo: 'ZZTEST-SF-1' });
   await model('HajjSeason').deleteMany({ year: 'ZZTEST' });
   season = await model('HajjSeason').create({ title: { en: 'ZZTEST season', ar: 'ZZTEST season' }, year: 'ZZTEST', active: true,
@@ -51,7 +52,10 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await db.connect();
-  if (season) { await model('HajjApplication').deleteMany({ seasonId: season._id }); await model('HajjSeason').deleteOne({ _id: season._id }); }
+  if (season) {
+    for (const a of await model('HajjApplication').find({ seasonId: season._id }).select('_id').lean()) await require('fs').promises.rm(path.join(BE, 'private-uploads', 'hajj', String(a._id)), { recursive: true, force: true });
+    await model('HajjApplication').deleteMany({ seasonId: season._id }); await model('HajjSeason').deleteOne({ _id: season._id });
+  }
   await model('Contract').deleteMany({ contractNo: 'ZZTEST-SF-1' });
   await db.resetBookings();
   await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { username: db.CLIENT } });
@@ -120,17 +124,90 @@ test('F1/F5 cancel and apply again stops after 6 applications a season', async (
   expect(seventh.status).toBe(400);
 });
 
-test('F17 a client is told at most 3 times that an ID number is on someone else\'s application', async () => {
-  expect((await apply(CB, [300])).status).toBe(201);                 // CB's own application
-  for (let i = 0; i < 3; i++) {
-    const r = await apply(CC, [300]);
-    expect(r.status).toBe(409);
-    expect(r.body.error).not.toMatch(/HJ|application [A-Z0-9-]+ this season/); // never the other application's number
-  }
-  const after = await apply(CC, [999]);                              // a free ID: still no answer about ID numbers
-  expect(after.status).toBe(409);
-  expect(after.body.field).toBeUndefined();
-  expect(await model('AuditLog').countDocuments({ action: 'hajj.idElsewhere', by: CC })).toBe(3);
+const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c63f8cfc0f01f0005000201e2b9d3420000000049454e44ae426082', 'hex');
+const upload = (who, appId, extra = {}) => {
+  const f = new FormData();
+  Object.entries({ person: '0', kind: 'photo', ...extra }).forEach(([k, v]) => f.append(k, v));
+  f.append('file', new Blob([PNG], { type: 'image/png' }), 'p.png');
+  return fetch(`${API}/hajj/applications/${appId}/documents`, { method: 'POST', headers: { Authorization: 'Bearer ' + t[who] }, body: f }).then((r) => r.status);
+};
+let bApp;
+
+test('follow-up F2/F5 an ID already on another account: registered and marked, the client is told nothing', async () => {
+  const mine = await apply(CB, [300]);                                // CB, the real person
+  expect(mine.status).toBe(201);
+  bApp = mine.body._id;
+  const other = await call('POST', '/hajj/apply', t[CC], { seasonId: String(season._id), type: 'lottery', packageId: String(season.packages[0]._id), agree: true,
+    applicants: [{ name: 'ZZ E2E Hajj Person X', idType: 'passport', idNumber: 'Z' + fakeId(300), birthDate: '1990-01-01', gender: 'male', phone: '01000000005', relation: 'self' }] }); // the passport trick
+  expect(other.status).toBe(201);                                    // no crash, and no answer about the other application
+  expect(other.body).not.toHaveProperty('idCheck');
+  const both = await model('HajjApplication').find({ seasonId: season._id, username: { $in: [CB, CC] } }).lean();
+  expect(both.length).toBe(2);
+  expect(both.every((a) => a.idCheck === true)).toBe(true);          // staff see both marked
+  const own = await apply(CB, [300]);                                // the same account again: told about its own application
+  expect(own.status).toBe(409);
+  // cancelling the one entered by someone else clears the mark on the real one
+  const cc = both.find((a) => a.username === CC);
+  expect((await call('PATCH', `/hajj/mine/${cc._id}/cancel`, t[CC])).status).toBe(200);
+  expect((await model('HajjApplication').findById(bApp).lean()).idCheck).toBeUndefined();
+});
+
+test('follow-up F4 the draw leaves out marked entries and entries with papers missing', async () => {
+  await model('HajjApplication').updateOne({ _id: bApp }, { $set: { idCheck: true } });
+  const d = await call('POST', `/hajj/seasons/${season._id}/draw`, t[HAJJ], { places: 100, others: 'keep' });
+  expect((await model('HajjApplication').findById(bApp).lean()).status).toBe('registered'); // not drawn
+  expect(d.status === 400 || d.body.leftOut > 0).toBe(true);
+  await model('HajjApplication').updateOne({ _id: bApp }, { $unset: { idCheck: 1 } });
+});
+
+test('follow-up F4 at most 20 client applications a day from one network', async () => {
+  const { netOf } = require(path.join(BE, 'lib', 'security'));
+  const nets = [...new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'].map(netOf))];
+  await model('AuditLog').insertMany(nets.flatMap((net) => Array.from({ length: 20 }, () => ({ action: 'hajj.apply', by: HAJJ, net, at: new Date() }))));
+  const r = await apply(CB, [400]);
+  await model('AuditLog').deleteMany({ action: 'hajj.apply', by: HAJJ });
+  expect(r.status).toBe(429);
+});
+
+test('follow-up F1 the papers upload refuses odd field names quickly, and strangers before it is read', async () => {
+  const t0 = Date.now();
+  expect(await upload(CB, bApp, { 'a[4294967294]': '1', 'a[b]': '1' })).toBe(400);
+  expect(Date.now() - t0).toBeLessThan(5000);
+  expect(await upload(CA, bApp)).toBe(404);                           // not CA's application
+  expect(await upload(CB, bApp)).toBe(201);                           // a normal upload still works
+});
+
+test('follow-up F3 papers uploaded at once leave one file per paper', async () => {
+  const outs = await Promise.all(Array.from({ length: 5 }, () => upload(CB, bApp)));
+  expect(outs.every((x) => x === 201)).toBe(true);
+  const files = await require('fs').promises.readdir(path.join(BE, 'private-uploads', 'hajj', String(bApp)));
+  const a = await model('HajjApplication').findById(bApp).lean();
+  expect(a.documents.length).toBe(1);
+  expect(files).toEqual([a.documents[0].file]);
+});
+
+test('follow-up F10 application numbers keep counting up', async () => {
+  const one = await apply(CB, [501]), two = await apply(CB, [502]);
+  expect(one.status).toBe(201); expect(two.status).toBe(201);
+  expect(Number(two.body.appNo.slice(3))).toBe(Number(one.body.appNo.slice(3)) + 1);
+});
+
+test('follow-up F8 a contract with a huge installment count builds at most 600 rows a part', async () => {
+  const { buildSchedule } = require(path.join(BE, 'lib', 'contractCalc'));
+  const rows = buildSchedule({ installmentEveryMonths: 1, firstDueDate: '2027-01-01', installmentPlan: [{ count: 1e9, amount: 1 }] }, '2027-01-01');
+  expect(rows.length).toBe(600);
+});
+
+test('follow-up F7/F11 a client sees no staff usernames on bookings, nor the staff reason a contract is on hold', async () => {
+  await model('Reservation').updateOne({ _id: reservation._id }, { $set: { staffAlert: true, alertSeenBy: ['zz_e2e_staffer'], programs: [{ by: 'zz_e2e_staffer', data: {} }] } });
+  await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { username: CC } });
+  const list = await call('GET', '/me/reservations', t[CC]);
+  expect(JSON.stringify(list.body)).not.toContain('zz_e2e_staffer');
+  await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { blocked: { reason: 'ZZ staff note', by: 'e2e', at: new Date() } } });
+  const b = await call('POST', '/me/reservations', t[CC], { contractNo: db.CONTRACT, scheduleId: run().tripId, travelers: [{ name: 'ZZ E2E', age: 'adult' }] });
+  await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $unset: { blocked: 1 }, $set: { username: db.CLIENT } });
+  expect(b.status).toBe(403);
+  expect(b.body.error).not.toContain('ZZ staff note');
 });
 
 test('F6 many wrong logins sent at once still lock after 5', async () => {

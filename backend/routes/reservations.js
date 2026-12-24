@@ -55,7 +55,7 @@ async function owedFor(contractNo, showAmounts) {
   if (!installments && !extras) return { contractNo, any: false };
   return {
     contractNo, any: true,
-    installments: showAmounts ? installments : undefined, overdueCount: comp.overdueCount, overdueAmount: showAmounts ? comp.overdueAmount : undefined,
+    installments: showAmounts ? installments : undefined, overdueCount: showAmounts ? comp.overdueCount : undefined, overdueAmount: showAmounts ? comp.overdueAmount : undefined, // payments data
     extras: showAmounts ? extras : undefined, hasInstallments: installments > 0, hasExtras: extras > 0
   };
 }

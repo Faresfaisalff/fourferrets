@@ -39,7 +39,8 @@ function buildSchedule(c, today = todayStr()) {
   const rows = [];
   let i = 0;
   for (const part of c.installmentPlan) {
-    for (let k = 0; k < n(part.count); k++, i++) {
+    // at most 600 a part (as the contract form): a bad value in old data can't hang the server
+    for (let k = 0; k < Math.min(n(part.count), 600); k++, i++) {
       const amount = n(part.amount);
       const paid = Math.max(0, Math.min(amount, credit));
       credit -= paid;

@@ -140,7 +140,7 @@ const multer = require('multer');
 const { sniff } = require('../lib/privateDocs');
 const PHOTO_DIR = path.join(__dirname, '..', 'uploads', 'trips');
 const MAX_PHOTOS = 20;
-const photoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 6 * 1024 * 1024, files: 1 } });
+const photoUpload = multer({ storage: multer.memoryStorage(), limits: require('../lib/security').uploadLimits(6 * 1024 * 1024, 10) });
 const removePhotoFile = (file) => fs.promises.unlink(path.join(PHOTO_DIR, path.basename(file))).catch(() => {});
 
 // POST /api/schedule/:id/photos (multipart: file, caption) - staff who manage trips

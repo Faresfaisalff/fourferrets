@@ -163,6 +163,7 @@ function rowToContract(r, rowNo, warn, present) {
     const amount = number('Amount' + i);
     if (count || amount) {
       if (!count || amount === undefined) w(`NPs${i}/Amount${i}: incomplete installment pair`);
+      else if (!Number.isInteger(count) || count < 1 || count > 600) w(`NPs${i}: ${count} installments is not 1 to 600; pair left out`); // as the contract form
       else installmentPlan.push({ count, amount });
     }
   }
