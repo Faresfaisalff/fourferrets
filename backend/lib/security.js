@@ -70,7 +70,7 @@ const isLocal = (ip) => !isProd() && /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.
  * (a flood must never lock out everyone else).
  * Per-account counters (password, contract link, chat) wait when there is no room; login, the request limit
  * and reset emails go on uncounted (refusing would let a flood lock every real person out).
- * shortcut: per server process and fails open only in a flood of 100,000 live locks; move to Redis on AWS.
+ * The try counters use it through lib/counters.js, which keeps them in Redis instead when REDIS_URL is set.
  */
 function keepSmall(map, isOld, isLive = () => false, max = 100000) {
   setInterval(() => { for (const [k, v] of map) if (isOld(v)) map.delete(k); }, 10 * 60 * 1000).unref();
@@ -104,18 +104,20 @@ function uploadLimits(fileSize, fields = 4, fieldSize = 1000) {
   return { fileSize, files: 1, fields, parts: fields + 1, fieldSize, fieldNameSize: 100, fieldNestingDepth: 0, fieldArrayIndexLimit: 0 };
 }
 
-/** At most `max` requests per `windowMs` from one address; then "429 try again later". */
-function rateLimit({ windowMs, max, message }) {
-  const hits = keepSmall(new Map(), (v) => v.reset < Date.now(), (v) => v.n > max && v.reset > Date.now()); // network → { n, reset }
-  return (req, res, next) => {
+/** At most `max` requests per `windowMs` from one address; then "429 try again later".
+ *  `name` keeps each limit's count apart (in Redis every server shares it, so it must be unique). */
+const limitNames = new Set();
+function rateLimit({ name, windowMs, max, message }) {
+  if (!name || limitNames.has(name)) throw new Error('rateLimit needs its own name: ' + name);
+  limitNames.add(name);
+  return async (req, res, next) => {
     if (isLocal(req.ip)) return next();
-    const now = Date.now(), key = netOf(req.ip);
-    let h = hits.get(key);
-    if (!h && !hits.room(key)) return next(); // full of blocked networks: this one goes uncounted
-    if (!h || h.reset < now) { h = { n: 0, reset: now + windowMs }; hits.set(key, h); }
-    h.n += 1;
-    if (h.n > max) {
-      res.setHeader('Retry-After', String(Math.ceil((h.reset - now) / 1000)));
+    const counters = require('./counters'); // here, not at the top: counters.js needs this file first
+    const key = 'rl:' + name + ':' + netOf(req.ip);
+    let n = 0;
+    try { n = await counters.add(key, 1, windowMs); } catch (e) { return next(); } // never: counters fall back to memory
+    if (n > max) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((await counters.ttlMs(key)) / 1000))));
       return res.status(429).json({ error: message });
     }
     next();
@@ -123,9 +125,9 @@ function rateLimit({ windowMs, max, message }) {
 }
 
 // Logging in, signing up and password resets: 40 tries per 15 minutes per address.
-const authLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, message: 'Too many tries from this network. Please wait a few minutes.' });
+const authLimit = rateLimit({ name: 'auth', windowMs: 15 * 60 * 1000, max: 40, message: 'Too many tries from this network. Please wait a few minutes.' });
 // Everything else: 3000 requests per 5 minutes per address (a whole office shares one address).
-const apiLimit = rateLimit({ windowMs: 5 * 60 * 1000, max: 3000, message: 'Too many requests. Please wait a minute and try again.' });
+const apiLimit = rateLimit({ name: 'api', windowMs: 5 * 60 * 1000, max: 3000, message: 'Too many requests. Please wait a minute and try again.' });
 
 /** A key that is a database command word ($ne, $gt, $where...) anywhere in the data, at most 20 levels deep. */
 function hasOperatorKey(v, depth = 0) {

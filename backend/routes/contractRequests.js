@@ -20,7 +20,7 @@ const MAX_OPEN = 3;
 // What the client sees of their own request (no staff names).
 const mine = (r) => ({ _id: r._id, persons: r.persons, stars: r.stars, payment: r.payment, years: r.years, status: r.status, createdAt: r.createdAt });
 
-const sendLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: 'Too many requests. Please try again later or call us.' });
+const sendLimit = rateLimit({ name: 'contract-request', windowMs: 60 * 60 * 1000, max: 10, message: 'Too many requests. Please try again later or call us.' });
 
 router.post('/', sendLimit, requireAuth, requireRole('client'), wrap(async (req, res) => {
   const b = req.body || {};

@@ -49,6 +49,10 @@ sudo cp deploy/four-ferrets.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now four-ferrets
 curl -s http://127.0.0.1:5000/api/health
 ```
+Optional, for more than one server: make an ElastiCache cache (Valkey or Redis OSS, cluster mode off,
+encryption in transit on, in the same VPC; its security group lets in only the site server on port 6379), put
+its address in `.env` as `REDIS_URL=rediss://...` and restart. The log then says "Try counters kept in Redis".
+If Redis can't be reached, the site keeps working and counts in memory until it is back.
 
 ## 7. Nginx + https
 ```bash

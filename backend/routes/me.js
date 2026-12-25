@@ -21,17 +21,15 @@ const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule
 
 // The current-password check (password change, account delete): 5 wrong tries per account,
 // then 15 minutes' wait, so a stolen login can't be used to guess the password.
-const { keepSmall, netOf } = require('../lib/security');
-const pwFails = keepSmall(new Map(), (f) => f.until < Date.now() && Date.now() - (f.at || 0) > 15 * 60 * 1000, (f) => f.until > Date.now()); // username → { n, until, at }
+const { netOf } = require('../lib/security');
+const counters = require('../lib/counters'); // shared in Redis on AWS, this server's memory otherwise
+const PW_MS = 15 * 60 * 1000;
 async function currentPasswordOk(user, typed) {
-  const f = pwFails.get(user.username) || { n: 0, until: 0 };
-  if (f.until > Date.now()) return 'locked';
-  if (!pwFails.has(user.username) && !pwFails.room(user.username)) return 'locked'; // no room (100,000 accounts locked: a flood): wait
+  const u = user.username;
+  if (await counters.ttlMs('pwl:' + u) > 0) return 'locked';
   // counted before the (slow) check, so many tries sent at once can't get past the limit
-  f.n += 1; f.at = Date.now();
-  if (f.n >= 5) { f.n = 0; f.until = Date.now() + 15 * 60 * 1000; }
-  pwFails.set(user.username, f);
-  if (await bcrypt.compare(String(typed || ''), user.passwordHash)) { pwFails.delete(user.username); return true; }
+  if ((await counters.add('pwf:' + u, 1, PW_MS)) >= 5) { await counters.lock('pwl:' + u, PW_MS); await counters.del('pwf:' + u); }
+  if (await bcrypt.compare(String(typed || ''), user.passwordHash)) { await counters.del('pwf:' + u); return true; }
   return false;
 }
 const LOCKED = { error: 'Too many wrong passwords. Please wait 15 minutes and try again.' };
@@ -276,17 +274,10 @@ function nameKey(s) {
 }
 // A few wrong tries are fine; many in a row are blocked for an hour (guessing contract numbers).
 const HOUR = 3600000;
-const linkTries = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR, (t) => t.n >= 5);   // account → { n, since }
-const linkTriesNet = keepSmall(new Map(), (t) => Date.now() - t.since > HOUR, (t) => t.n >= LINK_PER_NET); // network → { n, since }: new accounts get no fresh tries
-const LINK_PER_NET = 15;
+const LINK_PER_NET = 15; // per network too: new accounts get no fresh tries
 /** Take one try (before the slow check, so tries sent at once can't get past the limit); false when none are left. */
-function takeTry(map, key, max) {
-  let t = map.get(key);
-  if (!t && !map.room(key)) return false; // no room (a flood of live limits): no try that can't be counted
-  if (!t || Date.now() - t.since > HOUR) { t = { n: 0, since: Date.now() }; map.set(key, t); }
-  if (t.n >= max) return false;
-  t.n += 1;
-  return true;
+async function takeTry(key, max) {
+  return (await counters.add(key, 1, HOUR)) <= max;
 }
 
 // POST /api/me/link-contract { contractNo, ownerName, phone } - clients only.
@@ -301,7 +292,9 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
     return res.status(400).json({ error: "Enter the contract number, the owner's name (at least two names) and the mobile number written in the contract." });
   }
   // 5 tries an hour per account and 15 per network, counted before the lookup
-  if (!takeTry(linkTries, u, 5) || !takeTry(linkTriesNet, netOf(req.ip), LINK_PER_NET)) {
+  const accountOk = await takeTry('lt:' + u, 5);
+  if (!accountOk || !(await takeTry('ltn:' + netOf(req.ip), LINK_PER_NET))) {
+    if (accountOk) await counters.add('lt:' + u, -1, HOUR); // refused for the network: the account's try is not used up
     return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
   }
   const c = await Contract.findOne({ contractNo, gift: { $ne: true } }).select('contractNo username client.name client.phones').lean();
@@ -313,7 +306,7 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
   // Linked only while it is still free (or already this account's), checked in the same step as the save.
   const linked = await Contract.updateOne({ contractNo: c.contractNo, username: { $in: [null, '', u] } }, { $set: { username: u } });
   if (!linked.matchedCount) return res.status(409).json({ error: 'This contract is already linked to another account. Please contact us.' });
-  linkTries.delete(u);
+  await counters.del('lt:' + u);
   if (linked.modifiedCount) require('../lib/audit').audit(req, 'contract.link', { target: c.contractNo, detail: 'by the client @' + u });
   res.json({ contractNo: c.contractNo });
 }));
@@ -365,21 +358,14 @@ router.get('/chat', requireRole('client'), wrap(async (req, res) => {
 
 // POST /api/me/chat - clients only: send a message to Customer Service
 // A client sends at most 20 chat messages a minute and 300 a day (stops one account flooding support).
-const chatSent = keepSmall(new Map(), (c) => Date.now() - c.day > 86400000, (c) => c.minN >= 20 || c.dayN >= 300); // username → { min, minN, day, dayN }
-function chatAllowed(u) {
-  if (!chatSent.has(u) && !chatSent.room(u)) return false; // no room (100,000 accounts at their limit: a flood): wait
-  const now = Date.now(), c = chatSent.get(u) || { min: 0, minN: 0, day: 0, dayN: 0 };
-  if (now - c.min > 60000) { c.min = now; c.minN = 0; }
-  if (now - c.day > 86400000) { c.day = now; c.dayN = 0; }
-  if (c.minN >= 20 || c.dayN >= 300) return false;
-  c.minN++; c.dayN++; chatSent.set(u, c);
-  return true;
+async function chatAllowed(u) {
+  return (await counters.add('cm:' + u, 1, 60000)) <= 20 && (await counters.add('cd:' + u, 1, 86400000)) <= 300;
 }
 
 router.post('/chat', requireRole('client'), wrap(async (req, res) => {
   const text = str(req.body && req.body.text, 4000);
   if (!text) return res.status(400).json({ error: 'Message text is required.' });
-  if (!chatAllowed(req.user.username)) return res.status(429).json({ error: 'You are sending messages too fast. Please wait a minute.' });
+  if (!(await chatAllowed(req.user.username))) return res.status(429).json({ error: 'You are sending messages too fast. Please wait a minute.' });
 
   const message = await ChatMessage.create({
     clientUsername: req.user.username,

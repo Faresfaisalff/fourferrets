@@ -1,0 +1,87 @@
+// Counters that limit tries: wrong logins and their locks, password checks, reset emails, contract-link tries,
+// chat, request limits and the daily upload allowance.
+// With REDIS_URL set (on AWS: Amazon ElastiCache, e.g. rediss://...), they live in Redis: every server shares
+// them, a restart keeps them, and each one expires by itself. Without it (this computer, one server), or while
+// Redis can't be reached, they stay in this server's memory.
+// Every call is async. Keys are short names made by the callers (never a password or client data).
+
+const PREFIX = 'ff:';
+let redis = null, redisDown = false;
+
+function client() {
+  if (redis !== null) return redis || null;
+  const url = process.env.REDIS_URL;
+  if (!url) { redis = false; return null; }
+  const Redis = require('ioredis');
+  redis = new Redis(url, { maxRetriesPerRequest: 1, enableOfflineQueue: false, connectTimeout: 5000 });
+  redis.on('error', (e) => { if (!redisDown) console.warn('Redis unavailable, counters kept in memory for now:', e.message); redisDown = true; });
+  let said = false;
+  redis.on('ready', () => { if (redisDown || !said) console.log('Try counters kept in Redis (shared by every server).'); said = true; redisDown = false; });
+  return redis;
+}
+
+/* ---------------- in memory (one server) ---------------- */
+
+const { keepSmall } = require('./security');
+// key → { v: number | Set, exp: time it expires, lock: true for a lock (never thrown away to make room) }
+const mem = keepSmall(new Map(), (e) => e.exp <= Date.now(), (e) => !!e.lock && e.exp > Date.now(), 200000);
+const live = (key) => { const e = mem.get(key); if (e && e.exp <= Date.now()) { mem.delete(key); return null; } return e || null; };
+const memory = {
+  add(key, by, ttlMs) {
+    let e = live(key);
+    if (!e) { if (!mem.room(key)) return by; e = { v: 0, exp: Date.now() + ttlMs }; mem.set(key, e); } // full of locks: not kept
+    e.v += by;
+    return e.v;
+  },
+  get(key) { const e = live(key); return e && typeof e.v === 'number' ? e.v : 0; },
+  del(key) { mem.delete(key); },
+  ttlMs(key) { const e = live(key); return e ? e.exp - Date.now() : 0; },
+  lock(key, ttlMs) { if (mem.room(key)) mem.set(key, { v: 1, exp: Date.now() + ttlMs, lock: true }); },
+  addToSet(key, member, ttlMs) {
+    let e = live(key);
+    if (!e) { if (!mem.room(key)) return false; e = { v: new Set(), exp: Date.now() + ttlMs }; mem.set(key, e); }
+    if (e.v.has(member) || e.v.size >= 1000) return false;
+    e.v.add(member);
+    return true;
+  },
+  inSet(key, member) { const e = live(key); return !!(e && e.v instanceof Set && e.v.has(member)); },
+  removeFromSet(key, member) { const e = live(key); if (e && e.v instanceof Set) e.v.delete(member); }
+};
+
+/* ---------------- in Redis (shared) ---------------- */
+
+const shared = {
+  async add(key, by, ttlMs) { // created with its expiry, then added to: in one step
+    const r = await redis.multi().set(key, 0, 'PX', ttlMs, 'NX').incrby(key, by).exec();
+    return Number(r[1][1]);
+  },
+  async get(key) { return Number(await redis.get(key)) || 0; },
+  async del(key) { await redis.del(key); },
+  async ttlMs(key) { const t = await redis.pttl(key); return t > 0 ? t : 0; },
+  async lock(key, ttlMs) { await redis.set(key, 1, 'PX', ttlMs); },
+  async addToSet(key, member, ttlMs) {
+    if (await redis.scard(key) >= 1000) return false;
+    const r = await redis.multi().sadd(key, member).pttl(key).exec();
+    if (Number(r[1][1]) < 0) await redis.pexpire(key, ttlMs);
+    return Number(r[0][1]) === 1;
+  },
+  async inSet(key, member) { return Number(await redis.sismember(key, member)) === 1; },
+  async removeFromSet(key, member) { await redis.srem(key, member); }
+};
+
+// Redis when it is set up and reachable, otherwise memory (a Redis problem never stops logins).
+function op(name) {
+  return async (key, ...args) => {
+    const r = client();
+    if (r && !redisDown && r.status === 'ready') {
+      try { return await shared[name](PREFIX + key, ...args); } catch (e) { console.warn('Redis counter failed, memory used:', e.message); }
+    }
+    return memory[name](PREFIX + key, ...args);
+  };
+}
+
+const counters = Object.fromEntries(Object.keys(memory).map((k) => [k, op(k)]));
+counters.usingRedis = () => { const r = client(); return !!(r && !redisDown && r.status === 'ready'); };
+/** For tests: use this Redis client (e.g. a stand-in) instead of REDIS_URL; null goes back to memory. */
+counters._useClient = (c) => { redis = c || false; redisDown = false; mem.clear(); };
+module.exports = counters;

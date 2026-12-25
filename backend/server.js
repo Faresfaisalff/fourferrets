@@ -160,7 +160,8 @@ Promise.resolve()
   // DEMO_SEED=1: fill an empty DEMO database with made-up examples (never a database without "demo" in its name).
   .then(() => (process.env.DEMO_SEED === '1' ? require('./scripts/seed-demo').seedIfEmpty() : null))
   .then(() => {
-    app.listen(PORT, () => console.log(`Four Ferrets API running on http://localhost:${PORT}`));
+    require('./lib/counters').usingRedis(); // with REDIS_URL set: connect to Redis now, not at the first login
+    app.listen(PORT,() => console.log(`Four Ferrets API running on http://localhost:${PORT}`));
     // Work out all contracts once now, so the first person to open the list doesn't wait.
     require('./lib/contractCache').allContracts().catch((e) => console.error('Contract cache:', e.message));
     require('./lib/backup').startAutoBackups();

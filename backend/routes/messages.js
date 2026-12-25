@@ -9,7 +9,7 @@ const { wrap } = require('../lib/http');
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 // The contact form is open to everyone: at most 10 messages per hour from one address (stops inbox flooding).
-const contactLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: 'Too many messages from this network. Please try again later or call us.' });
+const contactLimit = rateLimit({ name: 'contact', windowMs: 60 * 60 * 1000, max: 10, message: 'Too many messages from this network. Please try again later or call us.' });
 
 // POST /api/messages - public contact form submission
 router.post('/', contactLimit, wrap(async (req, res) => {

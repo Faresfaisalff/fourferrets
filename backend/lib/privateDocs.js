@@ -88,30 +88,28 @@ const CLIENT_MAX_BYTES = 300 * 1024 * 1024;
 const QUOTA_FULL = 'You have uploaded a lot of papers already. Please contact us to upload more.';
 // ...and one network's clients at most this much a day (accounts are free to make; networks are not)
 const NET_DAY_BYTES = 600 * 1024 * 1024;
-const netBytes = require('./security').keepSmall(new Map(), (v) => Date.now() - v.since > 864e5, (v) => v.n >= NET_DAY_BYTES); // network → { n, since }
+const counters = require('./counters'); // nb:<network> = bytes today (Redis on AWS, memory otherwise)
+const netKey = (req) => 'nb:' + require('./security').netOf(req.ip);
 /** Room for `size` more bytes of papers from this client (request)? `replacing`: bytes of the paper the upload replaces. */
 async function clientHasRoom(req, size, replacing = 0) {
   const user = req && req.user;
   if (!user || user.role !== 'client') return true;
-  const net = require('./security').netOf(req.ip);
-  let day = netBytes.get(net);
-  if (!day || Date.now() - day.since > 864e5) { if (!netBytes.room(net)) return false; day = { n: 0, since: Date.now() }; netBytes.set(net, day); }
-  if (day.n + (size || 0) > NET_DAY_BYTES) return false;
-  day.n += size || 0; // reserved now (before the slow check), so uploads sent at once can't all pass; given back if refused
+  // reserved now (before the slow check, in one step), so uploads sent at once can't all pass; given back if refused
+  if ((await counters.add(netKey(req), size || 0, 864e5)) > NET_DAY_BYTES) { await refundClientBytes(req, size); return false; }
   const sumOf = (model) => require('../models/' + model).aggregate([
     { $match: { 'documents.uploadedBy': user.username } }, { $unwind: '$documents' },
     { $match: { 'documents.uploadedBy': user.username } }, { $group: { _id: null, n: { $sum: { $ifNull: ['$documents.size', 0] } } } }]);
   let h, r;
-  try { [h, r] = await Promise.all([sumOf('HajjApplication'), sumOf('Reservation')]); } catch (e) { day.n -= size || 0; throw e; }
-  if (((h[0] && h[0].n) || 0) + ((r[0] && r[0].n) || 0) - (replacing || 0) + (size || 0) > CLIENT_MAX_BYTES) { day.n -= size || 0; return false; }
+  try { [h, r] = await Promise.all([sumOf('HajjApplication'), sumOf('Reservation')]); } catch (e) { await refundClientBytes(req, size); throw e; }
+  if (((h[0] && h[0].n) || 0) + ((r[0] && r[0].n) || 0) - (replacing || 0) + (size || 0) > CLIENT_MAX_BYTES) { await refundClientBytes(req, size); return false; }
   return true;
 }
 
 /** An upload that clientHasRoom allowed but that then failed: its bytes go back to the network's day. */
-function refundClientBytes(req, size) {
-  if (!req || !req.user || req.user.role !== 'client') return;
-  const day = netBytes.get(require('./security').netOf(req.ip));
-  if (day) day.n = Math.max(0, day.n - (size || 0));
+async function refundClientBytes(req, size) {
+  if (!req || !req.user || req.user.role !== 'client' || !size) return;
+  const key = netKey(req);
+  if ((await counters.add(key, -size, 864e5)) < 0) await counters.del(key); // the day had already ended
 }
 
 module.exports = { ROOT, sniff, singleFile, save, remove, send, sendFileDecrypted, clientHasRoom, refundClientBytes, QUOTA_FULL };
