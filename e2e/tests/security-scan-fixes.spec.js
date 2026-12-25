@@ -12,7 +12,8 @@ const model = (name) => require(path.join(BE, 'models', name));
 const API = 'http://localhost:5000/api';
 const STAFF = 'zz_e2e_sfstaff', PAYDEL = 'zz_e2e_sfpaydel', CA = 'zz_e2e_sfclienta', CB = 'zz_e2e_sfclientb', CC = 'zz_e2e_sfclientc';
 const SALES = 'zz_e2e_sfsales', LOCKME = 'zz_e2e_sflock', HAJJ = 'zz_e2e_sfhajj', INST = 'zz_e2e_sfinst', CXL = 'zz_e2e_sfcxl';
-const MINE = [STAFF, PAYDEL, CA, CB, CC, SALES, LOCKME, HAJJ, INST, CXL];
+const HJNOID = 'zz_e2e_sfhjnoid', APPR = 'zz_e2e_sfappr';
+const MINE = [STAFF, PAYDEL, CA, CB, CC, SALES, LOCKME, HAJJ, INST, CXL, HJNOID, APPR];
 const CLIENTS = [CA, CB, CC, LOCKME];
 const PW = 'Zz!e2e-' + Math.random().toString(36).slice(2, 10) + 'A1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -41,7 +42,9 @@ test.beforeAll(async () => {
   await db.setAccess(HAJJ, { read: true, hajj: true, hajjSeasons: true, sections: ['idNumber'] });
   await db.setAccess(INST, { read: true, installments: true, sections: ['payments'] });   // records payments only
   await db.setAccess(CXL, { read: true, cancelContract: true, sections: ['client'] });   // may cancel, sees no money or nights
-  await model('Contract').deleteMany({ contractNo: { $in: ['ZZTEST-SF-1', 'ZZTEST-SF-2'] } });
+  await db.setAccess(HJNOID, { hajj: true });                                             // Hajj only: no ID numbers, no contracts
+  await db.setAccess(APPR, { approve: true });                                            // answers client bookings, no client section
+  await model('Contract').deleteMany({ contractNo: { $in: ['ZZTEST-SF-1', 'ZZTEST-SF-2', 'ZZTEST-SF-3', 'ZZTEST-SF-4'] } });
   await model('HajjSeason').deleteMany({ year: 'ZZTEST' });
   season = await model('HajjSeason').create({ title: { en: 'ZZTEST season', ar: 'ZZTEST season' }, year: 'ZZTEST', active: true,
     lottery: { enabled: true, opensAt: day(-1), closesAt: day(30), fee: 0 }, direct: { enabled: false },
@@ -58,7 +61,8 @@ test.afterAll(async () => {
     for (const a of await model('HajjApplication').find({ seasonId: season._id }).select('_id').lean()) await require('fs').promises.rm(path.join(BE, 'private-uploads', 'hajj', String(a._id)), { recursive: true, force: true });
     await model('HajjApplication').deleteMany({ seasonId: season._id }); await model('HajjSeason').deleteOne({ _id: season._id });
   }
-  await model('Contract').deleteMany({ contractNo: { $in: ['ZZTEST-SF-1', 'ZZTEST-SF-2'] } });
+  await model('Contract').deleteMany({ contractNo: { $in: ['ZZTEST-SF-1', 'ZZTEST-SF-2', 'ZZTEST-SF-3', 'ZZTEST-SF-4'] } });
+  await model('User').deleteMany({ username: /^zztest-sf-/ });
   await db.resetBookings();
   await model('Contract').updateOne({ contractNo: db.CONTRACT }, { $set: { username: db.CLIENT } });
   await model('AuditLog').deleteMany({ by: { $in: MINE } });
@@ -300,4 +304,51 @@ test('third scan: a client account keeps at most 300 MB of papers', async () => 
   const st = await upload(CB, bApp, { kind: 'idBack' });
   await model('HajjApplication').updateOne({ _id: bApp }, { $pull: { documents: { file: 'zz-fake.bin' } } });
   expect(st).toBe(400);
+});
+
+test('fourth scan F11: bookings waiting for approval show no client phone without the client section', async () => {
+  await model('Reservation').updateOne({ _id: reservation._id }, { $set: { status: 'pending', username: CB } });
+  await model('User').updateOne({ username: CB }, { $set: { phone: '01000000077' } });
+  const r = await call('GET', '/reservations/awaiting', t[APPR]);
+  await model('Reservation').updateOne({ _id: reservation._id }, { $set: { status: 'confirmed', username: db.CLIENT } });
+  expect(r.status).toBe(200);
+  expect(JSON.stringify(r.body)).not.toContain('01000000077');
+});
+
+test('fourth scan F5/F8: Hajj staff without ID numbers are told nothing about other applications, and can\'t probe contracts', async () => {
+  const body = (ids, extra = {}) => ({ seasonId: String(season._id), type: 'lottery', packageId: String(season.packages[0]._id), ...extra,
+    applicants: ids.map((n) => ({ name: 'ZZ E2E Hajj Person ' + n, idType: 'national', idNumber: fakeId(n), phone: '01000000005', relation: 'self' })) });
+  const r = await call('POST', '/hajj/applications', t[HJNOID], body([300]));       // 300 is on CB's application
+  expect(r.status).toBe(201);                                                        // registered, no answer about the match
+  expect((await model('HajjApplication').findById(r.body._id).lean()).idCheck).toBe(true);
+  const probe = await call('POST', '/hajj/applications', t[HJNOID], body([601], { contractNo: 'ZZTEST-NO-SUCH' }));
+  const real = await call('POST', '/hajj/applications', t[HJNOID], body([602], { contractNo: db.CONTRACT }));
+  expect(probe.status).toBe(403); expect(real.status).toBe(403);                     // the same answer either way
+});
+
+test('fourth scan F3: data nested too deep to check is refused', async () => {
+  let v = 'enc:1:AAAA'; for (let i = 0; i < 25; i++) v = [v];
+  const r = await call('PUT', '/me/profile', t[CA], { name: v });
+  expect(r.status).toBe(400);
+});
+
+test('fourth scan F2: profile photos sent at once leave one file', async () => {
+  const f = () => { const fd = new FormData(); fd.append('file', new Blob([PNG], { type: 'image/png' }), 'p.png'); return fd; };
+  const outs = await Promise.all(Array.from({ length: 6 }, () => fetch(`${API}/photos/${CA}`, { method: 'PUT', headers: { Authorization: 'Bearer ' + t[CA] }, body: f() }).then((r) => r.status)));
+  expect(outs.every((x) => x === 200)).toBe(true);
+  const u = await model('User').findOne({ username: CA }).lean();
+  const dir = path.join(BE, 'private-uploads', 'profiles', String(u._id));
+  expect(await require('fs').promises.readdir(dir)).toEqual([u.photo.file]);
+  await require('fs').promises.rm(dir, { recursive: true, force: true });
+});
+
+test('fourth scan F6: create login joins another account only when name and mobile also match', async () => {
+  const C = model('Contract');
+  const base = { contractDate: day(-30), source: 'manual', createdBy: 'e2e', nights: 10, purchaseType: 'cash', purchasePrice: 100, office: 'Nasr City' };
+  await C.create({ ...base, contractNo: 'ZZTEST-SF-3', ref: 'ZZTEST-R3', username: CB, client: { name: 'ZZ Victim Person', phones: ['01000000031'], idNumber: fakeId(900) } });
+  await C.create({ ...base, contractNo: 'ZZTEST-SF-4', ref: 'ZZTEST-R4', client: { name: 'ZZ Other Person', phones: ['01000000041'], idNumber: fakeId(900) } }); // same ID only
+  const { createLogin } = require(path.join(BE, 'lib', 'clientLogin'));
+  const out = await createLogin('ZZTEST-SF-4', 'e2e');
+  expect(out.body.linkedTo).toBeUndefined();                                         // not put on CB's account
+  expect((await C.findOne({ contractNo: 'ZZTEST-SF-4' }).lean()).username).not.toBe(CB);
 });

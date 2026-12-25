@@ -40,8 +40,14 @@ function dirOf(area, recordId) {
 // must not fill the disk the database and backups share.
 const MIN_FREE_BYTES = 2 * 1024 ** 3;
 const DISK_FULL = "We can't save papers right now. Please try again later or contact us.";
+let warnedAt = 0;
 async function diskHasRoom(dir, size) {
-  try { const s = await fs.promises.statfs(dir); return s.bavail * s.bsize - size >= MIN_FREE_BYTES; } catch (e) { return true; } // can't tell: don't block uploads
+  try {
+    const s = await fs.promises.statfs(dir), free = s.bavail * s.bsize;
+    // well before the floor: a warning in the server log (at most once an hour), so junk uploads can be removed in time
+    if (free < 10 * 1024 ** 3 && Date.now() - warnedAt > 3600000) { warnedAt = Date.now(); console.warn(`Disk space low: ${Math.round(free / 1024 ** 3)} GB free. Papers stop at 2 GB.`); }
+    return free - size >= MIN_FREE_BYTES;
+  } catch (e) { return true; } // can't tell: don't block uploads
 }
 
 /** Save an uploaded file. Returns { file, mime, size } or { error }. */
@@ -80,14 +86,32 @@ function sendFileDecrypted(res, full) {
 // fits easily, and anyone signing up can't fill the disk the database and backups share.
 const CLIENT_MAX_BYTES = 300 * 1024 * 1024;
 const QUOTA_FULL = 'You have uploaded a lot of papers already. Please contact us to upload more.';
-/** Room for `size` more bytes of papers uploaded by this client? `replacing`: bytes of the paper the upload replaces. */
-async function clientHasRoom(user, size, replacing = 0) {
+// ...and one network's clients at most this much a day (accounts are free to make; networks are not)
+const NET_DAY_BYTES = 600 * 1024 * 1024;
+const netBytes = require('./security').keepSmall(new Map(), (v) => Date.now() - v.since > 864e5, (v) => v.n >= NET_DAY_BYTES); // network → { n, since }
+/** Room for `size` more bytes of papers from this client (request)? `replacing`: bytes of the paper the upload replaces. */
+async function clientHasRoom(req, size, replacing = 0) {
+  const user = req && req.user;
   if (!user || user.role !== 'client') return true;
+  const net = require('./security').netOf(req.ip);
+  let day = netBytes.get(net);
+  if (!day || Date.now() - day.since > 864e5) { if (!netBytes.room(net)) return false; day = { n: 0, since: Date.now() }; netBytes.set(net, day); }
+  if (day.n + (size || 0) > NET_DAY_BYTES) return false;
+  day.n += size || 0; // reserved now (before the slow check), so uploads sent at once can't all pass; given back if refused
   const sumOf = (model) => require('../models/' + model).aggregate([
     { $match: { 'documents.uploadedBy': user.username } }, { $unwind: '$documents' },
     { $match: { 'documents.uploadedBy': user.username } }, { $group: { _id: null, n: { $sum: { $ifNull: ['$documents.size', 0] } } } }]);
-  const [h, r] = await Promise.all([sumOf('HajjApplication'), sumOf('Reservation')]);
-  return ((h[0] && h[0].n) || 0) + ((r[0] && r[0].n) || 0) - (replacing || 0) + (size || 0) <= CLIENT_MAX_BYTES;
+  let h, r;
+  try { [h, r] = await Promise.all([sumOf('HajjApplication'), sumOf('Reservation')]); } catch (e) { day.n -= size || 0; throw e; }
+  if (((h[0] && h[0].n) || 0) + ((r[0] && r[0].n) || 0) - (replacing || 0) + (size || 0) > CLIENT_MAX_BYTES) { day.n -= size || 0; return false; }
+  return true;
 }
 
-module.exports = { ROOT, sniff, singleFile, save, remove, send, sendFileDecrypted, clientHasRoom, QUOTA_FULL };
+/** An upload that clientHasRoom allowed but that then failed: its bytes go back to the network's day. */
+function refundClientBytes(req, size) {
+  if (!req || !req.user || req.user.role !== 'client') return;
+  const day = netBytes.get(require('./security').netOf(req.ip));
+  if (day) day.n = Math.max(0, day.n - (size || 0));
+}
+
+module.exports = { ROOT, sniff, singleFile, save, remove, send, sendFileDecrypted, clientHasRoom, refundClientBytes, QUOTA_FULL };

@@ -53,7 +53,7 @@ function fieldsFrom(body) {
   if (!Number.isInteger(seatCount) || seatCount < 0 || seatCount > 5000) return { error: 'Seats: a whole number from 0 to 5000.' };
   const hotelNights = (Number(body.makkah && body.makkah.nights) || 0) + (Number(body.madinah && body.madinah.nights) || 0);
   if (hotelNights > nights) return { error: `Makkah + Madinah nights (${hotelNights}) are more than the trip's ${nights} nights.` };
-  const str = (v, max = 120) => String(v == null ? '' : v).trim().slice(0, max);
+  const str = (v, max = 120) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
   const num = (v, max) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) || n < 0 ? undefined : Math.min(max, Math.round(n)); };
   // A city: its hotel choices (first = default), nights and check-in. Old forms send one `hotel` name.
   const hotel = (h) => {
@@ -120,7 +120,7 @@ router.put('/:id', requireAuth, requirePower('schedule'), wrap(async (req, res) 
 // PUT /api/schedule/:id/program - the printed trip program (its own route: the trip form's PUT unsets what it doesn't send)
 router.put('/:id/program', requireAuth, requirePower('schedule'), wrap(async (req, res) => {
   const b = req.body || {};
-  const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  const str = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
   const rules = (Array.isArray(b.rules) ? b.rules : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 20);
   const reps = (Array.isArray(b.reps) ? b.reps : []).map((x) => ({ name: str(x && x.name, 60), phone: str(x && x.phone, 30) }))
     .filter((x) => x.name || x.phone).slice(0, 4);

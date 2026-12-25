@@ -33,7 +33,7 @@ const BUILT_IN = [
 const BUILT_IN_KEYS = new Set(BUILT_IN.map((x) => x.key));
 
 const money = (v) => { const n = Number(v); return isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0; };
-const text = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+const text = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
 
 /** Clean one extra from the Admin (or storage). Returns null if it can't be used. */
 function cleanItem(x, fallback = {}) {

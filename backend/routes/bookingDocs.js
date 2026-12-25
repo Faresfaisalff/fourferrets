@@ -61,12 +61,13 @@ router.post('/:id', wrap(async (req, res, next) => {
   if (!(person >= 0 && person < (r.travelers || []).length)) return res.status(400).json({ error: 'Choose the traveller.' });
   if (!KINDS.includes(kind)) return res.status(400).json({ error: 'Choose what the paper is.' });
   const replacing = (r.documents || []).filter((d) => d.person === person && d.kind === kind && d.uploadedBy === req.user.username).reduce((n, d) => n + (d.size || 0), 0);
-  if (!(await docs.clientHasRoom(req.user, req.file && req.file.size, replacing))) return res.status(400).json({ error: docs.QUOTA_FULL });
-  const saved = await docs.save(AREA, r._id, req.file);
-  if (saved.error) return res.status(400).json({ error: saved.error });
+  if (!(await docs.clientHasRoom(req, req.file && req.file.size, replacing))) return res.status(400).json({ error: docs.QUOTA_FULL });
+  let saved;
+  try { saved = await docs.save(AREA, r._id, req.file); } catch (e) { docs.refundClientBytes(req, req.file && req.file.size); throw e; }
+  if (saved.error) { docs.refundClientBytes(req, req.file && req.file.size); return res.status(400).json({ error: saved.error }); }
   const old = (r.documents || []).filter((d) => d.person === person && d.kind === kind);
   r.documents = [...(r.documents || []).filter((d) => !(d.person === person && d.kind === kind)), { person, kind, ...saved, uploadedBy: req.user.username }];
-  try { await r.save(); } catch (e) { await docs.remove(AREA, r._id, saved.file); throw e; } // no file without its paper
+  try { await r.save(); } catch (e) { await docs.remove(AREA, r._id, saved.file); docs.refundClientBytes(req, req.file && req.file.size); throw e; } // no file without its paper
   old.forEach((d) => docs.remove(AREA, r._id, d.file));
   res.status(201).json({ documents: docList(r), missing: missingOf(r) });
 })));

@@ -47,7 +47,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 /** Read the offer form (multipart fields) into a clean object, or { error }. */
 function readOffer(body) {
   const b = body || {};
-  const s = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
+  const s = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
   const out = {
     title: { en: s(b.titleEn, 120), ar: s(b.titleAr, 120) },
     text: { en: s(b.textEn, 600), ar: s(b.textAr, 600) },

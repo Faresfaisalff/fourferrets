@@ -12,11 +12,35 @@ const { planTotals, normalizePhone, isValidPhone } = require('./contractCalc');
 
 // A file can claim a huge size while holding almost nothing: read at most 50,000 rows and 300 columns,
 // so one upload can't freeze the server.
+// An .xlsx is a ZIP: before opening it, its own list of contents says how big it unpacks. A small file that would
+// unpack to more than 150 MB (or has a huge number of parts) is refused, so it can't freeze the server.
+function zipTooBig(buf) {
+  if (buf.length < 22 || buf.readUInt32LE(0) !== 0x04034b50) return false; // not a ZIP (.xls, .csv)
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) return true; // a ZIP without its list: not a real workbook
+  const count = buf.readUInt16LE(eocd + 10);
+  if (count > 1000) return true;
+  let at = buf.readUInt32LE(eocd + 16), total = 0;
+  for (let n = 0; n < count; n++) {
+    if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50) return true;
+    total += buf.readUInt32LE(at + 24);
+    if (total > 150 * 1024 * 1024) return true;
+    at += 46 + buf.readUInt16LE(at + 28) + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
+  }
+  return false;
+}
+
+// The file is opened once per import (it was read three times).
+const opened = new WeakMap();
 function firstSheet(buffer) {
+  if (opened.has(buffer)) return opened.get(buffer);
+  if (zipTooBig(buffer)) throw new Error('The file is too big when opened. Save it again in Excel, or split it.');
   const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false, sheetRows: 50001 });
   const sheet = wb.Sheets[wb.SheetNames[0]];
   if (!sheet) throw new Error('The file has no sheets.');
   if (sheet['!ref'] && XLSX.utils.decode_range(sheet['!ref']).e.c >= 300) throw new Error('The file has too many columns (300 at most).');
+  opened.set(buffer, sheet);
   return sheet;
 }
 
@@ -40,14 +64,14 @@ function readDisplayRows(buffer) {
   const rows = XLSX.utils.sheet_to_json(sheet, { defval: '', raw: false });
   return rows.map((r) => Object.entries(r)
     .map(([h, v]) => ({ h: String(h).trim(), v: String(v) }))
-    .filter((x) => x.h && x.v.trim() !== ''));
+    // a cell that looks like the server's encrypted text is left out (it would be decrypted and shown)
+    .filter((x) => x.h && x.v.trim() !== '' && !/^\s*enc:/i.test(x.v)));
 }
 
 /** Header names in the first sheet's first row. */
 function readHeaders(buffer) {
-  const wb = XLSX.read(buffer, { type: 'buffer', cellDates: false, sheetRows: 1 });
-  const sheet = wb.Sheets[wb.SheetNames[0]];
-  const first = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' })[0] || [];
+  const sheet = firstSheet(buffer);
+  const first = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', range: { s: { r: 0, c: 0 }, e: { r: 0, c: 299 } } })[0] || []; // the first row only
   return new Set(first.map((h) => String(h).trim()).filter(Boolean));
 }
 

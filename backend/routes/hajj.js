@@ -39,7 +39,7 @@ const dueOf = HajjApplication.dueOf;
 
 /* ---------------- helpers ---------------- */
 
-const text = (v, max = 200) => String(v == null ? '' : v).trim().slice(0, max);
+const text = (v, max = 200) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
 const loc2 = (v, max) => (v && typeof v === 'object' ? { en: text(v.en, max), ar: text(v.ar, max) } : { en: text(v, max), ar: text(v, max) });
 
 function lotteryOpen(s, day = today()) {
@@ -223,12 +223,17 @@ async function createApplication({ body, user, source, allowClosed, perms = {}, 
   // On another account's application: a client is never told (that would let anyone look people up). It is
   // registered and marked for staff to check (idCheck), so it stays out of the draw until staff sort it out. Only
   // the newcomer is marked: nobody can take someone's earlier entry out of the draw by typing their number.
-  if (dups.length && source !== 'client') {
+  // Staff who may not see ID numbers are treated the same way: an answer naming the match would let them look
+  // numbers up (registered and marked instead).
+  const seesIds = source === 'staff' && (perms.admin || (perms.sections || []).includes('idNumber'));
+  if (dups.length && seesIds) {
     const i = whichOf(dups[0]);
     return { status: 409, body: { error: `ID number …${ids[i].slice(-4)} is already on application ${dups[0].appNo} this season.`, index: i, field: 'idNumber' } };
   }
   let contractNo, contractUser;
   if (source === 'staff' && b.contractNo) {
+    // only for staff who may find contracts: otherwise "not found" or not would tell them which numbers exist
+    if (!perms.admin && !perms.read) return { status: 403, body: { error: 'Putting a contract number on an application needs access to contracts. Leave it empty, or ask a supervisor.', field: 'contractNo' } };
     const c = await Contract.findOne({ contractNo: text(b.contractNo, 40) }).select('contractNo username').lean();
     if (!c) return { status: 400, body: { error: 'Contract not found.', field: 'contractNo' } };
     contractNo = c.contractNo; contractUser = c.username;
@@ -732,16 +737,18 @@ router.post('/applications/:id/documents', requireAuth, wrap(async (req, res, ne
   if (!(person >= 0 && person < a.applicants.length)) return res.status(400).json({ error: 'Choose the person.' });
   if (!DOC_KINDS.includes(kind)) return res.status(400).json({ error: 'Choose what the paper is.' });
   const replacing = a.documents.filter((d) => d.person === person && d.kind === kind && d.uploadedBy === req.user.username).reduce((n, d) => n + (d.size || 0), 0);
-  if (!(await require('../lib/privateDocs').clientHasRoom(req.user, req.file && req.file.size, replacing))) return res.status(400).json({ error: require('../lib/privateDocs').QUOTA_FULL });
+  if (!(await require('../lib/privateDocs').clientHasRoom(req, req.file && req.file.size, replacing))) return res.status(400).json({ error: require('../lib/privateDocs').QUOTA_FULL });
   // saved encrypted in private-uploads/hajj/<id>, only if the disk has room (lib/privateDocs.js)
-  const saved = await require('../lib/privateDocs').save('hajj', String(a._id), req.file);
-  if (saved.error) return res.status(400).json({ error: saved.error });
+  let saved;
+  try { saved = await require('../lib/privateDocs').save('hajj', String(a._id), req.file); } catch (e) { require('../lib/privateDocs').refundClientBytes(req, req.file && req.file.size); throw e; }
+  const size = req.file && req.file.size;
+  if (saved.error) { require('../lib/privateDocs').refundClientBytes(req, size); return res.status(400).json({ error: saved.error }); }
   const dir = path.join(DOC_DIR, String(a._id));
   // One paper of each kind per person: a new upload replaces the old one.
   const old = a.documents.filter((d) => d.person === person && d.kind === kind);
   a.documents = a.documents.filter((d) => !(d.person === person && d.kind === kind));
   a.documents.push({ person, kind, file: saved.file, mime: saved.mime, size: saved.size, originalName: text(req.file.originalname, 120), uploadedBy: req.user.username });
-  try { await a.save(); } catch (e) { await require('../lib/privateDocs').remove('hajj', String(a._id), saved.file); throw e; } // no file without its paper
+  try { await a.save(); } catch (e) { await require('../lib/privateDocs').remove('hajj', String(a._id), saved.file); require('../lib/privateDocs').refundClientBytes(req, size); throw e; } // no file without its paper
   for (const d of old) fs.promises.unlink(path.join(dir, d.file)).catch(() => {});
   res.status(201).json({ documents: docList(a, req.user.role !== 'client') });
 })));

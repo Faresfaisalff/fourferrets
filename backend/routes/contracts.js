@@ -378,7 +378,7 @@ router.get('/same-client', canCreate, wrap(async (req, res) => {
     if (sections.includes('client')) Object.assign(client, { spouseName: cl.spouseName, job: cl.job, nationality: cl.nationality, phones: cl.phones, email: cl.email, address: cl.address, area: cl.area });
     if (sections.includes('idNumber')) Object.assign(client, { idType: cl.idType, idNumber: cl.idNumber });
     return {
-      contractNo: c.contractNo, ref: c.ref, contractDate: c.contractDate, by, client,
+      contractNo: c.contractNo, ref: c.ref, contractDate: sections.includes('contract') ? c.contractDate : undefined, by, client,
       // the website account (only an account that still exists)
       account: c.username && nameOf[c.username] !== undefined ? { username: c.username, ...(mayOpen ? { name: nameOf[c.username] } : {}) } : null
     };
@@ -413,7 +413,10 @@ router.post('/', canCreate, wrap(async (req, res) => {
     const user = await User.findOne({ username: linkTo, role: 'client' }).select('username').lean();
     if (!user) return res.status(400).json({ error: 'That website account was not found.' });
     const same = await sameClientContracts({ phones: (doc.client && doc.client.phones) || [], idNumber: doc.client && doc.client.idNumber });
-    if (!req.perms.link && !same.some((x) => x.c.username === linkTo)) {
+    // without the link power, the account must be on another contract this employee may open: phones typed into
+    // the new contract alone are no proof it is the same client
+    const mayOpen = (x) => req.perms.read || isOwnContract(req.user, x.c);
+    if (!req.perms.link && !same.some((x) => x.c.username === linkTo && mayOpen(x))) {
       return res.status(403).json({ error: 'This account is not on another contract of the same client.' });
     }
     doc.username = linkTo;
@@ -646,7 +649,9 @@ router.get('/:contractNo', wrap(async (req, res) => {
   const sections = visibleSections(req.perms, req.user, c);
   let linkedAccount = null, suggested = [];
   if (sections.includes('account')) {
-    if (c.username) linkedAccount = await User.findOne({ username: c.username }).select('username name phone email photo.at').lean();
+    // the account's own details (name, phone, email) only for staff who may read contracts or link accounts,
+    // not merely because they added this contract
+    if (c.username && (req.perms.admin || req.perms.read || req.perms.link)) linkedAccount = await User.findOne({ username: c.username }).select('username name phone email photo.at').lean();
     // only for staff who can link: otherwise typing phones into an own contract would look up whose they are
     if (req.perms.admin || req.perms.link) suggested = await suggestedAccounts(c);
   }

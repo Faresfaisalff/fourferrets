@@ -331,7 +331,7 @@ router.post('/:id/programs', requireAuth, wrap(async (req, res) => {
   if (!allowed) return res.status(404).json({ error: 'Reservation not found.' });
   if (r.status === 'rejected') return res.status(409).json({ error: 'This booking was cancelled.' });
   // Only the program's own fields, as short text: nothing else from the browser is stored.
-  const t = (v, max = 300) => String(v == null ? '' : v).trim().slice(0, max);
+  const t = (v, max = 300) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, max);
   const d = (req.body && req.body.data) || {};
   const obj = (o, keys) => Object.fromEntries(keys.map((k) => [k, t(o && o[k], 120)]));
   const list = (a, f) => (Array.isArray(a) ? a.slice(0, 20).map(f) : []);
@@ -354,9 +354,10 @@ router.post('/:id/programs', requireAuth, wrap(async (req, res) => {
 // GET /api/reservations/awaiting - bookings clients made themselves that wait for approval
 router.get('/awaiting', requireAuth, requirePower('approve', 'bookingAlerts', 'bookings'), wrap(async (req, res) => {
   const list = await Reservation.find({ status: 'pending' }).sort({ createdAt: 1 }).lean();
-  const users = await User.find({ username: { $in: [...new Set(list.map((r) => r.username).filter(Boolean))] } }).select('username name phone').lean();
+  const seesPhones = req.perms.admin || (req.perms.sections || []).includes('client'); // phones: the client section, as /unpaid
+  const users = await User.find({ username: { $in: [...new Set(list.map((r) => r.username).filter(Boolean))] } }).select(seesPhones ? 'username name phone' : 'username name').lean();
   const byUser = Object.fromEntries(users.map((u) => [u.username, u]));
-  res.json(list.map((r) => ({ ...r, clientName: r.clientName || (byUser[r.username] || {}).name || r.username || r.contractNo, clientPhone: (byUser[r.username] || {}).phone || '' })));
+  res.json(list.map((r) => ({ ...r, clientName: r.clientName || (byUser[r.username] || {}).name || r.username || r.contractNo, clientPhone: seesPhones ? (byUser[r.username] || {}).phone || '' : '' })));
 }));
 
 // Phone notification to the client about their booking (doesn't hold up the answer).

@@ -129,7 +129,8 @@ const apiLimit = rateLimit({ windowMs: 5 * 60 * 1000, max: 3000, message: 'Too m
 
 /** A key that is a database command word ($ne, $gt, $where...) anywhere in the data, at most 20 levels deep. */
 function hasOperatorKey(v, depth = 0) {
-  if (!v || typeof v !== 'object' || depth > 20) return false;
+  if (!v || typeof v !== 'object') return false;
+  if (depth > 20) return true; // too deep to check: refused (no form nests this deep)
   if (Array.isArray(v)) return v.some((x) => hasOperatorKey(x, depth + 1));
   return Object.keys(v).some((k) => k.startsWith('$') || hasOperatorKey(v[k], depth + 1));
 }
@@ -140,7 +141,8 @@ function hasOperatorKey(v, depth = 0) {
  *  decrypted and shown back, so copied ciphertext could be read. Forms never send it. */
 function hasCipherText(v, depth = 0) {
   if (typeof v === 'string') return /^\s*enc:/i.test(v); // also with spaces in front (fields are trimmed before saving)
-  if (!v || typeof v !== 'object' || depth > 20) return false;
+  if (!v || typeof v !== 'object') return false;
+  if (depth > 20) return true; // too deep to check: refused
   return Object.values(v).some((x) => hasCipherText(x, depth + 1));
 }
 function noOperatorKeys(req, res, next) {

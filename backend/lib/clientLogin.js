@@ -37,6 +37,14 @@ async function sameClientContracts(c) {
   return all.filter((x) => idKey(x) === id);
 }
 
+/** Two contracts of the same national ID are joined on one account only when they also share a mobile and the
+ *  first two names: an ID typed by staff alone must not hand a contract to someone else's account. */
+const nameKey = (c) => String((c.client && c.client.name) || '').trim().toLowerCase().split(/\s+/).slice(0, 2).join(' ');
+function sameClient(a, b) {
+  const pa = new Set(((a.client && a.client.phones) || []).map(String));
+  return nameKey(a) !== '' && nameKey(a) === nameKey(b) && ((b.client && b.client.phones) || []).some((p) => pa.has(String(p)));
+}
+
 /** A free username made from the contract number (35473, then 35473-2, ...). */
 async function freeUsername(contractNo) {
   const base = String(contractNo).toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 26) || 'client';
@@ -61,7 +69,7 @@ async function createLogin(contractNo, byUsername) {
   const family = await sameClientContracts(c);
   // Another contract of the same client already has an account: put this contract in it too.
   for (const x of family) {
-    if (x.username && x.contractNo !== c.contractNo && await User.exists({ username: x.username, role: 'client' })) {
+    if (x.username && x.contractNo !== c.contractNo && sameClient(c, x) && await User.exists({ username: x.username, role: 'client' })) {
       // only if nobody linked it meanwhile
       await Contract.updateOne({ _id: c._id, username: c.username ? c.username : { $in: [null, ''] } }, { $set: { username: x.username } });
       return { status: 200, body: { linkedTo: x.username, contracts: [x.contractNo, c.contractNo] } };
@@ -75,7 +83,7 @@ async function createLogin(contractNo, byUsername) {
     name: (c.client && c.client.name) || c.contractNo, phone: phone || undefined, email: (c.client && c.client.email) || undefined,
     address: (c.client && c.client.address) || undefined, fromContract: true, mustChangeLogin: true
   });
-  const nos = family.filter((x) => !x.username).map((x) => x.contractNo);
+  const nos = family.filter((x) => !x.username && (x.contractNo === c.contractNo || sameClient(c, x))).map((x) => x.contractNo);
   if (!nos.includes(c.contractNo)) nos.push(c.contractNo);
   // only contracts still on no account (or this contract's account that no longer exists)
   await Contract.updateMany({ contractNo: { $in: nos }, username: { $in: [null, '', ...(c.username ? [c.username] : [])] } }, { $set: { username } });
@@ -144,7 +152,8 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
   const groups = new Map();
   for (const c of contracts) {
     const id = idKey(c);
-    const key = id.length >= 6 ? 'id:' + id : 'c:' + c.contractNo;
+    // same national ID and the same first two names (an ID alone is not enough: see sameClient)
+    const key = id.length >= 6 ? 'id:' + id + '|' + nameKey(c) : 'c:' + c.contractNo;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(c);
   }
@@ -166,11 +175,13 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
       contracts: list.map((x) => x.contractNo).join(', '), name: cl.name || '', phone: ((phone && phone.phones) || [])[0] || '',
       cancelled: list.every((x) => (x.flags && x.flags.CXL) || (x.cancellation && Object.keys(x.cancellation).length)), username: '', password: '', note: ''
     };
-    const linked = list.map((x) => x.username).find((u) => u && userByName.get(u) && userByName.get(u).role === 'client');
+    const holder = list.find((x) => x.username && userByName.get(x.username) && userByName.get(x.username).role === 'client');
+    const linked = holder && holder.username;
     if (linked) {
       row.username = linked;
-      // only contracts on no existing account: one linked to another client's account stays with it
-      const unlinked = list.filter((x) => x.username !== linked && !(x.username && userByName.get(x.username)));
+      // only contracts on no existing account, and only those that also share a mobile and name with the account's
+      // contract: one linked to another client's account, or with only the ID in common, stays as it is
+      const unlinked = list.filter((x) => x.username !== linked && !(x.username && userByName.get(x.username)) && sameClient(holder, x));
       if (unlinked.length) linkOps.push({ list: unlinked, username: linked });
       if (resetUnused && userByName.get(linked).mustChangeLogin) {
         row.password = startPassword();
@@ -186,7 +197,8 @@ async function bulkCreate({ resetUnused = false, contractNos, onProgress = () =>
         name: cl.name || first.contractNo, phone: row.phone || undefined, email: cl.email || undefined, address: cl.address || undefined,
         fromContract: true, mustChangeLogin: true, createdAt: new Date(), updatedAt: new Date()
       });
-      linkOps.push({ list, username: row.username });
+      // a new account gets the first contract and those that share a mobile with it (same ID and name already)
+      linkOps.push({ list: list.filter((x) => x === first || sameClient(first, x)), username: row.username });
     }
     rows.push(row);
     done++;
