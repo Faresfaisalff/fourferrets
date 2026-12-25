@@ -16,7 +16,7 @@ const { clientNameOf } = require('../lib/bookingCore');
 const router = express.Router();
 const { wrap } = require('../lib/http');
 const isId = (v) => mongoose.isValidObjectId(v);
-const text = (v, n) => String(v || '').trim().slice(0, n);
+const text = (v, n) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '').trim().slice(0, n); // never a list or object turned into text
 const push = () => require('../lib/push');
 
 router.post('/', requireAuth, requirePower('reserve'), wrap(async (req, res) => {
