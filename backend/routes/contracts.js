@@ -557,6 +557,10 @@ router.post('/import', need('import'), (req, res, next) => {
   try {
     const report = await importContracts(req.file.buffer, { dryRun });
     if (!dryRun) require('../lib/audit').audit(req, 'contracts.import', { detail: (() => { const n = (v) => (Array.isArray(v) ? v.length : Number(v) || 0); return `${n(report.toCreate)} new, ${n(report.toUpdate)} updated`; })() });
+    // which fields differ from what is stored tells whether a guessed value matches a hidden one: only for staff
+    // who may see every section (the contract numbers are in the importer's own file anyway)
+    const seesAll = req.perms.admin || (req.perms.read && require('../lib/permissions').SECTIONS.every((x) => req.perms.sections.includes(x)));
+    if (!seesAll) report.toUpdate = report.toUpdate.map((u) => ({ contractNo: u.contractNo, fields: [] }));
     res.json(report);
   } catch (err) {
     res.status(400).json({ error: 'Could not read that file: ' + err.message });

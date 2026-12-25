@@ -12,8 +12,8 @@ const model = (name) => require(path.join(BE, 'models', name));
 const API = 'http://localhost:5000/api';
 const STAFF = 'zz_e2e_sfstaff', PAYDEL = 'zz_e2e_sfpaydel', CA = 'zz_e2e_sfclienta', CB = 'zz_e2e_sfclientb', CC = 'zz_e2e_sfclientc';
 const SALES = 'zz_e2e_sfsales', LOCKME = 'zz_e2e_sflock', HAJJ = 'zz_e2e_sfhajj', INST = 'zz_e2e_sfinst', CXL = 'zz_e2e_sfcxl';
-const HJNOID = 'zz_e2e_sfhjnoid', APPR = 'zz_e2e_sfappr';
-const MINE = [STAFF, PAYDEL, CA, CB, CC, SALES, LOCKME, HAJJ, INST, CXL, HJNOID, APPR];
+const HJNOID = 'zz_e2e_sfhjnoid', APPR = 'zz_e2e_sfappr', RPT = 'zz_e2e_sfrpt';
+const MINE = [STAFF, PAYDEL, CA, CB, CC, SALES, LOCKME, HAJJ, INST, CXL, HJNOID, APPR, RPT];
 const CLIENTS = [CA, CB, CC, LOCKME];
 const PW = 'Zz!e2e-' + Math.random().toString(36).slice(2, 10) + 'A1';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,7 +43,8 @@ test.beforeAll(async () => {
   await db.setAccess(INST, { read: true, installments: true, sections: ['payments'] });   // records payments only
   await db.setAccess(CXL, { read: true, cancelContract: true, sections: ['client'] });   // may cancel, sees no money or nights
   await db.setAccess(HJNOID, { hajj: true });                                             // Hajj only: no ID numbers, no contracts
-  await db.setAccess(APPR, { approve: true });                                            // answers client bookings, no client section
+  await db.setAccess(APPR, { approve: true });
+  await db.setAccess(RPT, { reports: true, sections: ['cancellation', 'payments'] });           // reports, no contract section                                            // answers client bookings, no client section
   await model('Contract').deleteMany({ contractNo: { $in: ['ZZTEST-SF-1', 'ZZTEST-SF-2', 'ZZTEST-SF-3', 'ZZTEST-SF-4'] } });
   await model('HajjSeason').deleteMany({ year: 'ZZTEST' });
   season = await model('HajjSeason').create({ title: { en: 'ZZTEST season', ar: 'ZZTEST season' }, year: 'ZZTEST', active: true,
@@ -351,4 +352,40 @@ test('fourth scan F6: create login joins another account only when name and mobi
   const out = await createLogin('ZZTEST-SF-4', 'e2e');
   expect(out.body.linkedTo).toBeUndefined();                                         // not put on CB's account
   expect((await C.findOne({ contractNo: 'ZZTEST-SF-4' }).lean()).username).not.toBe(CB);
+});
+
+test('earlier lows: a Hajj season save that would lose places taken meanwhile is refused', async () => {
+  const S = model('HajjSeason');
+  const before = await S.findById(season._id).lean();
+  // the route's own guard, run on numbers read just before a place was taken
+  const unchanged = before.packages.map((p) => ({ packages: { $elemMatch: { _id: p._id, seatsLeft: p.seatsLeft } } }));
+  await S.updateOne({ _id: season._id, 'packages._id': before.packages[0]._id }, { $inc: { 'packages.$.seatsLeft': -1 } });
+  expect(await S.findOneAndUpdate({ _id: season._id, $and: unchanged }, { $set: { title: before.title } })).toBeNull();
+  await S.updateOne({ _id: season._id, 'packages._id': before.packages[0]._id }, { $inc: { 'packages.$.seatsLeft': 1 } });
+  // and a normal save still works
+  const ok = await call('PUT', `/hajj/seasons/${season._id}`, t[HAJJ], { title: before.title, year: '1448 / 2027', active: true, lottery: before.lottery, direct: before.direct,
+    packages: (await S.findById(season._id).lean()).packages.map((p) => ({ ...p, _id: String(p._id) })) });
+  expect(ok.status).toBe(200);
+  await S.updateOne({ _id: season._id }, { $set: { year: 'ZZTEST' } });
+});
+
+test('earlier lows: a client can have at most 3 booking requests waiting', async () => {
+  await model('Reservation').updateMany({ contractNo: db.CONTRACT }, { $set: { status: 'confirmed' } });
+  const R = model('Reservation');
+  const fake = Array.from({ length: 3 }, (_, i) => ({ contractNo: 'ZZTEST-SF-PEND', username: db.CLIENT, destination: 'ZZ pending ' + i, start: day(40), end: day(45), status: 'pending', seats: 1, clientName: 'ZZ' }));
+  await R.insertMany(fake);
+  const ct = await (await fetch(API + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: db.CLIENT, password: run().passwords[db.CLIENT] }) })).json();
+  const r = await call('POST', '/me/reservations', ct.token, { contractNo: db.CONTRACT, scheduleId: run().tripId, travelers: [{ name: 'ZZ E2E Client', age: 'adult' }] });
+  await R.deleteMany({ contractNo: 'ZZTEST-SF-PEND' });
+  expect(r.status).toBe(400);
+  expect(r.body.error).toContain('3 booking requests');
+});
+
+test('earlier lows: reports show no contract dates without the contract section', async () => {
+  const c = await call('GET', '/reports/cancellations', t[RPT]);
+  expect(c.status).toBe(200);
+  expect((c.body.columns || []).map((x) => x.key)).not.toContain('contractDate');
+  const rev = await call('GET', '/reports/revenue', t[RPT]);
+  expect(rev.status).toBe(200);
+  expect((rev.body.rows || []).every((r) => r.group === '—')).toBe(true); // one total, not grouped by end date
 });

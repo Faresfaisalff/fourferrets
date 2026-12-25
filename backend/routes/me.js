@@ -326,7 +326,14 @@ router.post('/reservations', requireRole('client'), wrap(async (req, res) => {
   const b = req.body || {};
   const c = await Contract.findOne({ contractNo: str(b.contractNo, 60), username: req.user.username }).lean();
   if (!c) return res.status(400).json({ error: 'Link your contract to your account first.' });
-  const out = await bookOnContract({ user: req.user, contract: c, scheduleId: b.scheduleId, travelers: b.travelers, notes: b.notes, extraNights: b.extraNights, roomPlan: b.roomPlan, hotels: b.hotels, needsApproval: true, gender: b.gender });
+  // At most 3 requests waiting for approval per client account (each holds seats on its trip until answered),
+  // one at a time per account so requests sent at once can't all pass.
+  const out = await require('../lib/http').oneAtATimeFor('client-book:' + req.user.username, async () => {
+    if (await Reservation.countDocuments({ username: req.user.username, status: 'pending' }) >= 3) {
+      return { status: 400, body: { error: 'You already have 3 booking requests waiting. We will answer them soon; then you can ask for more.' } };
+    }
+    return bookOnContract({ user: req.user, contract: c, scheduleId: b.scheduleId, travelers: b.travelers, notes: b.notes, extraNights: b.extraNights, roomPlan: b.roomPlan, hotels: b.hotels, needsApproval: true, gender: b.gender });
+  });
   if (out.status !== 201) return res.status(out.status).json(out.body);
   const r = out.body;
   res.status(201).json({ _id: r._id, contractNo: r.contractNo, destination: r.destination, start: r.start, end: r.end, status: r.status, travelers: r.travelers, nightsCharged: r.nightsCharged, nightsLeft: r.nightsLeft });

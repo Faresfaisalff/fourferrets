@@ -293,9 +293,10 @@ const RUN = {
     const groupBy = q.groupBy === 'endMonth' ? 'endMonth' : 'endYear';
     const today = todayStr();
     const nights = can(req, 'nights');
+    const contract = can(req, 'contract'); // the end date is contract-section data: without it, one total, no date filter
     const items = (await contractItems())
-      .filter((x) => x.comp.status === 'expired' && inRange(x.c.endOfContract, from, to));
-    const rows = sortGroups(groupRows(items, (x) => (x.c.endOfContract || '').slice(0, groupBy === 'endMonth' ? 7 : 4), (o, { c, comp }) => {
+      .filter((x) => x.comp.status === 'expired' && (!contract || inRange(x.c.endOfContract, from, to)));
+    const rows = sortGroups(groupRows(items, (x) => (contract ? (x.c.endOfContract || '').slice(0, groupBy === 'endMonth' ? 7 : 4) : ''), (o, { c, comp }) => {
       inc(o, 'contracts', 1); inc(o, 'price', c.purchasePrice); inc(o, 'revenue', comp.totalPaid); inc(o, 'unpaid', Math.max(0, comp.installmentsBalance));
       if (nights) { inc(o, 'nights', c.nights); inc(o, 'unusedNights', Math.max(0, comp.nightsBalance)); }
     }));
@@ -321,16 +322,16 @@ const RUN = {
     ];
     if (groupBy === 'contract') {
       const rows = items.map(({ c }) => ({
-        contractNo: c.contractNo, client: c.client && c.client.name, office: can(req, 'team') ? c.office : '', contractDate: c.contractDate,
+        contractNo: c.contractNo, client: c.client && c.client.name, office: can(req, 'team') ? c.office : '', contractDate: can(req, 'contract') ? c.contractDate : '',
         cancelledOn: day(c), cancelledBy: k(c).by || '',
         totalPaid: k(c).totalPaid || 0, fees: k(c).fees || 0, refunded: k(c).refunded || 0, usedNightsCost: k(c).usedNightsCost || 0, reason: k(c).reason || ''
       })).sort((a, b) => (b.cancelledOn || '').localeCompare(a.cancelledOn || '') || String(a.contractNo).localeCompare(String(b.contractNo), 'en', { numeric: true }));
-      const columns = [col('contractNo'), col('client'), ...(can(req, 'team') ? [col('office')] : []), col('contractDate', 'date'),
+      const columns = [col('contractNo'), col('client'), ...(can(req, 'team') ? [col('office')] : []), ...(can(req, 'contract') ? [col('contractDate', 'date')] : []),
         col('cancelledOn', 'date'), col('cancelledBy'),
         col('totalPaid', 'money'), col('fees', 'money'), col('usedNightsCost', 'money'), col('refunded', 'money'), col('reason')];
       return { columns, rows: rows.slice(0, MAX_ROWS), totals: totalsOf(rows, columns), summary };
     }
-    const keyOf = groupBy === 'year' ? (x) => (x.c.contractDate || '').slice(0, 4)
+    const keyOf = groupBy === 'year' ? (x) => (can(req, 'contract') ? (x.c.contractDate || '').slice(0, 4) : '')
       : groupBy === 'month' ? (x) => day(x.c).slice(0, 7)
         : (x) => (can(req, 'team') ? x.c.office : '');
     const rows = sortGroups(groupRows(items, keyOf, (o, { c }) => {
@@ -610,12 +611,12 @@ const RUN = {
       const bs = bookings.filter((b) => b.contractNo === g.contractNo).sort((a, b) => String(b.start).localeCompare(String(a.start)));
       return {
         contractNo: g.contractNo, client: g.client && g.client.name, phone: phoneOf(req, g), nationality: can(req, 'client') ? (g.client && g.client.nationality) || '' : '',
-        note: g.giftNote || '', createdBy: g.createdBy || '', date: g.contractDate, trips: bs.length, lastTrip: bs[0] ? tripLabel(bs[0]) : '',
+        note: g.giftNote || '', createdBy: g.createdBy || '', date: can(req, 'contract') ? g.contractDate : '', trips: bs.length, lastTrip: bs[0] ? tripLabel(bs[0]) : '',
         extras: r2(bs.reduce((a, b) => a + (b.extrasTotal || 0) - (b.discountAmount || 0), 0)), paid: r2(bs.reduce((a, b) => a + (b.extrasPaid || 0), 0))
       };
     });
     const columns = [col('contractNo'), col('client'), ...(can(req, 'client') ? [col('phone'), col('nationality')] : []), col('note'), col('createdBy'),
-      col('date', 'date'), col('trips', 'num'), col('lastTrip'), col('extras', 'money'), col('paid', 'money')];
+      ...(can(req, 'contract') ? [col('date', 'date')] : []), col('trips', 'num'), col('lastTrip'), col('extras', 'money'), col('paid', 'money')];
     return { columns, rows, totals: totalsOf(rows, columns) };
   }
 };

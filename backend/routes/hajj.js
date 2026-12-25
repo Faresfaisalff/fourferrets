@@ -466,7 +466,11 @@ router.put('/seasons/:id', requireAuth, requirePower('hajjSeasons'), wrap(async 
   if (yearChanged && !pr.seasonPapersDue(old.year) && pr.seasonPapersDue(fields.year) && await HajjApplication.exists({ seasonId: old._id, 'documents.0': { $exists: true } })) {
     return res.status(400).json({ error: 'Hajj of that year ended more than 30 days ago: saving it would delete this season\'s passports and photos at once. Check the year.' });
   }
-  const saved = await HajjSeason.findByIdAndUpdate(old._id, { $set: { ...fields, updatedBy: req.user.username } }, { new: true });
+  // Saved only if no place was taken or given back since the form's numbers were worked out (a booking at the
+  // same moment would otherwise be lost from the count).
+  const unchanged = (old.packages || []).map((p) => ({ packages: { $elemMatch: { _id: p._id, seatsLeft: p.seatsLeft } } }));
+  const saved = await HajjSeason.findOneAndUpdate({ _id: old._id, ...(unchanged.length ? { $and: unchanged } : {}) }, { $set: { ...fields, updatedBy: req.user.username } }, { new: true });
+  if (!saved) return res.status(409).json({ error: 'Places in this season changed just now. Please reload and save again.' });
   if (old.year !== fields.year) require('../lib/audit').audit(req, 'hajj.seasonYear', { target: String(old._id), detail: `${old.year} -> ${fields.year}` });
   res.json(saved);
 }));
