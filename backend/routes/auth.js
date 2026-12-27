@@ -76,7 +76,10 @@ async function noteDayFail(uname, net) {
 async function takeDayTry(uname, net) {
   const n = await counters.add('df:' + uname, 1, DAY_MS, DAY_MAX);
   const added = await counters.addToSet('dn:' + uname, net, DAY_MS, n >= DAY_MAX);
-  return { ok: n <= DAY_MAX || added, added, n };
+  // not added: already on the list (refused), or the list is full (1000 networks) and this one isn't on it:
+  // then only its own 5-tries limit holds, so strangers can't fill the list to lock the real person out
+  const ok = n <= DAY_MAX || added || !(await counters.inSet('dn:' + uname, net));
+  return { ok, added, n };
 }
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).

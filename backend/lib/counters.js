@@ -25,11 +25,21 @@ function client() {
 const { keepSmall } = require('./security');
 // key → { v: number | Set, exp: time it expires, lock: true for a lock or a count that reached its limit (never
 // thrown away to make room, so filling the memory with new counts can't reset a limit someone has reached) }
-const mem = keepSmall(new Map(), (e) => e.exp <= Date.now(), (e) => !!e.lock && e.exp > Date.now(), 200000);
-const live = (key) => { const e = mem.get(key); if (e && e.exp <= Date.now()) { mem.delete(key); return null; } return e || null; };
+// Each kind of count (lf, df, ra, rl:auth, ...) has its own list of at most 100,000, so flooding one kind (e.g.
+// reset emails for made-up addresses) can never crowd out the others (e.g. the login counts).
+const lists = new Map();
+function listOf(key) {
+  const p = key.split(':', 3); // "ff", the kind, and for request limits their name
+  const kind = p[1] === 'rl' ? 'rl:' + p[2] : p[1];
+  let m = lists.get(kind);
+  if (!m) { m = keepSmall(new Map(), (e) => e.exp <= Date.now(), (e) => !!e.lock && e.exp > Date.now()); lists.set(kind, m); }
+  return m;
+}
+const live = (key) => { const mem = listOf(key), e = mem.get(key); if (e && e.exp <= Date.now()) { mem.delete(key); return null; } return e || null; };
 const memory = {
   /** `keepAt`: from this count on, the count is kept like a lock. */
   add(key, by, ttlMs, keepAt) {
+    const mem = listOf(key);
     let e = live(key);
     if (!e) { if (!mem.room(key)) return by; e = { v: 0, exp: Date.now() + ttlMs }; mem.set(key, e); } // full of locks: not kept
     e.v += by;
@@ -37,11 +47,12 @@ const memory = {
     return e.v;
   },
   get(key) { const e = live(key); return e && typeof e.v === 'number' ? e.v : 0; },
-  del(key) { mem.delete(key); },
+  del(key) { listOf(key).delete(key); },
   ttlMs(key) { const e = live(key); return e ? e.exp - Date.now() : 0; },
-  lock(key, ttlMs) { if (mem.room(key)) mem.set(key, { v: 1, exp: Date.now() + ttlMs, lock: true }); },
+  lock(key, ttlMs) { const mem = listOf(key); if (mem.room(key)) mem.set(key, { v: 1, exp: Date.now() + ttlMs, lock: true }); },
   /** `keep`: from now on the set is kept like a lock. */
   addToSet(key, member, ttlMs, keep) {
+    const mem = listOf(key);
     let e = live(key);
     if (!e) { if (!mem.room(key)) return false; e = { v: new Set(), exp: Date.now() + ttlMs }; mem.set(key, e); }
     if (keep) e.lock = true;
@@ -89,5 +100,5 @@ function op(name) {
 const counters = Object.fromEntries(Object.keys(memory).map((k) => [k, op(k)]));
 counters.usingRedis = () => { const r = client(); return !!(r && !redisDown && r.status === 'ready'); };
 /** For tests: use this Redis client (e.g. a stand-in) instead of REDIS_URL; null goes back to memory. */
-counters._useClient = (c) => { redis = c || false; redisDown = false; mem.clear(); };
+counters._useClient = (c) => { redis = c || false; redisDown = false; for (const m of lists.values()) m.clear(); };
 module.exports = counters;

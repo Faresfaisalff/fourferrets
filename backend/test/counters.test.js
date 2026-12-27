@@ -47,6 +47,16 @@ test('in memory, filling it up never throws away a count that reached its limit'
   counters._useClient(null);
 });
 
+test('in memory, filling one kind of count (e.g. reset emails) leaves the other kinds alone', async () => {
+  counters._useClient(null);
+  await counters.add('zz_login:plain', 2, 60000, 5);
+  for (let i = 0; i < 200001; i++) await counters.add('zz_reset:' + i, 3, 60000, 3); // kept: reached its limit
+  assert.equal(await counters.get('zz_login:plain'), 2);
+  assert.equal(await counters.add('zz_login:new', 1, 60000, 5), 1);
+  assert.equal(await counters.add('zz_login:new', 1, 60000, 5), 2); // still counted (not "no room")
+  counters._useClient(null);
+});
+
 test('in Redis', async () => {
   const r = new RedisMock();
   r.status = 'ready'; // the stand-in has no status (real ioredis: 'ready' once connected)
