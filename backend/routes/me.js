@@ -27,9 +27,16 @@ const PW_MS = 15 * 60 * 1000;
 async function currentPasswordOk(user, typed) {
   const u = user.username;
   if (await counters.ttlMs('pwl:' + u) > 0) return 'locked';
-  // counted before the (slow) check, so many tries sent at once can't get past the limit
-  if ((await counters.add('pwf:' + u, 1, PW_MS)) >= 5) { await counters.lock('pwl:' + u, PW_MS); await counters.del('pwf:' + u); }
-  if (await bcrypt.compare(String(typed || ''), user.passwordHash)) { await counters.del('pwf:' + u); return true; }
+  // counted before the (slow) check, and the count decides (one step, so tries sent at once can't all pass):
+  // the 5th is still checked and locks for 15 minutes; any try after it is refused
+  const n = await counters.add('pwf:' + u, 1, PW_MS, 5);
+  if (n === 5) await counters.lock('pwl:' + u, PW_MS);
+  if (n > 5) return 'locked';
+  if (await bcrypt.compare(String(typed || ''), user.passwordHash)) {
+    await counters.del('pwf:' + u);
+    if (n === 5) await counters.del('pwl:' + u); // only the lock this very try set (never one a try sent at once set)
+    return true;
+  }
   return false;
 }
 const LOCKED = { error: 'Too many wrong passwords. Please wait 15 minutes and try again.' };
@@ -277,7 +284,7 @@ const HOUR = 3600000;
 const LINK_PER_NET = 15; // per network too: new accounts get no fresh tries
 /** Take one try (before the slow check, so tries sent at once can't get past the limit); false when none are left. */
 async function takeTry(key, max) {
-  return (await counters.add(key, 1, HOUR)) <= max;
+  return (await counters.add(key, 1, HOUR, max)) <= max;
 }
 
 // POST /api/me/link-contract { contractNo, ownerName, phone } - clients only.
@@ -359,7 +366,7 @@ router.get('/chat', requireRole('client'), wrap(async (req, res) => {
 // POST /api/me/chat - clients only: send a message to Customer Service
 // A client sends at most 20 chat messages a minute and 300 a day (stops one account flooding support).
 async function chatAllowed(u) {
-  return (await counters.add('cm:' + u, 1, 60000)) <= 20 && (await counters.add('cd:' + u, 1, 86400000)) <= 300;
+  return (await counters.add('cm:' + u, 1, 60000, 20)) <= 20 && (await counters.add('cd:' + u, 1, 86400000, 300)) <= 300;
 }
 
 router.post('/chat', requireRole('client'), wrap(async (req, res) => {
@@ -377,3 +384,4 @@ router.post('/chat', requireRole('client'), wrap(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.currentPasswordOk = currentPasswordOk; // for test/counterRaces.test.js

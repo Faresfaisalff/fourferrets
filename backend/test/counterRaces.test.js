@@ -1,0 +1,59 @@
+// Tries sent at the same moment can't get past the limits when the counters are in Redis (a stand-in here:
+// each Redis step waits, so other requests run in between, as with a real Redis).
+const test = require('node:test');
+const assert = require('node:assert/strict');
+process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-for-unit-tests-only-0123456789';
+const mongoose = require('mongoose');
+mongoose.set('bufferCommands', false); // no database here: a lookup fails at once (500) instead of waiting
+const bcrypt = require('bcryptjs');
+const express = require('express');
+const RedisMock = require('ioredis-mock');
+const counters = require('../lib/counters');
+
+function useRedis() {
+  const r = new RedisMock();
+  r.status = 'ready'; // the stand-in has no status (real ioredis: 'ready' once connected)
+  // every Redis step takes 5 ms, like a trip over the network, so requests sent at once overlap
+  const slow = new Proxy(r, { get(t, k) {
+    const v = t[k];
+    if (typeof v !== 'function') return v;
+    return (...a) => { const out = v.apply(t, a); return out && typeof out.then === 'function' ? out.then((x) => new Promise((ok) => setTimeout(() => ok(x), 5))) : out; };
+  } });
+  counters._useClient(slow);
+  return r;
+}
+
+test('20 logins sent at once for one username: only 5 passwords are checked', async () => {
+  const r = useRedis();
+  const app = express();
+  app.use(express.json());
+  app.use('/api/auth', require('../routes/auth'));
+  const server = app.listen(0);
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/api/auth/login`;
+    const send = () => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'zz_race_user', password: 'wrong-password' }) }).then((x) => x.status);
+    const got = await Promise.all(Array.from({ length: 20 }, send));
+    assert.equal(got.filter((s) => s !== 429).length, 5, 'statuses: ' + got.join(','));
+  } finally { server.close(); counters._useClient(null); r.disconnect(); }
+});
+
+test('after the daily limit a new network gets one try, even sent at once', async () => {
+  const r = useRedis();
+  const { dayLimit } = require('../routes/auth');
+  const user = 'zz_race_day';
+  for (let i = 0; i < dayLimit.DAY_MAX; i++) await dayLimit.noteDayFail(user, '203.0.113.' + (i % 10));
+  const got = await Promise.all(Array.from({ length: 10 }, () => dayLimit.takeDayTry(user, '198.51.100.9')));
+  assert.equal(got.filter((x) => x.ok).length, 1);
+  counters._useClient(null); r.disconnect();
+});
+
+test('current password: 20 checks sent at once, only 5 are compared', async () => {
+  const r = useRedis();
+  const { currentPasswordOk } = require('../routes/me');
+  const user = { username: 'zz_race_pw', passwordHash: bcrypt.hashSync('Right-password-1', 4) };
+  const got = await Promise.all(Array.from({ length: 20 }, () => currentPasswordOk(user, 'wrong')));
+  assert.equal(got.filter((x) => x === false).length, 5, 'results: ' + got.join(','));
+  assert.equal(await currentPasswordOk(user, 'Right-password-1'), 'locked'); // locked now, even the right one
+  counters._useClient(null); r.disconnect();
+});

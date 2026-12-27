@@ -35,6 +35,18 @@ test('in memory', async () => {
   await checks('mem');
 });
 
+test('in memory, filling it up never throws away a count that reached its limit', async () => {
+  counters._useClient(null); // (also empties the memory)
+  await counters.add('zz_test:limit', 50, 60000, 50);       // reached its limit: kept
+  await counters.addToSet('zz_test:nets', '203.0.113.1', 60000, true);
+  await counters.add('zz_test:plain', 3, 60000, 50);        // below it: may make room
+  for (let i = 0; i < 200001; i++) await counters.add('zz_test:flood:' + i, 1, 60000);
+  assert.equal(await counters.get('zz_test:limit'), 50);
+  assert.equal(await counters.inSet('zz_test:nets', '203.0.113.1'), true);
+  assert.equal(await counters.get('zz_test:plain'), 0);
+  counters._useClient(null);
+});
+
 test('in Redis', async () => {
   const r = new RedisMock();
   r.status = 'ready'; // the stand-in has no status (real ioredis: 'ready' once connected)

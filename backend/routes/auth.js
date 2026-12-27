@@ -69,17 +69,25 @@ async function dayLocked(uname, net) {
 }
 /** Count a wrong try for today; true if this network wasn't on the list yet (so a right password can take it off). */
 async function noteDayFail(uname, net) {
-  await counters.add('df:' + uname, 1, DAY_MS);
-  return counters.addToSet('dn:' + uname, net, DAY_MS);
+  return (await takeDayTry(uname, net)).added;
+}
+/** Count a try for today and decide from that count (one step, so tries sent at once can't all pass): past the
+ *  daily limit, only a network's first try is checked (`ok`), and that network is then on the list. */
+async function takeDayTry(uname, net) {
+  const n = await counters.add('df:' + uname, 1, DAY_MS, DAY_MAX);
+  const added = await counters.addToSet('dn:' + uname, net, DAY_MS, n >= DAY_MAX);
+  return { ok: n <= DAY_MAX || added, added, n };
 }
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-' + Date.now(), 10);
 
-/** Count a wrong try for this username|network; the 5th locks it for 15 minutes. */
-async function noteFail(lockKey) {
-  const n = await counters.add('lf:' + lockKey, 1, LOCK_MS);
-  if (n >= LOCK_AFTER) { await counters.lock('lk:' + lockKey, LOCK_MS); await counters.del('lf:' + lockKey); }
+/** Count a try for this username|network; false when it is past the limit. The 5th is still checked and locks
+ *  it for 15 minutes (the count decides, in one step, so tries sent at once can't all pass). */
+async function takeTry(lockKey) {
+  const n = await counters.add('lf:' + lockKey, 1, LOCK_MS, LOCK_AFTER);
+  if (n === LOCK_AFTER) await counters.lock('lk:' + lockKey, LOCK_MS);
+  return { ok: n <= LOCK_AFTER, locked: n === LOCK_AFTER };
 }
 
 // POST /api/auth/signup - client accounts only (any "role" sent is ignored).
@@ -156,13 +164,18 @@ router.post('/login', async (req, res) => {
     const wait = await lockedFor(lockKey);
     if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
     if (!isBootstrap && await dayLocked(uname, net)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
-    // The try is counted now (in one step: tries sent at once each count), before the slow password check, so they
-    // can't get past the limits; a right password takes it back.
-    await noteFail(lockKey);
-    const netAdded = !isBootstrap && await noteDayFail(uname, net);
+    // The try is counted now, before the slow password check, and the count decides (tries sent at once each get
+    // their own number, so they can't get past the limits); a right password takes it back.
+    const tried = await takeTry(lockKey);
+    if (!tried.ok) return res.status(429).json({ error: `Too many wrong tries. Try again in ${(await lockedFor(lockKey)) || 15} minute(s).` });
+    const day = isBootstrap ? { ok: true, added: false, n: 0 } : await takeDayTry(uname, net);
+    if (!day.ok) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
+    const netAdded = day.added;
     const untry = async () => {
-      // the right password clears this network's count and lock (this very try may have been the 5th)
-      await counters.del('lf:' + lockKey); await counters.del('lk:' + lockKey);
+      // the right password clears this network's count, and the lock only if this very try set it (the 5th),
+      // never one that a wrong try sent at the same moment set
+      await counters.del('lf:' + lockKey);
+      if (tried.locked) await counters.del('lk:' + lockKey);
       if (isBootstrap) return;
       if ((await counters.add('df:' + uname, -1, DAY_MS)) < 0) await counters.del('df:' + uname);
       if (netAdded) await counters.removeFromSet('dn:' + uname, net); // this network made no wrong try after all
@@ -171,7 +184,7 @@ router.post('/login', async (req, res) => {
     // username box could be a password typed in the wrong place, so unknown names are never written).
     const fail = async (exists) => {
       // (a right password checked at the same moment may have taken this network off: put it back)
-      if (!isBootstrap) await counters.addToSet('dn:' + uname, net, DAY_MS);
+      if (!isBootstrap) await counters.addToSet('dn:' + uname, net, DAY_MS, day.n >= DAY_MAX);
       const locked = (await lockedFor(lockKey)) > 0;
       audit(req, locked ? 'login.locked' : 'login.fail', { by: '', target: exists ? uname : '(unknown username)' });
     };
@@ -255,7 +268,7 @@ router.post('/forgot', async (req, res) => {
     const email = String((req.body && req.body.email) || '').trim().toLowerCase();
     if (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter your email address.' });
     if (!isConfigured()) return res.status(503).json({ error: "Email isn't set up yet. Please contact us to reset your password." });
-    if ((await counters.add('ra:' + email, 1, RESET_MS)) <= 3) {
+    if ((await counters.add('ra:' + email, 1, RESET_MS, 3)) <= 3) {
       // email is encrypted: find by its fingerprint (older, not yet encrypted accounts by the email itself)
       const byEmail = [{ email: new RegExp('^' + escapeRegex(email) + '$', 'i') }];
       const efp = User.fingerprintOf(email, 'email');
@@ -309,4 +322,4 @@ module.exports = router;
 module.exports.signToken = signToken;
 module.exports.publicUser = publicUser;
 module.exports.isStrongPassword = isStrongPassword;
-module.exports.dayLimit = { dayLocked, noteDayFail, DAY_MAX }; // for test/loginLimit.test.js
+module.exports.dayLimit = { dayLocked, noteDayFail, takeDayTry, DAY_MAX }; // for test/loginLimit.test.js

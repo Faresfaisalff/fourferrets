@@ -95,7 +95,7 @@ async function clientHasRoom(req, size, replacing = 0) {
   const user = req && req.user;
   if (!user || user.role !== 'client') return true;
   // reserved now (before the slow check, in one step), so uploads sent at once can't all pass; given back if refused
-  if ((await counters.add(netKey(req), size || 0, 864e5)) > NET_DAY_BYTES) { await refundClientBytes(req, size); return false; }
+  if ((await counters.add(netKey(req), size || 0, 864e5, NET_DAY_BYTES)) > NET_DAY_BYTES) { await refundClientBytes(req, size); return false; }
   const sumOf = (model) => require('../models/' + model).aggregate([
     { $match: { 'documents.uploadedBy': user.username } }, { $unwind: '$documents' },
     { $match: { 'documents.uploadedBy': user.username } }, { $group: { _id: null, n: { $sum: { $ifNull: ['$documents.size', 0] } } } }]);

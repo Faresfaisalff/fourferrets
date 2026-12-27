@@ -115,7 +115,7 @@ function rateLimit({ name, windowMs, max, message }) {
     const counters = require('./counters'); // here, not at the top: counters.js needs this file first
     const key = 'rl:' + name + ':' + netOf(req.ip);
     let n = 0;
-    try { n = await counters.add(key, 1, windowMs); } catch (e) { return next(); } // never: counters fall back to memory
+    try { n = await counters.add(key, 1, windowMs, max); } catch (e) { return next(); } // never: counters fall back to memory
     if (n > max) {
       res.setHeader('Retry-After', String(Math.max(1, Math.ceil((await counters.ttlMs(key)) / 1000))));
       return res.status(429).json({ error: message });

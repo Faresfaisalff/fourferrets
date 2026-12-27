@@ -23,23 +23,28 @@ function client() {
 /* ---------------- in memory (one server) ---------------- */
 
 const { keepSmall } = require('./security');
-// key → { v: number | Set, exp: time it expires, lock: true for a lock (never thrown away to make room) }
+// key → { v: number | Set, exp: time it expires, lock: true for a lock or a count that reached its limit (never
+// thrown away to make room, so filling the memory with new counts can't reset a limit someone has reached) }
 const mem = keepSmall(new Map(), (e) => e.exp <= Date.now(), (e) => !!e.lock && e.exp > Date.now(), 200000);
 const live = (key) => { const e = mem.get(key); if (e && e.exp <= Date.now()) { mem.delete(key); return null; } return e || null; };
 const memory = {
-  add(key, by, ttlMs) {
+  /** `keepAt`: from this count on, the count is kept like a lock. */
+  add(key, by, ttlMs, keepAt) {
     let e = live(key);
     if (!e) { if (!mem.room(key)) return by; e = { v: 0, exp: Date.now() + ttlMs }; mem.set(key, e); } // full of locks: not kept
     e.v += by;
+    if (keepAt != null && e.v >= keepAt) e.lock = true;
     return e.v;
   },
   get(key) { const e = live(key); return e && typeof e.v === 'number' ? e.v : 0; },
   del(key) { mem.delete(key); },
   ttlMs(key) { const e = live(key); return e ? e.exp - Date.now() : 0; },
   lock(key, ttlMs) { if (mem.room(key)) mem.set(key, { v: 1, exp: Date.now() + ttlMs, lock: true }); },
-  addToSet(key, member, ttlMs) {
+  /** `keep`: from now on the set is kept like a lock. */
+  addToSet(key, member, ttlMs, keep) {
     let e = live(key);
     if (!e) { if (!mem.room(key)) return false; e = { v: new Set(), exp: Date.now() + ttlMs }; mem.set(key, e); }
+    if (keep) e.lock = true;
     if (e.v.has(member) || e.v.size >= 1000) return false;
     e.v.add(member);
     return true;
@@ -50,6 +55,7 @@ const memory = {
 
 /* ---------------- in Redis (shared) ---------------- */
 
+// (keepAt / keep are for memory only: Redis keeps every key until it expires)
 const shared = {
   async add(key, by, ttlMs) { // created with its expiry, then added to: in one step
     const r = await redis.multi().set(key, 0, 'PX', ttlMs, 'NX').incrby(key, by).exec();
