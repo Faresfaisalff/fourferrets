@@ -76,10 +76,13 @@ async function noteDayFail(uname, net) {
 async function takeDayTry(uname, net) {
   const n = await counters.add('df:' + uname, 1, DAY_MS, DAY_MAX);
   const added = await counters.addToSet('dn:' + uname, net, DAY_MS, n >= DAY_MAX);
-  // not added: already on the list (refused), or the list is full (1000 networks) and this one isn't on it:
-  // then only its own 5-tries limit holds, so strangers can't fill the list to lock the real person out
-  const ok = n <= DAY_MAX || added || !(await counters.inSet('dn:' + uname, net));
-  return { ok, added, n };
+  if (n <= DAY_MAX || added) return { ok: true, added, n };
+  // not added: already on the list (refused), or the list is full (1000 networks) and this one isn't on it: then
+  // it gets one try today of its own (dt:), like a network on the list, so strangers can't fill the list to lock
+  // the real person out, and a network past a full list can't guess all day
+  if (await counters.inSet('dn:' + uname, net)) return { ok: false, added, n };
+  const own = 'dt:' + uname + '|' + net;
+  return { ok: (await counters.add(own, 1, DAY_MS, 1)) <= 1, added, n, own };
 }
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).
@@ -182,6 +185,7 @@ router.post('/login', async (req, res) => {
       if (isBootstrap) return;
       if ((await counters.add('df:' + uname, -1, DAY_MS)) < 0) await counters.del('df:' + uname);
       if (netAdded) await counters.removeFromSet('dn:' + uname, net); // this network made no wrong try after all
+      if (day.own) await counters.add(day.own, -1, DAY_MS); // only this try back (never tries sent at the same moment)
     };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).

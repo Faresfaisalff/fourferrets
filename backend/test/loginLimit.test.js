@@ -16,8 +16,9 @@ test('a full list of guessing networks never locks out a network that is not on 
   const { takeDayTry } = require('../routes/auth').dayLimit;
   const user = 'zz_test_full';
   for (let i = 0; i < 1000; i++) await noteDayFail(user, '10.' + (i >> 8) + '.' + (i & 255) + '.1'); // the list is full
-  assert.equal((await takeDayTry(user, '198.51.100.7')).ok, true); // the real person's own network
-  assert.equal((await takeDayTry(user, '10.0.5.1')).ok, false);   // a network that guessed
+  assert.equal((await takeDayTry(user, '198.51.100.7')).ok, true);  // the real person's own network
+  assert.equal((await takeDayTry(user, '198.51.100.7')).ok, false); // ...one try today, like a listed network
+  assert.equal((await takeDayTry(user, '10.0.5.1')).ok, false);     // a network that guessed
 });
 
 test('below the limit nobody is locked', async () => {
