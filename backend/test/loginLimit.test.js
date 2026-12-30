@@ -21,6 +21,28 @@ test('a full list of guessing networks never locks out a network that is not on 
   assert.equal((await takeDayTry(user, '10.0.5.1')).ok, false);     // a network that guessed
 });
 
+test('made-up usernames filling the memory never switch off a real account\'s daily cap', async () => {
+  const { takeDayTry } = require('../routes/auth').dayLimit;
+  const user = 'zz_test_flooded';
+  for (let i = 0; i < 1000; i++) await noteDayFail(user, '10.1.' + (i >> 8) + '.' + (i & 255)); // the list is full
+  // the attack from the scan: 100 made-up usernames, each with a full list of 1000 networks, then 1000 other
+  // networks each try every one of them (100,000 extra-network entries)
+  const net = (a, i) => a + '.' + (i >> 8) + '.' + (i & 255) + '.1';
+  for (let u = 0; u < 100; u++) {
+    for (let i = 0; i < 1000; i++) await takeDayTry('zz_fake_' + u, net(20, i));
+    for (let i = 0; i < 1000; i++) await takeDayTry('zz_fake_' + u, net(30, i));
+  }
+  assert.equal((await takeDayTry(user, '198.51.100.8')).ok, true);  // a new network: one try
+  assert.equal((await takeDayTry(user, '198.51.100.8')).ok, false); // ...and only one
+});
+
+test('past 11,000 guessing networks in one day, every new network is refused', async () => {
+  const { takeDayTry } = require('../routes/auth').dayLimit;
+  const user = 'zz_test_huge';
+  for (let i = 0; i < 11000; i++) await takeDayTry(user, '10.2.' + (i >> 8) + '.' + (i & 255));
+  assert.equal((await takeDayTry(user, '198.51.100.9')).ok, false);
+});
+
 test('below the limit nobody is locked', async () => {
   await noteDayFail('zz_test_other', '203.0.113.9');
   assert.equal(await dayLocked('zz_test_other', '203.0.113.9'), false);

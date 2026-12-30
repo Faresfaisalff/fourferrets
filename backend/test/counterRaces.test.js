@@ -48,6 +48,15 @@ test('after the daily limit a new network gets one try, even sent at once', asyn
   counters._useClient(null); r.disconnect();
 });
 
+test('a capped network list: 20 new networks sent at once, only the cap gets in', async () => {
+  const r = useRedis();
+  const got = await Promise.all(Array.from({ length: 20 }, (_, i) => counters.addToSet('zz_race:set', '10.9.0.' + i, 60000, true, 5)));
+  assert.equal(got.filter(Boolean).length, 5);
+  assert.equal(Number(await r.scard('ff:zz_race:set')), 5);
+  assert.ok(Number(await r.pttl('ff:zz_race:set')) > 0, 'expires by itself');
+  counters._useClient(null); r.disconnect();
+});
+
 test('current password: 20 checks sent at once, only 5 are compared', async () => {
   const r = useRedis();
   const { currentPasswordOk } = require('../routes/me');

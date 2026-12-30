@@ -78,12 +78,14 @@ async function takeDayTry(uname, net) {
   const added = await counters.addToSet('dn:' + uname, net, DAY_MS, n >= DAY_MAX);
   if (n <= DAY_MAX || added) return { ok: true, added, n };
   // not added: already on the list (refused), or the list is full (1000 networks) and this one isn't on it: then
-  // it gets one try today of its own (dt:), like a network on the list, so strangers can't fill the list to lock
-  // the real person out, and a network past a full list can't guess all day
+  // it gets one try today on the account's second list (dx:, up to 10,000 more networks), like a network on the
+  // first list. Both lists belong to this account alone, so strangers can't fill them with made-up usernames;
+  // only past 11,000 guessing networks in one day is every new network refused (the account is then under attack)
   if (await counters.inSet('dn:' + uname, net)) return { ok: false, added, n };
-  const own = 'dt:' + uname + '|' + net;
-  return { ok: (await counters.add(own, 1, DAY_MS, 1)) <= 1, added, n, own };
+  const extra = await counters.addToSet('dx:' + uname, net, DAY_MS, true, DAY_EXTRA_NETS);
+  return { ok: extra, added, n, extra };
 }
+const DAY_EXTRA_NETS = 10000;
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-' + Date.now(), 10);
@@ -185,7 +187,7 @@ router.post('/login', async (req, res) => {
       if (isBootstrap) return;
       if ((await counters.add('df:' + uname, -1, DAY_MS)) < 0) await counters.del('df:' + uname);
       if (netAdded) await counters.removeFromSet('dn:' + uname, net); // this network made no wrong try after all
-      if (day.own) await counters.add(day.own, -1, DAY_MS); // only this try back (never tries sent at the same moment)
+      if (day.extra) await counters.removeFromSet('dx:' + uname, net); // only this try put it there (one step)
     };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).

@@ -50,13 +50,13 @@ const memory = {
   del(key) { listOf(key).delete(key); },
   ttlMs(key) { const e = live(key); return e ? e.exp - Date.now() : 0; },
   lock(key, ttlMs) { const mem = listOf(key); if (mem.room(key)) mem.set(key, { v: 1, exp: Date.now() + ttlMs, lock: true }); },
-  /** `keep`: from now on the set is kept like a lock. */
-  addToSet(key, member, ttlMs, keep) {
+  /** `keep`: from now on the set is kept like a lock. `max`: most members (more are not added). */
+  addToSet(key, member, ttlMs, keep, max = 1000) {
     const mem = listOf(key);
     let e = live(key);
     if (!e) { if (!mem.room(key)) return false; e = { v: new Set(), exp: Date.now() + ttlMs }; mem.set(key, e); }
     if (keep) e.lock = true;
-    if (e.v.has(member) || e.v.size >= 1000) return false;
+    if (e.v.has(member) || e.v.size >= max) return false;
     e.v.add(member);
     return true;
   },
@@ -67,6 +67,13 @@ const memory = {
 /* ---------------- in Redis (shared) ---------------- */
 
 // (keepAt / keep are for memory only: Redis keeps every key until it expires)
+// Redis runs a script in one go, so requests sent at once can't all pass the size check.
+const ADD_TO_SET = `
+if redis.call('SISMEMBER', KEYS[1], ARGV[1]) == 1 then return 0 end
+if redis.call('SCARD', KEYS[1]) >= tonumber(ARGV[3]) then return 0 end
+redis.call('SADD', KEYS[1], ARGV[1])
+if redis.call('PTTL', KEYS[1]) < 0 then redis.call('PEXPIRE', KEYS[1], ARGV[2]) end
+return 1`;
 const shared = {
   async add(key, by, ttlMs) { // created with its expiry, then added to: in one step
     const r = await redis.multi().set(key, 0, 'PX', ttlMs, 'NX').incrby(key, by).exec();
@@ -76,11 +83,8 @@ const shared = {
   async del(key) { await redis.del(key); },
   async ttlMs(key) { const t = await redis.pttl(key); return t > 0 ? t : 0; },
   async lock(key, ttlMs) { await redis.set(key, 1, 'PX', ttlMs); },
-  async addToSet(key, member, ttlMs) {
-    if (await redis.scard(key) >= 1000) return false;
-    const r = await redis.multi().sadd(key, member).pttl(key).exec();
-    if (Number(r[1][1]) < 0) await redis.pexpire(key, ttlMs);
-    return Number(r[0][1]) === 1;
+  async addToSet(key, member, ttlMs, keep, max = 1000) { // size check, add and expiry in one step
+    return Number(await redis.eval(ADD_TO_SET, 1, key, member, ttlMs, max)) === 1;
   },
   async inSet(key, member) { return Number(await redis.sismember(key, member)) === 1; },
   async removeFromSet(key, member) { await redis.srem(key, member); }
