@@ -94,6 +94,9 @@ function netOf(ip) {
   const full = a.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;
   return full.slice(0, 4).map((x) => x.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
+/** A wider group for limits one person must not get around: an IPv6 network by its /48 (one home, one server or
+ *  one free tunnel gets 65,536 /64s). IPv4 addresses stay as they are. */
+const wideNet = (net) => (String(net).endsWith('::/64') ? String(net).split(':').slice(0, 3).join(':') + '::/48' : net);
 
 /**
  * Limits for an upload form (multer): one file and at most `fields` short text fields with plain names (no
@@ -105,15 +108,16 @@ function uploadLimits(fileSize, fields = 4, fieldSize = 1000) {
 }
 
 /** At most `max` requests per `windowMs` from one address; then "429 try again later".
- *  `name` keeps each limit's count apart (in Redis every server shares it, so it must be unique). */
+ *  `name` keeps each limit's count apart (in Redis every server shares it, so it must be unique).
+ *  `wide`: an IPv6 address counts by its /48, not its /64 (see wideNet). */
 const limitNames = new Set();
-function rateLimit({ name, windowMs, max, message }) {
+function rateLimit({ name, windowMs, max, message, wide = false }) {
   if (!name || limitNames.has(name)) throw new Error('rateLimit needs its own name: ' + name);
   limitNames.add(name);
   return async (req, res, next) => {
     if (isLocal(req.ip)) return next();
     const counters = require('./counters'); // here, not at the top: counters.js needs this file first
-    const key = 'rl:' + name + ':' + netOf(req.ip);
+    const key = 'rl:' + name + ':' + (wide ? wideNet(netOf(req.ip)) : netOf(req.ip));
     let n = 0;
     try { n = await counters.add(key, 1, windowMs, max); } catch (e) { return next(); } // never: counters fall back to memory
     if (n > max) {
@@ -152,4 +156,4 @@ function noOperatorKeys(req, res, next) {
   next();
 }
 
-module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys, keepSmall, netOf, uploadLimits };
+module.exports = { PAGE_CSP, COOKIE, CSRF_HEADER, readCookie, setSessionCookie, clearSessionCookie, csrfOk, securityHeaders, rateLimit, authLimit, apiLimit, hasOperatorKey, noOperatorKeys, keepSmall, netOf, wideNet, uploadLimits };

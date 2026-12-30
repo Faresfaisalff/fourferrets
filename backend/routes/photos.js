@@ -47,11 +47,15 @@ router.put('/:username', wrap(async (req, res, next) => { if (await targetOr403(
     const type = req.file && docs.sniff(req.file.buffer);
     if (!req.file) return res.status(400).json({ error: 'Choose a photo.' });
     if (!type || type.mime === 'application/pdf') return res.status(400).json({ error: 'Choose a photo (JPG, PNG or WEBP).' });
-    const saved = await docs.save(AREA, user._id, req.file);
-    if (saved.error) return res.status(400).json({ error: saved.error });
+    // a client's photo counts toward its network's daily upload allowance, like papers (accounts are free to make)
+    const size = req.file.size;
+    if (!(await docs.clientHasRoom(req, size))) return res.status(400).json({ error: docs.QUOTA_FULL });
+    let saved;
+    try { saved = await docs.save(AREA, user._id, req.file); } catch (e) { await docs.refundClientBytes(req, size); throw e; }
+    if (saved.error) { await docs.refundClientBytes(req, size); return res.status(400).json({ error: saved.error }); }
     const at = new Date();
     try { await User.updateOne({ _id: user._id }, { $set: { photo: { file: saved.file, mime: saved.mime, at, by: req.user.username } } }); }
-    catch (e) { await docs.remove(AREA, user._id, saved.file); throw e; }
+    catch (e) { await docs.remove(AREA, user._id, saved.file); await docs.refundClientBytes(req, size); throw e; }
     await keepOnly(user._id, saved.file);
     res.json({ at });
   })));

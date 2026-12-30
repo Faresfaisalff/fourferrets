@@ -38,6 +38,28 @@ test('20 logins sent at once for one username: only 5 passwords are checked', as
   } finally { server.close(); counters._useClient(null); r.disconnect(); }
 });
 
+test('the built-in Admin has the daily cap too; a network it logged in from still gets through', async () => {
+  counters._useClient(null);
+  process.env.BOOTSTRAP_ADMIN_USERNAME = 'zz_boot'; process.env.BOOTSTRAP_ADMIN_PASSWORD = 'Zz-Right-Pass-1!';
+  const app = express();
+  app.set('trust proxy', true); // the test picks its network with X-Forwarded-For
+  app.use(express.json());
+  app.use('/api/auth', require('../routes/auth'));
+  const server = app.listen(0);
+  const login = (ip, password) => fetch(`http://127.0.0.1:${server.address().port}/api/auth/login`, { method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip }, body: JSON.stringify({ username: 'zz_boot', password }) }).then((r) => r.status);
+  try {
+    assert.equal(await login('198.51.100.30', 'Zz-Right-Pass-1!'), 200); // the Admin's own network: now known
+    for (let i = 0; i < 1100; i++) await login('10.6.' + (i >> 8) + '.' + (i & 255), 'wrong');  // daily cap, both lists...
+    for (let i = 0; i < 10000; i++) await require('../routes/auth').dayLimit.takeDayTry('zz_boot', '10.7.' + (i >> 8) + '.' + (i & 255));
+    assert.equal(await login('10.8.0.1', 'wrong'), 429);               // ...full: a stranger's new network is refused
+    assert.equal(await login('198.51.100.30', 'Zz-Right-Pass-1!'), 200); // the Admin's known network still logs in
+  } finally {
+    server.close(); counters._useClient(null);
+    delete process.env.BOOTSTRAP_ADMIN_USERNAME; delete process.env.BOOTSTRAP_ADMIN_PASSWORD;
+  }
+});
+
 test('after the daily limit a new network gets one try, even sent at once', async () => {
   const r = useRedis();
   const { dayLimit } = require('../routes/auth');

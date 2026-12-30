@@ -45,7 +45,7 @@ function publicUser(user) {
 
 // Too many wrong passwords for one username: locked for 15 minutes (stops guessing).
 const LOCK_AFTER = 5, LOCK_MS = 15 * 60 * 1000;
-const { netOf } = require('../lib/security');
+const { netOf, wideNet } = require('../lib/security');
 // The counters live in lib/counters.js (Redis on AWS, shared by every server; memory otherwise).
 const counters = require('../lib/counters');
 /** Minutes this username|network stays locked (0: not locked). */
@@ -58,7 +58,7 @@ function sameText(a, b) {
   const h = (s) => require('crypto').createHash('sha256').update(String(s)).digest();
   return require('crypto').timingSafeEqual(h(a), h(b));
 }
-// Over a whole day, one username (not the built-in Admin) gets at most 50 wrong tries from all
+// Over a whole day, one username (the built-in Admin too) gets at most 50 wrong tries from all
 // networks together. After that, every network that made wrong tries on it is locked until the day
 // is over (stops slow guessing from many places), while the real person on a network with no wrong
 // tries can still log in (so a stranger can't lock someone out just by knowing their username).
@@ -96,7 +96,6 @@ async function takeDayTry(uname, net) {
   return { ok: extra, added, n, extra, wide };
 }
 const DAY_EXTRA_NETS = 10000, KNOWN_MS = 90 * DAY_MS, KNOWN_MAX = 20, KNOWN_TRIES = 10;
-const wideNet = (net) => (net.endsWith('::/64') ? net.split(':').slice(0, 3).join(':') + '::/48' : net);
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-' + Date.now(), 10);
@@ -182,12 +181,12 @@ router.post('/login', async (req, res) => {
     const net = netOf(req.ip), lockKey = uname + '|' + net;
     const wait = await lockedFor(lockKey);
     if (wait) return res.status(429).json({ error: `Too many wrong tries. Try again in ${wait} minute(s).` });
-    if (!isBootstrap && await dayLocked(uname, net)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
+    if (await dayLocked(uname, net)) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
     // The try is counted now, before the slow password check, and the count decides (tries sent at once each get
     // their own number, so they can't get past the limits); a right password takes it back.
     const tried = await takeTry(lockKey);
     if (!tried.ok) return res.status(429).json({ error: `Too many wrong tries. Try again in ${(await lockedFor(lockKey)) || 15} minute(s).` });
-    const day = isBootstrap ? { ok: true, added: false, n: 0 } : await takeDayTry(uname, net);
+    const day = await takeDayTry(uname, net); // the built-in Admin too: its known networks still get through
     if (!day.ok) return res.status(429).json({ error: 'Too many wrong tries for this account today. Try again tomorrow or contact us.' });
     const netAdded = day.added;
     const untry = async () => {
@@ -195,7 +194,6 @@ router.post('/login', async (req, res) => {
       // never one that a wrong try sent at the same moment set
       await counters.del('lf:' + lockKey);
       if (tried.locked) await counters.del('lk:' + lockKey);
-      if (isBootstrap) return;
       if ((await counters.add('df:' + uname, -1, DAY_MS)) < 0) await counters.del('df:' + uname);
       if (netAdded) await counters.removeFromSet('dn:' + uname, net); // this network made no wrong try after all
       if (day.extra) await counters.removeFromSet('dx:' + uname, day.wide); // only this try put it there (one step)
@@ -208,7 +206,7 @@ router.post('/login', async (req, res) => {
     // username box could be a password typed in the wrong place, so unknown names are never written).
     const fail = async (exists) => {
       // (a right password checked at the same moment may have taken this network off: put it back)
-      if (!isBootstrap) await counters.addToSet('dn:' + uname, net, DAY_MS, day.n >= DAY_MAX);
+      await counters.addToSet('dn:' + uname, net, DAY_MS, day.n >= DAY_MAX);
       const locked = (await lockedFor(lockKey)) > 0;
       audit(req, locked ? 'login.locked' : 'login.fail', { by: '', target: exists ? uname : '(unknown username)' });
     };
@@ -286,32 +284,38 @@ const { escapeRegex } = require('../lib/http');
 const RESET_MS = 60 * 60 * 1000;
 // At most 3 emails per address per hour (stops someone flooding a mailbox): counted in ra:<email>.
 
+/** Email a reset link to each account that uses this email (none: nothing is sent). */
+async function sendResetLinks(email) {
+  // email is encrypted: find by its fingerprint (older, not yet encrypted accounts by the email itself)
+  const byEmail = [{ email: new RegExp('^' + escapeRegex(email) + '$', 'i') }];
+  const efp = User.fingerprintOf(email, 'email');
+  if (efp) byEmail.push({ emailFp: efp });
+  const users = await User.find({ $or: byEmail, role: { $ne: 'admin' }, isApproved: { $ne: false } }).limit(5);
+  for (const user of users) {
+    const token = crypto.randomBytes(32).toString('hex');
+    user.resetTokenHash = sha256(token);
+    user.resetExpires = new Date(Date.now() + RESET_MS);
+    await user.save();
+    const link = `${siteUrl()}/#reset=${token}`;
+    await sendMail({
+      to: user.email,
+      subject: 'Four Ferrets — reset your password / إعادة تعيين كلمة المرور',
+      text: `Hello ${user.name},\n\nTo choose a new password for your account (${user.username}), open this link within one hour:\n${link}\n\nIf you didn't ask for this, ignore this email.\n\n—\n\nمرحبًا ${user.name}،\nلاختيار كلمة مرور جديدة لحسابك (${user.username}) افتح هذا الرابط خلال ساعة:\n${link}\nإذا لم تطلب ذلك فتجاهل هذه الرسالة.\n\nFour Ferrets`
+    });
+  }
+}
+
 // POST /api/auth/forgot { email } → always the same answer, so it doesn't reveal who has an account.
 router.post('/forgot', async (req, res) => {
   try {
     const email = String((req.body && req.body.email) || '').trim().toLowerCase();
     if (email.length > 200 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ error: 'Enter your email address.' });
     if (!isConfigured()) return res.status(503).json({ error: "Email isn't set up yet. Please contact us to reset your password." });
-    if ((await counters.add('ra:' + email, 1, RESET_MS, 3)) <= 3) {
-      // email is encrypted: find by its fingerprint (older, not yet encrypted accounts by the email itself)
-      const byEmail = [{ email: new RegExp('^' + escapeRegex(email) + '$', 'i') }];
-      const efp = User.fingerprintOf(email, 'email');
-      if (efp) byEmail.push({ emailFp: efp });
-      const users = await User.find({ $or: byEmail, role: { $ne: 'admin' }, isApproved: { $ne: false } }).limit(5);
-      for (const user of users) {
-        const token = crypto.randomBytes(32).toString('hex');
-        user.resetTokenHash = sha256(token);
-        user.resetExpires = new Date(Date.now() + RESET_MS);
-        await user.save();
-        const link = `${siteUrl()}/#reset=${token}`;
-        await sendMail({
-          to: user.email,
-          subject: 'Four Ferrets — reset your password / إعادة تعيين كلمة المرور',
-          text: `Hello ${user.name},\n\nTo choose a new password for your account (${user.username}), open this link within one hour:\n${link}\n\nIf you didn't ask for this, ignore this email.\n\n—\n\nمرحبًا ${user.name}،\nلاختيار كلمة مرور جديدة لحسابك (${user.username}) افتح هذا الرابط خلال ساعة:\n${link}\nإذا لم تطلب ذلك فتجاهل هذه الرسالة.\n\nFour Ferrets`
-        });
-      }
-    }
+    // The answer goes first and is the same for every address: the lookup and the email are sent after it, so
+    // neither the answer time nor a failed send can tell whether an account uses this email.
+    const send = (await counters.add('ra:' + email, 1, RESET_MS, 3)) <= 3;
     res.json({ ok: true, message: 'If an account uses this email, a reset link is on its way.' });
+    if (send) sendResetLinks(email).catch((e) => console.error('Forgot password error:', e.message));
   } catch (err) {
     console.error('Forgot password error:', err.message);
     res.status(500).json({ error: 'Could not send the email. Please try again later.' });
