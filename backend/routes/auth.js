@@ -83,10 +83,19 @@ async function takeDayTry(uname, net) {
   // only past 11,000 guessing networks in one day is every new network refused (the account is then under attack)
   if (await counters.inSet('dn:' + uname, net)) return { ok: false, added, n };
   // on this list an IPv6 network counts by its /48 (one home or one free tunnel gets 65,536 /64s, so one person
-  // could otherwise reach 10,000 alone)
+  // could otherwise reach 10,000 alone); inside a /48, up to 16 different /64s get their own try (a mobile company
+  // may give the real person and a stranger /64s of the same /48)
   const wide = wideNet(net);
-  const extra = await counters.addToSet('dx:' + uname, wide, DAY_MS, true, DAY_EXTRA_NETS);
-  return { ok: extra, added, n, extra, wide };
+  if (wide === net) {
+    const extra = await counters.addToSet('dx:' + uname, net, DAY_MS, true, DAY_EXTRA_NETS);
+    return { ok: extra, added, n, extra };
+  }
+  if (!(await counters.inSet('dx:' + uname, wide)) && !(await counters.addToSet('dx:' + uname, wide, DAY_MS, true, DAY_EXTRA_NETS))) {
+    if (!(await counters.inSet('dx:' + uname, wide))) return { ok: false, added, n }; // full (not added at the same moment)
+  }
+  const sub = 'dw:' + uname + '|' + wide;
+  const extra = await counters.addToSet(sub, net, DAY_MS, true, 16);
+  return { ok: extra, added, n, extra, sub };
 }
 const DAY_EXTRA_NETS = 10000;
 const wideNet = (net) => (net.endsWith('::/64') ? net.split(':').slice(0, 3).join(':') + '::/48' : net);
@@ -191,7 +200,8 @@ router.post('/login', async (req, res) => {
       if (isBootstrap) return;
       if ((await counters.add('df:' + uname, -1, DAY_MS)) < 0) await counters.del('df:' + uname);
       if (netAdded) await counters.removeFromSet('dn:' + uname, net); // this network made no wrong try after all
-      if (day.extra) await counters.removeFromSet('dx:' + uname, day.wide); // only this try put it there (one step)
+      // only this try put it there (one step); a /48 stays listed (other /64s of it may have tried)
+      if (day.extra) await counters.removeFromSet(day.sub || 'dx:' + uname, net);
     };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).

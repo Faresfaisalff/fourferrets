@@ -50,8 +50,20 @@ test('past the first list, one IPv6 /48 counts as one network (one person can\'t
   for (let i = 0; i < 1000; i++) await noteDayFail(user, '10.3.' + (i >> 8) + '.' + (i & 255)); // the list is full
   const got = [];
   for (let i = 0; i < 12000; i++) got.push((await takeDayTry(user, netOf('2001:db8:aa:' + i.toString(16) + '::1'))).ok);
-  assert.equal(got.filter(Boolean).length, 1); // the whole /48: one try
+  assert.equal(got.filter(Boolean).length, 16); // the whole /48: 16 tries (16 different /64s)
   assert.equal((await takeDayTry(user, netOf('2001:db8:bb:1::1'))).ok, true); // the real person's own /48
+  assert.equal((await takeDayTry(user, netOf('2001:db8:bb:1::1'))).ok, false); // ...one try for that /64
+  assert.equal((await takeDayTry(user, netOf('2001:db8:bb:2::1'))).ok, true); // another /64 of the same /48
+});
+
+test('10,000 IPv6 /48s fill the extra list; a new one is then refused', async () => {
+  const { takeDayTry } = require('../routes/auth').dayLimit;
+  const { netOf } = require('../lib/security');
+  const user = 'zz_test_v6full';
+  for (let i = 0; i < 1000; i++) await noteDayFail(user, '10.4.' + (i >> 8) + '.' + (i & 255));
+  for (let i = 0; i < 10000; i++) await takeDayTry(user, netOf('2001:' + i.toString(16) + ':1:1::1'));
+  assert.equal((await takeDayTry(user, netOf('2001:ffff:1:1::1'))).ok, false);
+  assert.equal((await takeDayTry(user, netOf('2001:1:1:2::1'))).ok, true); // a listed /48: its other /64s still get a try
 });
 
 test('below the limit nobody is locked', async () => {
