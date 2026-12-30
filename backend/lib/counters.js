@@ -60,6 +60,8 @@ const memory = {
     e.v.add(member);
     return true;
   },
+  /** Keep it `ttlMs` from now (e.g. 90 days after the last login). */
+  touch(key, ttlMs) { const e = live(key); if (e) e.exp = Date.now() + ttlMs; },
   inSet(key, member) { const e = live(key); return !!(e && e.v instanceof Set && e.v.has(member)); },
   removeFromSet(key, member) { const e = live(key); if (e && e.v instanceof Set) e.v.delete(member); }
 };
@@ -86,6 +88,7 @@ const shared = {
   async addToSet(key, member, ttlMs, keep, max = 1000) { // size check, add and expiry in one step
     return Number(await redis.eval(ADD_TO_SET, 1, key, member, ttlMs, max)) === 1;
   },
+  async touch(key, ttlMs) { await redis.pexpire(key, ttlMs); },
   async inSet(key, member) { return Number(await redis.sismember(key, member)) === 1; },
   async removeFromSet(key, member) { await redis.srem(key, member); }
 };

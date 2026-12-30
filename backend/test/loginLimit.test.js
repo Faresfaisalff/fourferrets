@@ -50,20 +50,22 @@ test('past the first list, one IPv6 /48 counts as one network (one person can\'t
   for (let i = 0; i < 1000; i++) await noteDayFail(user, '10.3.' + (i >> 8) + '.' + (i & 255)); // the list is full
   const got = [];
   for (let i = 0; i < 12000; i++) got.push((await takeDayTry(user, netOf('2001:db8:aa:' + i.toString(16) + '::1'))).ok);
-  assert.equal(got.filter(Boolean).length, 16); // the whole /48: 16 tries (16 different /64s)
-  assert.equal((await takeDayTry(user, netOf('2001:db8:bb:1::1'))).ok, true); // the real person's own /48
-  assert.equal((await takeDayTry(user, netOf('2001:db8:bb:1::1'))).ok, false); // ...one try for that /64
-  assert.equal((await takeDayTry(user, netOf('2001:db8:bb:2::1'))).ok, true); // another /64 of the same /48
+  assert.equal(got.filter(Boolean).length, 1); // the whole /48: one try
+  assert.equal((await takeDayTry(user, netOf('2001:db8:bb:1::1'))).ok, true); // another /48: its own try
 });
 
-test('10,000 IPv6 /48s fill the extra list; a new one is then refused', async () => {
+test('under the heaviest attack, a network the account logged in from still gets through', async () => {
   const { takeDayTry } = require('../routes/auth').dayLimit;
-  const { netOf } = require('../lib/security');
-  const user = 'zz_test_v6full';
-  for (let i = 0; i < 1000; i++) await noteDayFail(user, '10.4.' + (i >> 8) + '.' + (i & 255));
-  for (let i = 0; i < 10000; i++) await takeDayTry(user, netOf('2001:' + i.toString(16) + ':1:1::1'));
-  assert.equal((await takeDayTry(user, netOf('2001:ffff:1:1::1'))).ok, false);
-  assert.equal((await takeDayTry(user, netOf('2001:1:1:2::1'))).ok, true); // a listed /48: its other /64s still get a try
+  const counters = require('../lib/counters');
+  const user = 'zz_test_known';
+  await counters.addToSet('kn:' + user, '10.5.0.5', 60000, true, 20); // (what a right password does); it also guesses below
+  for (let i = 0; i < 11001; i++) await takeDayTry(user, '10.5.' + (i >> 8) + '.' + (i & 255)); // both lists full
+  assert.equal((await takeDayTry(user, '198.51.100.21')).ok, false); // a stranger's new network: refused
+  assert.equal((await takeDayTry(user, '10.5.0.5')).ok, true);  // the real person's known network
+  assert.equal((await takeDayTry(user, '10.5.0.5')).ok, true);  // ...every time (its 5-tries limit still holds)
+  assert.equal(await dayLocked(user, '10.5.0.5'), false);        // ...and never day-locked, after a wrong try too
+  for (let i = 0; i < 8; i++) assert.equal((await takeDayTry(user, '10.5.0.5')).ok, true); // 10 tries today in all
+  assert.equal((await takeDayTry(user, '10.5.0.5')).ok, false);  // ...then not even a known network can keep guessing
 });
 
 test('below the limit nobody is locked', async () => {

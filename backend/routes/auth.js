@@ -65,7 +65,8 @@ function sameText(a, b) {
 const DAY_MS = 24 * 60 * 60 * 1000, DAY_MAX = 50;
 // df:<username> = wrong tries today; dn:<username> = the networks they came from
 async function dayLocked(uname, net) {
-  return (await counters.get('df:' + uname)) >= DAY_MAX && (await counters.inSet('dn:' + uname, net));
+  return (await counters.get('df:' + uname)) >= DAY_MAX && (await counters.inSet('dn:' + uname, net))
+    && !(await counters.inSet('kn:' + uname, net)); // a network the account logged in from is never day-locked
 }
 /** Count a wrong try for today; true if this network wasn't on the list yet (so a right password can take it off). */
 async function noteDayFail(uname, net) {
@@ -77,27 +78,24 @@ async function takeDayTry(uname, net) {
   const n = await counters.add('df:' + uname, 1, DAY_MS, DAY_MAX);
   const added = await counters.addToSet('dn:' + uname, net, DAY_MS, n >= DAY_MAX);
   if (n <= DAY_MAX || added) return { ok: true, added, n };
+  // a network this account logged in from (right password, last 90 days) still gets 10 tries today, also after a
+  // wrong try from it: enough for the real person's mistypes (strangers can't get on that list), never a way to
+  // keep guessing all day from a shared office or home network
+  if (await counters.inSet('kn:' + uname, net)) {
+    const known = 'kt:' + uname + '|' + net;
+    return { ok: (await counters.add(known, 1, DAY_MS, KNOWN_TRIES)) <= KNOWN_TRIES, added, n, known };
+  }
   // not added: already on the list (refused), or the list is full (1000 networks) and this one isn't on it: then
   // it gets one try today on the account's second list (dx:, up to 10,000 more networks), like a network on the
-  // first list. Both lists belong to this account alone, so strangers can't fill them with made-up usernames;
-  // only past 11,000 guessing networks in one day is every new network refused (the account is then under attack)
+  // first list. Both lists belong to this account alone, so strangers can't fill them with made-up usernames.
   if (await counters.inSet('dn:' + uname, net)) return { ok: false, added, n };
-  // on this list an IPv6 network counts by its /48 (one home or one free tunnel gets 65,536 /64s, so one person
-  // could otherwise reach 10,000 alone); inside a /48, up to 16 different /64s get their own try (a mobile company
-  // may give the real person and a stranger /64s of the same /48)
+  // on this list an IPv6 network counts by its /48 (one home or one free tunnel gets 65,536 /64s): one try per /48,
+  // at most 10,000 tries a day in all
   const wide = wideNet(net);
-  if (wide === net) {
-    const extra = await counters.addToSet('dx:' + uname, net, DAY_MS, true, DAY_EXTRA_NETS);
-    return { ok: extra, added, n, extra };
-  }
-  if (!(await counters.inSet('dx:' + uname, wide)) && !(await counters.addToSet('dx:' + uname, wide, DAY_MS, true, DAY_EXTRA_NETS))) {
-    if (!(await counters.inSet('dx:' + uname, wide))) return { ok: false, added, n }; // full (not added at the same moment)
-  }
-  const sub = 'dw:' + uname + '|' + wide;
-  const extra = await counters.addToSet(sub, net, DAY_MS, true, 16);
-  return { ok: extra, added, n, extra, sub };
+  const extra = await counters.addToSet('dx:' + uname, wide, DAY_MS, true, DAY_EXTRA_NETS);
+  return { ok: extra, added, n, extra, wide };
 }
-const DAY_EXTRA_NETS = 10000;
+const DAY_EXTRA_NETS = 10000, KNOWN_MS = 90 * DAY_MS, KNOWN_MAX = 20, KNOWN_TRIES = 10;
 const wideNet = (net) => (net.endsWith('::/64') ? net.split(':').slice(0, 3).join(':') + '::/48' : net);
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).
@@ -200,8 +198,11 @@ router.post('/login', async (req, res) => {
       if (isBootstrap) return;
       if ((await counters.add('df:' + uname, -1, DAY_MS)) < 0) await counters.del('df:' + uname);
       if (netAdded) await counters.removeFromSet('dn:' + uname, net); // this network made no wrong try after all
-      // only this try put it there (one step); a /48 stays listed (other /64s of it may have tried)
-      if (day.extra) await counters.removeFromSet(day.sub || 'dx:' + uname, net);
+      if (day.extra) await counters.removeFromSet('dx:' + uname, day.wide); // only this try put it there (one step)
+      if (day.known) await counters.add(day.known, -1, DAY_MS); // only this try back
+      // the real person's network: let through the daily cap from now on (up to 20 networks, kept 90 days)
+      await counters.addToSet('kn:' + uname, net, KNOWN_MS, true, KNOWN_MAX);
+      await counters.touch('kn:' + uname, KNOWN_MS); // 90 days from the last login, not the first
     };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).

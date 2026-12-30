@@ -24,6 +24,10 @@ async function checks(where) {
   await counters.removeFromSet(k + ':set', '203.0.113.1');
   assert.equal(await counters.inSet(k + ':set', '203.0.113.1'), false);
 
+  await counters.addToSet(k + ':kept', 'a', 1000, true);
+  await counters.touch(k + ':kept', 60000);
+  assert.ok(await counters.ttlMs(k + ':kept') > 50000, 'touch keeps it longer');
+
   await counters.add(k + ':short', 1, 30);
   await new Promise((r) => setTimeout(r, 80));
   assert.equal(await counters.get(k + ':short'), 0, 'expires by itself');
