@@ -82,10 +82,14 @@ async function takeDayTry(uname, net) {
   // first list. Both lists belong to this account alone, so strangers can't fill them with made-up usernames;
   // only past 11,000 guessing networks in one day is every new network refused (the account is then under attack)
   if (await counters.inSet('dn:' + uname, net)) return { ok: false, added, n };
-  const extra = await counters.addToSet('dx:' + uname, net, DAY_MS, true, DAY_EXTRA_NETS);
-  return { ok: extra, added, n, extra };
+  // on this list an IPv6 network counts by its /48 (one home or one free tunnel gets 65,536 /64s, so one person
+  // could otherwise reach 10,000 alone)
+  const wide = wideNet(net);
+  const extra = await counters.addToSet('dx:' + uname, wide, DAY_MS, true, DAY_EXTRA_NETS);
+  return { ok: extra, added, n, extra, wide };
 }
 const DAY_EXTRA_NETS = 10000;
+const wideNet = (net) => (net.endsWith('::/64') ? net.split(':').slice(0, 3).join(':') + '::/48' : net);
 // Compared when the username doesn't exist, so a wrong username takes as long as a wrong password
 // (the answer time doesn't tell which usernames exist).
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password-' + Date.now(), 10);
@@ -187,7 +191,7 @@ router.post('/login', async (req, res) => {
       if (isBootstrap) return;
       if ((await counters.add('df:' + uname, -1, DAY_MS)) < 0) await counters.del('df:' + uname);
       if (netAdded) await counters.removeFromSet('dn:' + uname, net); // this network made no wrong try after all
-      if (day.extra) await counters.removeFromSet('dx:' + uname, net); // only this try put it there (one step)
+      if (day.extra) await counters.removeFromSet('dx:' + uname, day.wide); // only this try put it there (one step)
     };
     // A wrong try is logged with the username only when that account exists (what was typed into the
     // username box could be a password typed in the wrong place, so unknown names are never written).

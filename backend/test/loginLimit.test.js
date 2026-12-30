@@ -43,6 +43,17 @@ test('past 11,000 guessing networks in one day, every new network is refused', a
   assert.equal((await takeDayTry(user, '198.51.100.9')).ok, false);
 });
 
+test('past the first list, one IPv6 /48 counts as one network (one person can\'t lock the account out)', async () => {
+  const { takeDayTry } = require('../routes/auth').dayLimit;
+  const { netOf } = require('../lib/security');
+  const user = 'zz_test_v6';
+  for (let i = 0; i < 1000; i++) await noteDayFail(user, '10.3.' + (i >> 8) + '.' + (i & 255)); // the list is full
+  const got = [];
+  for (let i = 0; i < 12000; i++) got.push((await takeDayTry(user, netOf('2001:db8:aa:' + i.toString(16) + '::1'))).ok);
+  assert.equal(got.filter(Boolean).length, 1); // the whole /48: one try
+  assert.equal((await takeDayTry(user, netOf('2001:db8:bb:1::1'))).ok, true); // the real person's own /48
+});
+
 test('below the limit nobody is locked', async () => {
   await noteDayFail('zz_test_other', '203.0.113.9');
   assert.equal(await dayLocked('zz_test_other', '203.0.113.9'), false);
