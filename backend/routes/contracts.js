@@ -575,6 +575,7 @@ router.get('/export', need('export'), wrap(async (req, res) => {
   const UMRAH_AR = { booked: 'حجز', used: 'تم الاستخدام' };
   const b = (v) => (v ? 1 : '');
 
+  const seesCancel = req.perms.admin || req.perms.sections.includes('cancellation');
   const rows = docs.map((c) => {
     const comp = computeContract(c, today);
     const cl = c.client || {};
@@ -595,7 +596,8 @@ router.get('/export', need('export'), wrap(async (req, res) => {
       NoOfCollected: comp.installmentsPaidCount, CollectedInstallments: comp.installmentsCollected,
       Balance: comp.installmentsBalance, TotalPayments: comp.totalPaid,
       TotalPaidManualToCancel: c.cancellation && c.cancellation.totalPaid,
-      CancelationReason: (c.cancellation && c.cancellation.reason) || c.sheetNotes,
+      // the website cancel reason belongs to the Cancellation section; the sheet's own note column to Notes
+      CancelationReason: (seesCancel && c.cancellation && c.cancellation.reason) || c.sheetNotes,
       CancelationFees: c.cancellation && c.cancellation.fees,
       RefundedAmount: c.cancellation && c.cancellation.refunded,
       UsedNightsCost_Cancelation: c.cancellation && c.cancellation.usedNightsCost,

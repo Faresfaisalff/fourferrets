@@ -21,7 +21,7 @@ const { isStrongPassword, PASSWORD_RULE_MESSAGE } = require('../lib/passwordRule
 
 // The current-password check (password change, account delete): 5 wrong tries per account,
 // then 15 minutes' wait, so a stolen login can't be used to guess the password.
-const { netOf } = require('../lib/security');
+const { netOf, wideNet } = require('../lib/security');
 const counters = require('../lib/counters'); // shared in Redis on AWS, this server's memory otherwise
 const PW_MS = 15 * 60 * 1000;
 async function currentPasswordOk(user, typed) {
@@ -281,7 +281,7 @@ function nameKey(s) {
 }
 // A few wrong tries are fine; many in a row are blocked for an hour (guessing contract numbers).
 const HOUR = 3600000;
-const LINK_PER_NET = 15; // per network too: new accounts get no fresh tries
+const LINK_PER_NET = 15, LINK_PER_WIDE = 60; // per network too: new accounts get no fresh tries
 /** Take one try (before the slow check, so tries sent at once can't get past the limit); false when none are left. */
 async function takeTry(key, max) {
   return (await counters.add(key, 1, HOUR, max)) <= max;
@@ -298,11 +298,16 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
   if (!contractNo || typed.length < 2 || !/^01\d{9}$/.test(phone)) {
     return res.status(400).json({ error: "Enter the contract number, the owner's name (at least two names) and the mobile number written in the contract." });
   }
-  // 5 tries an hour per account and 15 per network, counted before the lookup
-  const accountOk = await takeTry('lt:' + u, 5);
-  if (!accountOk || !(await takeTry('ltn:' + netOf(req.ip), LINK_PER_NET))) {
-    if (accountOk) await counters.add('lt:' + u, -1, HOUR); // refused for the network: the account's try is not used up
-    return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
+  // 5 tries an hour per account, 15 per network (an address or an IPv6 /64) and 60 per IPv6 /48 (one person can have
+  // 65,536 /64s; a phone company may give many customers /64s of one /48), counted before the lookup
+  const net = netOf(req.ip), wide = wideNet(net);
+  const taken = [];
+  for (const [key, max] of [['lt:' + u, 5], ['ltn:' + net, LINK_PER_NET], ...(wide !== net ? [['ltw:' + wide, LINK_PER_WIDE]] : [])]) {
+    if (!(await takeTry(key, max))) {
+      for (const k of taken) await counters.add(k, -1, HOUR); // refused: the other tries are not used up
+      return res.status(429).json({ error: 'Too many tries. Please wait an hour or contact us.' });
+    }
+    taken.push(key);
   }
   const c = await Contract.findOne({ contractNo, gift: { $ne: true } }).select('contractNo username client.name client.phones').lean();
   const stored = c ? nameKey(c.client && c.client.name) : [];
@@ -319,7 +324,7 @@ router.post('/link-contract', requireRole('client'), wrap(async (req, res) => {
 }));
 
 // POST /api/me/reservations - clients only: book a trip on one of their own contracts.
-//   { contractNo, scheduleId, travelers: [{ name, age, extras }], hotels, roomPlan, extraNights, notes }
+//   { contractNo, scheduleId, travelers: [{ name, age, extras }], roomPlan, extraNights, notes } (hotels: staff only)
 // Same rules as staff bookings (persons, nights, seats). The photos are uploaded right after
 // (POST /api/booking-docs/:id).
 router.post('/reservations', requireRole('client'), wrap(async (req, res) => {
@@ -332,7 +337,7 @@ router.post('/reservations', requireRole('client'), wrap(async (req, res) => {
     if (await Reservation.countDocuments({ username: req.user.username, status: 'pending' }) >= 3) {
       return { status: 400, body: { error: 'You already have 3 booking requests waiting. We will answer them soon; then you can ask for more.' } };
     }
-    return bookOnContract({ user: req.user, contract: c, scheduleId: b.scheduleId, travelers: b.travelers, notes: b.notes, extraNights: b.extraNights, roomPlan: b.roomPlan, hotels: b.hotels, needsApproval: true, gender: b.gender });
+    return bookOnContract({ user: req.user, contract: c, scheduleId: b.scheduleId, travelers: b.travelers, notes: b.notes, extraNights: b.extraNights, roomPlan: b.roomPlan, needsApproval: true, gender: b.gender });
   });
   if (out.status !== 201) return res.status(out.status).json(out.body);
   const r = out.body;

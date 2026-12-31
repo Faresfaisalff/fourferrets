@@ -138,7 +138,7 @@ const RUN = {
     const today = todayStr();
     const money = can(req, 'payments'), nights = can(req, 'nights'), contract = can(req, 'contract');
     const keyOf = {
-      status: (x) => x.comp.status, flag: (x) => firstFlag(x.c), office: (x) => can(req, 'team') ? x.c.office : '',
+      status: (x) => x.comp.status, flag: (x) => can(req, 'team') ? firstFlag(x.c) : '', office: (x) => can(req, 'team') ? x.c.office : '',
       csOffice: (x) => can(req, 'team') ? x.c.csOffice : '', sales: (x) => can(req, 'team') ? x.c.team && x.c.team.sales : '',
       collector: (x) => can(req, 'team') ? x.c.team && x.c.team.collector : '',
       // contract details only for those who may see the contract section

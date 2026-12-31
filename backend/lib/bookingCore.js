@@ -139,7 +139,8 @@ async function bookOnContract({ user, contract: c, scheduleId, travelers: rawLis
   const already = await Reservation.findOne({ contractNo: c.contractNo, scheduleId: schedule._id, status: { $in: ['pending', 'confirmed'] } });
   if (already) return { status: 409, body: { error: `Contract ${c.contractNo} already has a booking on this trip.` } };
 
-  const hotelNames = cleanHotelNames(askedHotels);
+  // only staff choose hotels: a client's own text would become a shared room's hotels for everyone in it
+  const hotelNames = cleanHotelNames(user && user.role === 'client' ? null : askedHotels);
   // extra fees per traveller at this trip's prices (or the general ones), frozen on this booking
   const prices = snapshotOf(withTripPrices(catalog, schedule));
   const fees = feesFor(travelers, prices, xNights);

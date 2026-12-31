@@ -128,8 +128,11 @@ function rateLimit({ name, windowMs, max, message, wide = false }) {
   };
 }
 
-// Logging in, signing up and password resets: 40 tries per 15 minutes per address.
-const authLimit = rateLimit({ name: 'auth', windowMs: 15 * 60 * 1000, max: 40, message: 'Too many tries from this network. Please wait a few minutes.' });
+// Logging in, signing up and password resets: 40 tries per 15 minutes per address (an IPv6 /64), and 400 per
+// IPv6 /48 (one person can have 65,536 /64s; a phone company may give many customers /64s of one /48).
+const authLimitOne = rateLimit({ name: 'auth', windowMs: 15 * 60 * 1000, max: 40, message: 'Too many tries from this network. Please wait a few minutes.' });
+const authLimitWide = rateLimit({ name: 'auth-wide', windowMs: 15 * 60 * 1000, max: 400, wide: true, message: 'Too many tries from this network. Please wait a few minutes.' });
+const authLimit = (req, res, next) => authLimitOne(req, res, (err) => (err ? next(err) : authLimitWide(req, res, next)));
 // Everything else: 3000 requests per 5 minutes per address (a whole office shares one address).
 const apiLimit = rateLimit({ name: 'api', windowMs: 5 * 60 * 1000, max: 3000, message: 'Too many requests. Please wait a minute and try again.' });
 

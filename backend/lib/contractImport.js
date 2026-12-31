@@ -14,23 +14,37 @@ const { planTotals, normalizePhone, isValidPhone } = require('./contractCalc');
 // so one upload can't freeze the server.
 // An .xlsx is a ZIP: before opening it, its own list of contents says how big it unpacks. A small file that would
 // unpack to more than 150 MB (or has a huge number of parts) is refused, so it can't freeze the server.
+// The sizes the file states are not trusted: each part is really unpacked here (with a cap), the way the Excel
+// reader would, so a file that lies about its sizes or its list is refused too.
+const UNZIP_MAX = 150 * 1024 * 1024;
 function zipTooBig(buf) {
-  if (buf.length < 22 || buf.readUInt32LE(0) !== 0x04034b50) return false; // not a ZIP (.xls, .csv)
+  if (buf.length < 2 || buf[0] !== 0x50 || buf[1] !== 0x4b) return false; // not a ZIP (.xls, .csv)
+  if (buf.length < 22 || buf.readUInt32LE(0) !== 0x04034b50) return true; // "PK" but not a real ZIP start
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) return true; // a ZIP without its list: not a real workbook
   const count = buf.readUInt16LE(eocd + 10);
-  if (count > 1000) return true;
+  if (count > 1000 || count !== buf.readUInt16LE(eocd + 8)) return true; // the reader uses one count, this check the other
+  const zlib = require('zlib');
   let at = buf.readUInt32LE(eocd + 16), total = 0;
   for (let n = 0; n < count; n++) {
     if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50) return true;
-    total += buf.readUInt32LE(at + 24);
-    if (total > 150 * 1024 * 1024) return true;
+    const method = buf.readUInt16LE(at + 10), csize = buf.readUInt32LE(at + 20), local = buf.readUInt32LE(at + 42);
+    if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) return true;
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    if (start > buf.length) return true;
+    if (method === 0) total += Math.min(csize, buf.length - start);
+    else if (method === 8) {
+      // unpacked until its stream really ends (not the size it states), and never past what is left of the cap
+      try { total += zlib.inflateRawSync(buf.subarray(start), { maxOutputLength: UNZIP_MAX - total + 1 }).length; } catch (e) { return true; }
+    } else return true; // a packing Excel never uses
+    if (total > UNZIP_MAX) return true;
     at += 46 + buf.readUInt16LE(at + 28) + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
   }
   return false;
 }
 
+const CELL_MAX = 10000, TEXT_MAX = 50 * 1000 * 1000;
 // The file is opened once per import (it was read three times).
 const opened = new WeakMap();
 function firstSheet(buffer) {
@@ -40,6 +54,16 @@ function firstSheet(buffer) {
   const sheet = wb.Sheets[wb.SheetNames[0]];
   if (!sheet) throw new Error('The file has no sheets.');
   if (sheet['!ref'] && XLSX.utils.decode_range(sheet['!ref']).e.c >= 300) throw new Error('The file has too many columns (300 at most).');
+  // Text is counted per cell (one shared text used by every cell would be copied for each), with a cap per cell
+  // and for the whole file, so a small file can't fill the server's memory.
+  let text = 0;
+  for (const k of Object.keys(sheet)) {
+    if (k[0] === '!') continue;
+    const c = sheet[k] || {};
+    const len = Math.max(typeof c.v === 'string' ? c.v.length : 0, typeof c.w === 'string' ? c.w.length : 0);
+    if (len > CELL_MAX) throw new Error(`A cell holds too much text (${CELL_MAX} characters at most).`);
+    if ((text += len) > TEXT_MAX) throw new Error('The file holds too much text. Split it into smaller files.');
+  }
   opened.set(buffer, sheet);
   return sheet;
 }
@@ -329,6 +353,7 @@ async function importContracts(buffer, { dryRun = false } = {}) {
   const skipped = [];
   const parsed = [];
   const seen = new Set();
+  const nextSuffix = new Map(); // number → the next "-n" to try (a number repeated 50,000 times stays quick)
   const rowOf = new Map(); // contract no. → its Excel row (for the warnings)
 
   const display = readDisplayRows(buffer);
@@ -353,8 +378,9 @@ async function importContracts(buffer, { dryRun = false } = {}) {
     // (same suffix on every import of the same file, so re-imports stay stable).
     if (seen.has(contractNo)) {
       const original = contractNo;
-      let n = 2;
+      let n = nextSuffix.get(original) || 2;
       while (seen.has(`${original}-${n}`)) n++;
+      nextSuffix.set(original, n + 1);
       contractNo = `${original}-${n}`;
       row = { ...r, ContractNo: contractNo };
       warnings.push({ row: rowNo, contractNo, message: `contract no. ${original} is used more than once in the file; this row was kept as ${contractNo}` });

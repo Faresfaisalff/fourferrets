@@ -17,7 +17,7 @@ const SECTION_FIELDS = {
     'computed.paidPercent', 'computed.lastDueDate', 'computed.nextDue', 'computed.overdueCount', 'computed.overdueAmount', 'computed.schedule',
     'computed.depositCollected', 'computed.installmentsCollected', 'computed.installmentsPaidCount', 'computed.webPaid', 'payments', 'extensions', 'upgrades',
     'computed.upgradeBalance', 'computed.pendingInstallments', 'computed.downgradeCredit', 'computed.refundDue', 'computed.priceChange'],
-  nights: ['nights', 'umrahCount', 'nightsUsed', 'reservedNights', 'umrahFees', 'lastTrip', 'lastUse', 'umrahStatus', 'hajj', 'hajjType', 'websiteNights', 'computed.nightsBalance'],
+  nights: ['nights', 'umrahCount', 'nightsUsed', 'reservedNights', 'umrahFees', 'lastTrip', 'lastUse', 'umrahStatus', 'hajj', 'hajjType', 'websiteNights', 'computed.nightsBalance', 'computed.nightsUsedUp'],
   team: ['office', 'officeRef', 'csOffice', 'team', 'accountOwner', 'sentToAlex', 'isActive', 'flags'],
   cancellation: ['cancellation'],
   notes: ['remarks', 'sheetNotes'],
@@ -204,6 +204,11 @@ function redactContract(view, sections) {
   // An upgrade's before/after carries contract and nights fields: hide those the person may not see.
   const hide = [...(sections.includes('contract') ? [] : ['hotelsLevel', 'yearsOfContract', 'endOfContract']), ...(sections.includes('nights') ? [] : ['nights'])];
   (out.upgrades || []).forEach((u) => ['from', 'to'].forEach((k) => hide.forEach((f) => { if (u[k]) delete u[k][f]; })));
+  // An extension (and its fee's note, "Extension to <date>") carries the contract's end dates
+  if (!sections.includes('contract')) {
+    (out.extensions || []).forEach((e) => { delete e.fromEnd; delete e.toEnd; });
+    (out.payments || []).forEach((p) => { if (p.kind === 'extension' && /^Extension to /.test(p.note || '')) p.note = 'Extension'; });
+  }
   return out;
 }
 

@@ -161,8 +161,21 @@ router.post('/signup', async (req, res) => {
 
 const { onDuty, offHoursMessage } = require('../lib/workHours');
 
+// Each login runs a slow password check on the server's one thread: at most this many at once, so a flood of
+// logins from very many networks can't stall the site for everyone (the rest are asked to try again in a moment).
+const MAX_LOGINS_AT_ONCE = 16;
+let loginsNow = 0;
+function oneOfFewLogins(req, res, next) {
+  if (loginsNow >= MAX_LOGINS_AT_ONCE) return res.status(503).set('Retry-After', '5').json({ error: 'The server is busy. Please try again in a moment.' });
+  loginsNow++;
+  let done = false;
+  const end = () => { if (!done) { done = true; loginsNow--; } };
+  res.on('finish', end); res.on('close', end);
+  next();
+}
+
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
+router.post('/login', oneOfFewLogins, async (req, res) => {
   try {
     const { username, password } = req.body;
     if (!username || !password) {

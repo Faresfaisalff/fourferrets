@@ -87,15 +87,24 @@ function sendFileDecrypted(res, full) {
 const CLIENT_MAX_BYTES = 300 * 1024 * 1024;
 const QUOTA_FULL = 'You have uploaded a lot of papers already. Please contact us to upload more.';
 // ...and one network's clients at most this much a day (accounts are free to make; networks are not)
-const NET_DAY_BYTES = 600 * 1024 * 1024;
+// (an address or an IPv6 /64), and one IPv6 /48 at most WIDE_DAY_BYTES (one person can have 65,536 /64s; a phone
+// company may give many customers /64s of one /48)
+const NET_DAY_BYTES = 600 * 1024 * 1024, WIDE_DAY_BYTES = 2 * 1024 * 1024 * 1024;
 const counters = require('./counters'); // nb:<network> = bytes today (Redis on AWS, memory otherwise)
-const netKey = (req) => 'nb:' + require('./security').netOf(req.ip);
+const netKeys = (req) => {
+  const s = require('./security'), net = s.netOf(req.ip), wide = s.wideNet(net);
+  return [['nb:' + net, NET_DAY_BYTES], ...(wide !== net ? [['nbw:' + wide, WIDE_DAY_BYTES]] : [])];
+};
 /** Room for `size` more bytes of papers from this client (request)? `replacing`: bytes of the paper the upload replaces. */
 async function clientHasRoom(req, size, replacing = 0) {
   const user = req && req.user;
   if (!user || user.role !== 'client') return true;
   // reserved now (before the slow check, in one step), so uploads sent at once can't all pass; given back if refused
-  if ((await counters.add(netKey(req), size || 0, 864e5, NET_DAY_BYTES)) > NET_DAY_BYTES) { await refundClientBytes(req, size); return false; }
+  const charged = [];
+  for (const [key, max] of netKeys(req)) {
+    charged.push(key);
+    if ((await counters.add(key, size || 0, 864e5, max)) > max) { await giveBack(charged, size); return false; }
+  }
   const sumOf = (model) => require('../models/' + model).aggregate([
     { $match: { 'documents.uploadedBy': user.username } }, { $unwind: '$documents' },
     { $match: { 'documents.uploadedBy': user.username } }, { $group: { _id: null, n: { $sum: { $ifNull: ['$documents.size', 0] } } } }]);
@@ -108,8 +117,11 @@ async function clientHasRoom(req, size, replacing = 0) {
 /** An upload that clientHasRoom allowed but that then failed: its bytes go back to the network's day. */
 async function refundClientBytes(req, size) {
   if (!req || !req.user || req.user.role !== 'client' || !size) return;
-  const key = netKey(req);
-  if ((await counters.add(key, -size, 864e5)) < 0) await counters.del(key); // the day had already ended
+  await giveBack(netKeys(req).map(([key]) => key), size);
+}
+async function giveBack(keys, size) {
+  if (!size) return;
+  for (const key of keys) if ((await counters.add(key, -size, 864e5)) < 0) await counters.del(key); // the day had already ended
 }
 
 module.exports = { ROOT, sniff, singleFile, save, remove, send, sendFileDecrypted, clientHasRoom, refundClientBytes, QUOTA_FULL };

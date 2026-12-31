@@ -104,7 +104,7 @@ router.post('/for-contract', requireAuth, canReserve, wrap(async (req, res) => {
     const r = out.reservation;
     require('../lib/push').notifyClient({ username: r.username, contractNo: r.contractNo }, 'bookedForYou', { id: r._id, destination: r.destination, start: r.start });
   }
-  res.status(out.status).json(out.body);
+  res.status(out.status).json(out.status === 201 ? (await withoutHiddenAccount(req, [out.body]))[0] : out.body);
 }));
 
 // Seeing a contract's bookings: those who book trips, and those who may ask for discounts on them.
@@ -122,6 +122,13 @@ const canAskDiscount = wrap(async (req, res, next) => {
   res.status(403).json({ error: 'Your department cannot ask for discounts.' });
 });
 
+/** Bookings carry the client's website username (the contract's Account section): only for those who may see it. */
+async function withoutHiddenAccount(req, list) {
+  const p = await contractPermsFor(req.user);
+  if (p.admin || (p.read && (p.sections || []).includes('account'))) return list;
+  return list.map(({ username, ...r }) => ({ ...r, hasAccount: !!username }));
+}
+
 // GET /api/reservations/by-contract/:contractNo - every booking made on a contract
 router.get('/by-contract/:contractNo', requireAuth, canSeeBookings, wrap(async (req, res) => {
   const found = await bookableContract(req, req.params.contractNo);
@@ -131,7 +138,7 @@ router.get('/by-contract/:contractNo', requireAuth, canSeeBookings, wrap(async (
   if (found.perms.admin || found.perms.bookings) {
     await Reservation.updateMany({ contractNo: found.contract.contractNo, staffAlert: true, alertSeenBy: { $ne: req.user.username } }, { $addToSet: { alertSeenBy: req.user.username } });
   }
-  res.json(list);
+  res.json(await withoutHiddenAccount(req, list));
 }));
 
 // GET /api/reservations/mine - reservations this employee made for clients
@@ -139,7 +146,7 @@ router.get('/mine', requireAuth, canReserve, wrap(async (req, res) => {
   const list = await Reservation.find({ createdBy: req.user.username }).sort({ createdAt: -1 }).limit(200).lean();
   const users = await User.find({ username: { $in: [...new Set(list.map((r) => r.username))] } }).select('username name').lean();
   const names = Object.fromEntries(users.map((u) => [u.username, u.name]));
-  res.json(list.map((r) => ({ ...r, clientName: r.clientName || names[r.username] || r.username || r.contractNo })));
+  res.json(await withoutHiddenAccount(req, list.map((r) => ({ ...r, clientName: r.clientName || names[r.username] || r.contractNo }))));
 }));
 
 /* ---------------- discounts on a booking's extras ---------------- */

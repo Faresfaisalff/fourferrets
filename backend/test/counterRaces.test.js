@@ -34,7 +34,7 @@ test('20 logins sent at once for one username: only 5 passwords are checked', as
     const send = () => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: 'zz_race_user', password: 'wrong-password' }) }).then((x) => x.status);
     const got = await Promise.all(Array.from({ length: 20 }, send));
-    assert.equal(got.filter((s) => s !== 429).length, 5, 'statuses: ' + got.join(','));
+    assert.equal(got.filter((s) => s !== 429 && s !== 503).length, 5, 'statuses: ' + got.join(',')); // 503: busy, not checked
   } finally { server.close(); counters._useClient(null); r.disconnect(); }
 });
 

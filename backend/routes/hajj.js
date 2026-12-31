@@ -33,6 +33,7 @@ const MAX_PERSONS = 10;
 const MAX_CLIENT_APPS = 3; // open applications per client account and season
 const MAX_CLIENT_TOTAL = 6; // all applications per client account and season, cancelled ones too (cancel-and-apply-again)
 const MAX_PER_NET = 20; // client applications per network a day (accounts are free to make, networks are not)
+const MAX_PER_WIDE_NET = 100; // ...and per IPv6 /48 (see the apply route)
 const RELATIONS = ['self', 'spouse', 'parent', 'child', 'sibling', 'mahram', 'other'];
 const { validPayMethod } = require('../lib/dropdowns');
 const dueOf = HajjApplication.dueOf;
@@ -137,6 +138,9 @@ function view(a, { showIds = true, staff = true, showPhones = !staff } = {}) {
   };
   // ID fingerprints are only for lookups inside the server.
   out.applicants = out.applicants.map(({ idFp, ...p }) => p);
+  // "this ID number is also on another application": only for those who may see ID numbers (anyone else could type
+  // guesses into a new application and read the flag to work a full ID number out)
+  if (staff && !showIds) delete out.idCheck;
   if (!staff) {
     delete out.idCheck; // a client is never told an ID number is also on someone else's application
     delete out.createdBy; delete out.decidedBy; delete out.cancelledBy;
@@ -309,12 +313,20 @@ router.get('/mine', requireAuth, requireRole('client'), wrap(async (req, res) =>
 
 // One client's applications are made one after another, and one network's too (the caps count, then create).
 const { oneAtATimeFor } = require('../lib/http');
-const { netOf } = require('../lib/security');
+const { netOf, wideNet } = require('../lib/security');
 
 router.post('/apply', requireAuth, requireRole('client'), wrap(async (req, res) => {
   const net = netOf(req.ip);
+  // and one IPv6 /48 at most 100 a day (one person can have 65,536 /64s; a phone company may give many customers
+  // /64s of one /48): taken before, given back when no application was made
+  const counters = require('../lib/counters'), wide = 'hw:' + wideNet(net), DAY = 864e5;
+  if (wideNet(net) !== net && (await counters.add(wide, 1, DAY, MAX_PER_WIDE_NET)) > MAX_PER_WIDE_NET) {
+    await counters.add(wide, -1, DAY);
+    return res.status(429).json({ error: 'Many applications were made from this network today. Please try again tomorrow or contact us.' });
+  }
   const out = await oneAtATimeFor('hajj-user:' + req.user.username, () => oneAtATimeFor('hajj-net:' + net, async () => {
     const o = await createApplication({ body: req.body, user: req.user, source: 'client', net });
+    if (o.status !== 201 && wideNet(net) !== net) await counters.add(wide, -1, DAY);
     // on the security log before the next application is counted (the per-network limit reads it); never the ID numbers
     if (o.status === 201) {
       await require('../models/AuditLog').create({ action: 'hajj.apply', by: req.user.username, target: o.body.appNo, ip: String(req.ip || '').slice(0, 60), net,

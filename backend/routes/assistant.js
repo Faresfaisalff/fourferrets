@@ -8,18 +8,19 @@ const { rateLimit } = require('../lib/security');
 const router = express.Router();
 const { wrap } = require('../lib/http');
 
-// One visitor: 20 questions per 10 minutes and 10 a day; the whole site: AI_DAILY_MAX a day (the free quota).
-// A visitor's IPv6 address counts by its /48 (one person can have 65,536 /64s), so using up the site's quota
-// takes about 50 separate networks, not a handful.
-const perVisitor = rateLimit({ name: 'assistant', windowMs: 10 * 60 * 1000, max: 20, wide: true, message: 'Too many questions. Please wait a few minutes, or contact us on WhatsApp.' });
-const perVisitorDay = rateLimit({ name: 'assistant-day', windowMs: 24 * 60 * 60 * 1000, max: 10, wide: true, message: 'You have asked many questions today. Please contact us on WhatsApp.' });
+// One visitor (an address, or an IPv6 /64): 20 questions per 10 minutes and 10 a day; one IPv6 /48 (one person can
+// have 65,536 /64s, a phone company gives many customers /64s of one /48): 50 a day; the whole site: AI_DAILY_MAX
+// a day (the free quota), so using it up takes many separate networks, not a handful.
+const perVisitor = rateLimit({ name: 'assistant', windowMs: 10 * 60 * 1000, max: 20, message: 'Too many questions. Please wait a few minutes, or contact us on WhatsApp.' });
+const perVisitorDay = rateLimit({ name: 'assistant-day', windowMs: 24 * 60 * 60 * 1000, max: 10, message: 'You have asked many questions today. Please contact us on WhatsApp.' });
+const perNetworkDay = rateLimit({ name: 'assistant-day-wide', windowMs: 24 * 60 * 60 * 1000, max: 50, wide: true, message: 'Many questions came from your network today. Please contact us on WhatsApp.' });
 // The site's count for today (Cairo date) is in the shared counters: a restart doesn't start it again.
 const counters = require('../lib/counters');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 router.get('/', (req, res) => res.json({ on: assistant.enabled() }));
 
-router.post('/', perVisitor, perVisitorDay, wrap(async (req, res) => {
+router.post('/', perVisitor, perVisitorDay, perNetworkDay, wrap(async (req, res) => {
   if (!assistant.enabled()) return res.status(503).json({ error: 'The assistant is not available right now.' });
   const raw = req.body && req.body.messages;
   if (!Array.isArray(raw) || !raw.length) return res.status(400).json({ error: 'Write your question.' });
