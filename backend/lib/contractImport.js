@@ -31,9 +31,14 @@ function zipTooBig(buf) {
     if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50) return true;
     const method = buf.readUInt16LE(at + 10), csize = buf.readUInt32LE(at + 20), local = buf.readUInt32LE(at + 42);
     if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) return true;
+    // the list and the part's own header must agree (the reader may use either), and no ZIP64 sizes (Excel never
+    // needs them for a file this small)
+    const localCsize = buf.readUInt32LE(local + 18);
+    if (buf.readUInt16LE(local + 8) !== method) return true;
+    if ([csize, buf.readUInt32LE(at + 24), localCsize, buf.readUInt32LE(local + 22), local].includes(0xffffffff)) return true;
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     if (start > buf.length) return true;
-    if (method === 0) total += Math.min(csize, buf.length - start);
+    if (method === 0) total += Math.min(Math.max(csize, localCsize), buf.length - start); // the larger of the two
     else if (method === 8) {
       // unpacked until its stream really ends (not the size it states), and never past what is left of the cap
       try { total += zlib.inflateRawSync(buf.subarray(start), { maxOutputLength: UNZIP_MAX - total + 1 }).length; } catch (e) { return true; }
