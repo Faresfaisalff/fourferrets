@@ -17,6 +17,17 @@ const { planTotals, normalizePhone, isValidPhone } = require('./contractCalc');
 // The sizes the file states are not trusted: each part is really unpacked here (with a cap), the way the Excel
 // reader would, so a file that lies about its sizes or its list is refused too.
 const UNZIP_MAX = 150 * 1024 * 1024;
+/** Does this extra-data block hold a ZIP64 record (id 1), or not end where it says? */
+function hasZip64(buf, s, len) {
+  if (s + len > buf.length) return true;
+  let p = s;
+  while (p < s + len) {
+    if (p + 4 > s + len) return true; // a record header cut short
+    if (buf.readUInt16LE(p) === 1) return true;
+    p += 4 + buf.readUInt16LE(p + 2);
+  }
+  return p !== s + len; // the last record runs past the block
+}
 function zipTooBig(buf) {
   if (buf.length < 2 || buf[0] !== 0x50 || buf[1] !== 0x4b) return false; // not a ZIP (.xls, .csv)
   if (buf.length < 22 || buf.readUInt32LE(0) !== 0x04034b50) return true; // "PK" but not a real ZIP start
@@ -29,21 +40,27 @@ function zipTooBig(buf) {
   let at = buf.readUInt32LE(eocd + 16), total = 0;
   for (let n = 0; n < count; n++) {
     if (at + 46 > buf.length || buf.readUInt32LE(at) !== 0x02014b50) return true;
-    const method = buf.readUInt16LE(at + 10), csize = buf.readUInt32LE(at + 20), local = buf.readUInt32LE(at + 42);
+    const method = buf.readUInt16LE(at + 10), csize = buf.readUInt32LE(at + 20), usz = buf.readUInt32LE(at + 24), local = buf.readUInt32LE(at + 42);
     if (local + 30 > buf.length || buf.readUInt32LE(local) !== 0x04034b50) return true;
-    // the list and the part's own header must agree (the reader may use either), and no ZIP64 sizes (Excel never
-    // needs them for a file this small)
-    const localCsize = buf.readUInt32LE(local + 18);
-    if (buf.readUInt16LE(local + 8) !== method) return true;
-    if ([csize, buf.readUInt32LE(at + 24), localCsize, buf.readUInt32LE(local + 22), local].includes(0xffffffff)) return true;
-    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    // The list and the part's own header must agree (the reader may use either): the same packing, the same sizes
+    // (or none in the header, when the format says they come after the data), and no ZIP64 sizes at all (Excel
+    // never needs them for a file this small).
+    const flags = buf.readUInt16LE(local + 6), later = (flags & 8) !== 0;
+    const same = (a, b) => a === b || (later && b === 0);
+    if (buf.readUInt16LE(local + 8) !== method || !same(csize, buf.readUInt32LE(local + 18)) || !same(usz, buf.readUInt32LE(local + 22))) return true;
+    if ([csize, usz, local].includes(0xffffffff)) return true;
+    const cName = buf.readUInt16LE(at + 28), cExtra = buf.readUInt16LE(at + 30), lName = buf.readUInt16LE(local + 26), lExtra = buf.readUInt16LE(local + 28);
+    if (hasZip64(buf, at + 46 + cName, cExtra) || hasZip64(buf, local + 30 + lName, lExtra)) return true;
+    const start = local + 30 + lName + lExtra;
     if (start > buf.length) return true;
-    if (method === 0) total += Math.min(Math.max(csize, localCsize), buf.length - start); // the larger of the two
+    // the size it states counts (the reader may set that much memory aside), and it must really unpack to that size
+    if ((total += usz) > UNZIP_MAX) return true;
+    if (method === 0) { if (csize !== usz || start + csize > buf.length) return true; }
     else if (method === 8) {
-      // unpacked until its stream really ends (not the size it states), and never past what is left of the cap
-      try { total += zlib.inflateRawSync(buf.subarray(start), { maxOutputLength: UNZIP_MAX - total + 1 }).length; } catch (e) { return true; }
+      let real;
+      try { real = zlib.inflateRawSync(buf.subarray(start), { maxOutputLength: usz + 1 }).length; } catch (e) { return true; }
+      if (real !== usz) return true;
     } else return true; // a packing Excel never uses
-    if (total > UNZIP_MAX) return true;
     at += 46 + buf.readUInt16LE(at + 28) + buf.readUInt16LE(at + 30) + buf.readUInt16LE(at + 32);
   }
   return false;

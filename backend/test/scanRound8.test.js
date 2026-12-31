@@ -55,6 +55,8 @@ function zipBomb(bytes, stated) {
 test('F2: a ZIP that lies about its unpacked size is refused before it is opened', () => {
   assert.throws(() => imp.readHeaders(zipBomb(200 * 1024 * 1024, 0)), /too big/);
   assert.throws(() => imp.readHeaders(Buffer.from('PKxx-not-a-zip')), /too big/);
+  assert.throws(() => imp.readHeaders(zipBomb(1000, 3 * 1024 * 1024 * 1024)), /too big/); // says 3 GB, holds 1 KB
+  assert.throws(() => imp.readHeaders(zipBomb(1000, 900)), /too big/);                    // says less than it holds
   const mixed = zipBomb(200 * 1024 * 1024, 0);
   mixed.writeUInt16LE(0, mixed.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 10); // the list says "not packed"
   assert.throws(() => imp.readHeaders(mixed), /too big/);                           // ...its own header says packed
